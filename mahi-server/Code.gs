@@ -1606,6 +1606,8 @@ function reportSubject(rows) {
           : 0),
     0
   );
+  // Nothing was checked at all: don't say "all clear", ask them to check.
+  if (!rows.length) return "ScamSense: time to check your email";
   return scams
     ? `ScamSense: ${scams} scam${scams === 1 ? "" : "s"} caught — here's your report`
     : "ScamSense: all clear today";
@@ -1649,7 +1651,9 @@ function userReportHTML(u, rows) {
     .join("");
   const head = scams
     ? `${scams} scam${scams === 1 ? "" : "s"} caught. Don't open ${scams === 1 ? "it" : "them"}.`
-    : "All clear. No scams found.";
+    : rows.length
+      ? "All clear. No scams found."
+      : "Time to check your email.";
   return mailShell(
     `<div style="padding:22px">
       <div style="font-size:15px;color:#5F6673">Good morning${u["First name"] ? ", " + esc(u["First name"]) : ""}</div>
@@ -1658,7 +1662,7 @@ function userReportHTML(u, rows) {
       ${boxRows ? `<div style="font-size:13px;font-weight:800;color:#5F6673;margin-top:18px">BY EMAIL ACCOUNT</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0">${boxRows}</table>` : ""}
       ${scams ? `<div style="background:#FDECEA;border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px;color:#7A1A12">Open ScamSense to see which emails and messages were scams, and what to do.</div>` : ""}
       ${list ? `<div style="font-size:13px;font-weight:800;color:#5F6673;margin-top:18px">IN THE APP</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0">${list}</table>` : ""}
-      ${!rows.length ? `<p style="font-size:15px;color:#111827">ScamSense didn't see anything new yesterday. Open the app to scan your email.</p>` : ""}
+      ${!rows.length ? `<p style="font-size:15px;color:#111827">ScamSense hasn't checked your email since yesterday, so it can't tell you yet whether anything new is a scam. Open the app and tap <b>Check for new emails</b>. It takes a few seconds.</p>` : ""}
       <div style="text-align:center;margin-top:22px"><a href="${OWNER.APP_URL}" style="display:inline-block;background:#14213D;color:#fff;text-decoration:none;font-weight:800;padding:13px 26px;border-radius:12px">Open ScamSense</a></div>
     </div>`
   );
