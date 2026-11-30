@@ -30,7 +30,89 @@ function mainBoxEmail(source) {
 const mailboxKey = it => (it.source || "") + ":" + (boxOf(it) || mainBoxEmail(it.source) || "main");
 function mailboxLabel(it) {
   const email = boxOf(it) || mainBoxEmail(it.source);
-  return email || SRC_NAME[it.source] || "";
+  return email ? boxName(email, it.source) : SRC_NAME[it.source] || "";
+}
+/* A short name for an email account, so tabs and lines aren't full of long addresses:
+   the name they chose, else their first name when the address has it, else the start of the address.
+   Two accounts with the same short name get "Gmail" / "Outlook" added. */
+const boxNames = () => S.get("boxNames", {}) || {};
+function boxNameRaw(email) {
+  const e = String(email || "").toLowerCase();
+  const chosen = boxNames()[e];
+  if (chosen) return chosen;
+  const local = e.split("@")[0];
+  const first = String(cfg().name || "")
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)[0];
+  if (first && first.length > 1 && local.indexOf(first) >= 0) return first[0].toUpperCase() + first.slice(1);
+  const word = (local.match(/^[a-z]+/) || [local])[0].slice(0, 12);
+  return word ? word[0].toUpperCase() + word.slice(1) : e;
+}
+function boxName(email, source) {
+  const mine = boxNameRaw(email);
+  const all = [];
+  const g = S.get("gmail_box", "");
+  if (g) all.push([g, "gmail"]);
+  const ms = S.get("ms", null);
+  if (ms && ms.email) all.push([ms.email, "outlook"]);
+  extraBoxes().forEach(b => all.push([b.email, b.kind]));
+  const same = all.filter(
+    ([e]) => String(e).toLowerCase() !== String(email).toLowerCase() && boxNameRaw(e) === mine
+  );
+  if (!same.length) return mine;
+  const kind =
+    source || (all.find(([e]) => String(e).toLowerCase() === String(email).toLowerCase()) || [])[1];
+  const sameKind = same.some(([, k]) => k === kind);
+  return sameKind ? `${mine} (${String(email).split("@")[0]})` : `${mine} (${SRC_NAME[kind] || kind})`;
+}
+/* Settings: one line listing the short names, with a button to change them. */
+function boxNamesHTML() {
+  const all = [];
+  const g = S.get("gmail_box", "");
+  if (S.get("connected", false) && g) all.push([g, "gmail"]);
+  const ms = S.get("ms", null);
+  if (ms && ms.email) all.push([ms.email, "outlook"]);
+  extraBoxes().forEach(b => all.push([b.email, b.kind]));
+  if (all.length < 2) return "";
+  return `<button class="grow linkrow" id="bnrow"><span class="lead-ic l-gray">${ic("user")}</span><span class="gl"><b>${tr("Short names for your email accounts", "Nombres cortos para sus cuentas")}</b><span>${esc(all.map(([e, k]) => boxName(e, k)).join(" · "))}</span></span>${ic("chev", "chev")}</button>`;
+}
+function showBoxNames(after) {
+  const all = [];
+  const g = S.get("gmail_box", "");
+  if (S.get("connected", false) && g) all.push([g, "gmail"]);
+  const ms = S.get("ms", null);
+  if (ms && ms.email) all.push([ms.email, "outlook"]);
+  extraBoxes().forEach(b => all.push([b.email, b.kind]));
+  const m = document.createElement("div");
+  m.className = "onb onb-gate onb-about";
+  m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="bn-h"><section class="gate-body">
+    <h1 id="bn-h">${tr("Short names", "Nombres cortos")}</h1>
+    <p class="about-lead">${tr('ScamSense shows these names instead of the long addresses, for example "Karim" or "Homa".', 'ScamSense muestra estos nombres en lugar de las direcciones largas, por ejemplo "Karim" o "Homa".')}</p>
+    <div class="group bn-list">${all
+      .map(
+        ([e, k], i) =>
+          `<label class="grow bn-row"><span class="gl"><b>${esc(e)}</b><span>${k === "gmail" ? "Gmail" : "Outlook"}</span></span><input class="bn-in" data-bn="${i}" maxlength="20" value="${esc(boxNames()[String(e).toLowerCase()] || boxNameRaw(e))}" aria-label="${esc(tr("Short name for " + e, "Nombre corto para " + e))}"></label>`
+      )
+      .join("")}</div>
+    <button class="gate-btn primary-btn" type="button" id="bn-save">${tr("Save", "Guardar")}</button>
+    <button class="gate-btn" type="button" id="bn-cancel">${tr("Cancel", "Cancelar")}</button>
+  </section></div>`;
+  document.body.appendChild(m);
+  m.querySelector("#bn-cancel").onclick = () => m.remove();
+  m.querySelector("#bn-save").onclick = () => {
+    const names = boxNames();
+    m.querySelectorAll("[data-bn]").forEach(inp => {
+      const e = String(all[+inp.dataset.bn][0]).toLowerCase();
+      const v = inp.value.replace(/\s+/g, " ").trim().slice(0, 20);
+      if (v) names[e] = v;
+      else delete names[e];
+    });
+    S.set("boxNames", names);
+    m.remove();
+    toast(tr("Saved.", "Guardado."));
+    if (typeof after === "function") after();
+  };
 }
 const hasExtraBoxes = () => extraBoxes().length > 0;
 

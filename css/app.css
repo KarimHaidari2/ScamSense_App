@@ -5788,3 +5788,23 @@ nav.tabs [data-tab="settings"] {
 .sd-list .gl b {
   word-break: break-all;
 }
+/* Settings: short names for email accounts */
+.bn-row {
+  gap: 12px;
+}
+.bn-row .gl {
+  min-width: 0;
+}
+.bn-row .gl b {
+  word-break: break-all;
+}
+.bn-in {
+  width: 9.5em;
+  flex: 0 0 auto;
+  font: inherit;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line, #d0d4dc);
+  border-radius: 10px;
+  background: var(--card, #fff);
+  color: inherit;
+}
