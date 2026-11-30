@@ -76,9 +76,12 @@
   <li>Looks at the sender, subject, text, links, attachment names, and the email's security checks (SPF, DKIM, DMARC) to decide if it is safe, suspicious, or a scam.</li>
   <li>Shows you the result and what to do.</li>
   <li>Sends risky emails to the AI for a second opinion (see section 4).</li>
-  <li>Moves or blocks an email <b>only when you tap the button</b>. ScamSense never sends, deletes, or edits emails, and never reads your sent mail or drafts.</li>
+  <li>Moves a clear scam to Spam only if you turned on <b>Move scams to Spam for me</b>; otherwise only when you tap the button. ScamSense never sends, deletes, or edits emails, and never reads your sent mail or drafts.</li>
 </ul>
-<p>Your email is read directly from Google or Microsoft into the app on your device. It is not copied to any ScamSense server, unless you choose to share one email with the ScamSense team (section 5). After a scan, the app tells the ScamSense server only <b>how many</b> emails it checked and how many were scams, for each of your own email addresses, for your daily report.</p></section>
+<h3>Automatic protection</h3>
+<p>When you turn on <b>automatic protection</b>, Google or Microsoft lets the ScamSense server check your new emails about once an hour, even when the app is closed. The server reads each new email, checks it the same way the app does (and with the AI for risky ones, see section 4), and then forgets it. It does <b>not</b> keep your emails. It keeps only: how many emails it checked and how many were scams, the time of the last check, senders you marked "not a scam", and the sign-in that Google or Microsoft gave it (kept privately with the server's other keys). When it finds a scam, it emails you right away with that email's sender and subject, so you know not to open it.</p>
+<p>You can turn automatic protection off at any time in Settings, or remove ScamSense's access in your Google or Microsoft account. Deleting your ScamSense account also removes it.</p>
+<p>When automatic protection is off, your email is read directly from Google or Microsoft into the app on your device, and only the counts go to the ScamSense server.</p></section>
 <section><h2 id="ai"><span class="n">04</span>AI checks and Mahi</h2>
 <p>To give a clear, plain-language answer, ScamSense uses AI from <a href="https://www.anthropic.com/" target="_blank" rel="noopener">Anthropic</a> (the maker of Claude).</p>
 <h3>What is sent</h3>
@@ -148,8 +151,9 @@
 <p>ScamSense's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 <p>Specifically:</p>
 <ul>
-  <li>We use Gmail data only to show you scam warnings and to act on emails when you ask.</li>
-  <li>We do not transfer Gmail data to others, except to Anthropic's AI to check for scams (section 4), as needed to provide this feature, or if required by law. Only counts (how many emails and scams) go to the ScamSense server.</li>
+  <li>We use Gmail data only to find scams, warn you about them, move clear scams to Spam when you turned that on, and act on emails when you ask.</li>
+  <li>With automatic protection on, the ScamSense server reads new Gmail messages to check them, and does not store them. It keeps only counts and your Google sign-in (see section 3).</li>
+  <li>We do not transfer Gmail data to others, except to Anthropic's AI to check risky emails for scams (section 4), as needed to provide this feature, or if required by law.</li>
   <li>We do not use Gmail data for advertising.</li>
   <li>No person reads your Gmail data, unless you ask us for help with a specific email, or it is needed for security or to follow the law.</li>
 </ul></section>
@@ -158,7 +162,7 @@
   <li>Sell or rent your information.</li>
   <li>Show ads or share your information with advertisers or data brokers.</li>
   <li>Use your email or messages to train AI.</li>
-  <li>Send, delete, or change emails without you tapping a button.</li>
+  <li>Send or delete emails. The only change ScamSense ever makes by itself is moving a clear scam to Spam, and only if you turned that on.</li>
   <li>Keep a copy of your email on a ScamSense server.</li>
 </ul></section>
 <section><h2 id="choices"><span class="n">09</span>Your choices</h2>

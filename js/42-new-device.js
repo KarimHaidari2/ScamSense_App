@@ -78,8 +78,8 @@ function showSetupDevice() {
     m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="sd-h"><section class="gate-body">
       <h1 id="sd-h">${tr("Your email on this device", "Su correo en este dispositivo")}</h1>
       <p class="about-lead">${tr(
-        "You use these email accounts with ScamSense on another device. Tap each one to check it here too. Your emails are still read only on this device.",
-        "Usa estas cuentas de correo con ScamSense en otro dispositivo. Toque cada una para revisarla aquí también. Sus correos se siguen leyendo solo en este dispositivo."
+        "You use these email accounts with ScamSense on another device. Tap each one to check it here too.",
+        "Usa estas cuentas de correo con ScamSense en otro dispositivo. Toque cada una para revisarla aquí también."
       )}</p>
       ${msg ? `<p class="err">${esc(msg)}</p>` : ""}
       <div class="group sd-list">${

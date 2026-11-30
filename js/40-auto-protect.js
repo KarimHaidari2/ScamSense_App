@@ -27,6 +27,7 @@ function bindAutoProtect(rerender) {
   if (!sw) return;
   sw.onchange = async () => {
     if (typeof registerSoon === "function") setTimeout(registerSoon, 1500);
+    if (typeof syncAlwaysOnSpam === "function") setTimeout(syncAlwaysOnSpam, 1500);
     if (!sw.checked) {
       S.set("autoSpam", false);
       toast(tr("Turned off. ScamSense will only warn you.", "Desactivado. ScamSense solo le avisará."));
@@ -122,6 +123,7 @@ async function putBack(it) {
     await msGet(`me/messages/${encodeURIComponent(it.id)}/move`, "POST", { destinationId: "inbox" });
   else return false;
   const who = String(it.fromEmail || "").toLowerCase();
+  if (typeof tellNotScam === "function") tellNotScam(it); // the server's hourly check learns it too
   if (who) S.set("notScam", [who].concat(notScamSenders().filter(x => x !== who)).slice(0, 200));
   markMoved(it.id, "Inbox");
   const rep = S.get("report", null);

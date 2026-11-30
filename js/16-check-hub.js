@@ -45,6 +45,7 @@ function emailAccountsHTML() {
   return `<div class="grow">${lead("mail", "l-red")}<span class="gl"><b>Gmail</b><span>${gmailOn ? tr("Connected · checks every folder", "Conectado · revisa todas las carpetas") : tr("Not connected", "No conectado")}</span></span>${gmailOn ? `<button class="btn sm ghost" id="gdisc">${tr("Disconnect", "Desconectar")}</button>` : `<button class="btn sm primary" id="gconn">${tr("Connect", "Conectar")}</button>`}</div>
     <div class="grow">${lead("mail", "l-blue")}<span class="gl"><b>Outlook, Hotmail, Live</b><span>${outlookOn ? (outlookCanWrite() ? tr("Connected · can move scams to Junk", "Conectado · puede mover estafas a Correo no deseado") : tr("Connected · read-only", "Conectado · solo lectura")) : outlookReady() ? tr("Not connected", "No conectado") : tr("Coming soon", "Próximamente")}</span></span>${outlookOn ? `<button class="btn sm ghost" id="odisc">${tr("Disconnect", "Desconectar")}</button>` : outlookReady() ? `<button class="btn sm primary" id="oconn">${tr("Connect", "Conectar")}</button>` : `<span class="badge">${tr("Soon", "Pronto")}</span>`}</div>
     <div class="grow">${lead("mail", "l-gray")}<span class="gl"><b>Yahoo, iCloud, AOL</b><span>${tr("Coming soon. For now, paste those emails into Check something.", "Próximamente. Por ahora, pegue esos correos en Revisar algo.")}</span></span><span class="badge">${tr("Soon", "Pronto")}</span></div>
+    ${typeof alwaysOnRowHTML === "function" ? alwaysOnRowHTML() : ""}
     ${typeof newDeviceRowHTML === "function" ? newDeviceRowHTML() : ""}
     ${typeof extraBoxesHTML === "function" ? extraBoxesHTML() : ""}
     ${typeof autoProtectHTML === "function" ? autoProtectHTML() : ""}
@@ -56,9 +57,11 @@ function bindEmailAccounts(rerender) {
     if (el) el.onclick = fn;
   };
   on("sdrow", () => showSetupDevice());
+  on("aorow", () => showAlwaysOn());
   on("gconn", async () => {
     try {
-      await getToken(true);
+      if (typeof connectGmailMain === "function") await connectGmailMain();
+      else await getToken(true);
       toast(t("gmail_ok"));
       go("today");
       scanEmail();

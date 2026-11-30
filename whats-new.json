@@ -2,6 +2,19 @@
   "note": "What's new in ScamSense. Newest first. Each item: date, kind (new | better | fixed), icon, en, es. The app shows a 'New' badge for items newer than the last time the person opened this page.",
   "items": [
     {
+      "date": "2026-11-30",
+      "kind": "new",
+      "icon": "shield",
+      "en": {
+        "title": "ScamSense now checks your email by itself",
+        "text": "Tap \"Turn on automatic protection\" once on Home. ScamSense then checks your email every hour, even when the app is closed, emails you right away if a scam arrives, and your morning report shows real numbers. ScamSense never keeps your emails."
+      },
+      "es": {
+        "title": "ScamSense ahora revisa su correo por sí solo",
+        "text": "Toque \"Active la protección automática\" una vez en Inicio. ScamSense revisará su correo cada hora, aunque la app esté cerrada, le avisará por correo enseguida si llega una estafa, y su reporte de la mañana mostrará números reales. ScamSense nunca guarda sus correos."
+      }
+    },
+    {
       "date": "2026-11-26",
       "kind": "new",
       "icon": "refresh",

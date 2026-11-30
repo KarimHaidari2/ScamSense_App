@@ -29,10 +29,10 @@ const STR = {
     read_aloud: "🔊 Read aloud",
     private_title: "Private by design.",
     private_body:
-      "Your email is read inside this app on your device, never stored on a ScamSense server, and never sold.",
+      "ScamSense checks your email for scams. It never keeps your emails, and never sells anything about you.",
     scanning: "Scanning",
     scanning_note:
-      "Emails are read <b>inside this app on your device.</b> ScamSense has no server that stores them.",
+      "ScamSense <b>never keeps your emails.</b> It only keeps how many it checked and how many were scams, for your daily report.",
     demo_label: "Demo inbox · made-up emails",
     daily: "Daily Safety Report",
     h_scams: "{n} scam(s) caught. Don't open them.",
@@ -273,8 +273,7 @@ const STR = {
     home2: "Tap the <b>Share</b> button (square with an arrow).",
     home3: "Tap <b>Add to Home Screen</b>, then <b>Add</b>.",
     set_priv: "Privacy",
-    priv1:
-      "Gmail is read inside this app on your device. There is no ScamSense server, so your emails are never stored by us or sold.",
+    priv1: "ScamSense checks Gmail for scams. Your emails are never stored by us or sold.",
     priv2:
       "Your Google sign-in, AI key, and reports stay in this browser only. Reports keep the verdicts, never the email text, and are deleted after 7 days.",
     priv3: "If AI is on, only the emails being checked are sent to Anthropic for a verdict.",
@@ -317,10 +316,10 @@ const STR = {
     read_aloud: "🔊 Leer en voz alta",
     private_title: "Privado por diseño.",
     private_body:
-      "Su correo se lee dentro de esta app en su dispositivo. Nunca se guarda en un servidor de ScamSense y nunca se vende.",
+      "ScamSense revisa su correo en busca de estafas. Nunca guarda sus correos y nunca vende nada sobre usted.",
     scanning: "Revisando",
     scanning_note:
-      "Los correos se leen <b>dentro de esta app en su dispositivo.</b> ScamSense no tiene un servidor que los guarde.",
+      "ScamSense <b>nunca guarda sus correos.</b> Solo guarda cuántos revisó y cuántos eran estafas, para su reporte diario.",
     demo_label: "Demostración · correos inventados",
     daily: "Reporte diario de seguridad",
     h_scams: "{n} estafa(s) detectada(s). No las abra.",
@@ -563,8 +562,7 @@ const STR = {
     home2: "Toque el botón <b>Compartir</b> (cuadro con flecha).",
     home3: "Toque <b>Agregar a inicio</b> y luego <b>Agregar</b>.",
     set_priv: "Privacidad",
-    priv1:
-      "Gmail se lee dentro de esta app en su dispositivo. No hay servidor de ScamSense, así que sus correos nunca se guardan ni se venden.",
+    priv1: "ScamSense revisa Gmail en busca de estafas. Sus correos nunca se guardan ni se venden.",
     priv2:
       "Su inicio de sesión, clave de IA y reportes se quedan solo en este navegador. Los reportes guardan los resultados, nunca el texto, y se borran a los 7 días.",
     priv3: "Con la IA encendida, solo los correos revisados se envían a Anthropic.",

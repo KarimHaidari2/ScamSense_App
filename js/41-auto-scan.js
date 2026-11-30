@@ -35,8 +35,13 @@ function scanDue() {
 }
 /* Can we check without opening Google's window? */
 function canScanQuietly() {
-  if (S.get("connected", false) && !(token && Date.now() < tokenExp - 60000)) return false;
-  if (outlookConnected() && !(S.get("ms", null) || {}).refresh) return false;
+  const gbox = String(S.get("gmail_box", "")).toLowerCase();
+  const serverHasIt = (k, e) => typeof linkedOn === "function" && linkedOn(k, e); // 43-always-on.js
+  if (S.get("connected", false) && !(token && Date.now() < tokenExp - 60000) && !serverHasIt("gmail", gbox))
+    return false;
+  const ms = S.get("ms", null) || {};
+  if (outlookConnected() && !ms.refresh && !serverHasIt("outlook", String(ms.email || "").toLowerCase()))
+    return false;
   return true;
 }
 function autoScanTick() {

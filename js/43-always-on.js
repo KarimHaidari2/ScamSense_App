@@ -1,0 +1,413 @@
+/*
+ * ScamSense · Automatic protection (always on)
+ * Each email account is linked once to the ScamSense server, which then checks it every hour,
+ * even when the app is closed (see "18. Always-on protection" in the server code). The server also
+ * gives the app fresh keys, so opening the app checks email right away with no tap.
+ *
+ * Gmail: Google's popup gives a one-time code; the server swaps it for a lasting sign-in.
+ * Outlook: Microsoft sends people to ms-link.html, which hands the code to the server.
+ * The lasting sign-ins stay on the server; the app only ever gets short-lived keys.
+ */
+"use strict";
+
+const ALWAYS_SCOPE = "https://www.googleapis.com/auth/gmail.modify";
+const MS_LINK_PAGE = () => location.origin + location.pathname.replace(/[^/]*$/, "") + "ms-link.html";
+const MS_LINK_SCOPE =
+  "offline_access https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/User.Read";
+
+/* What the server says is linked: [{ k, e, on, broken, last, spam }] */
+const serverLinks = () => S.get("links", []) || [];
+const linkOf = (k, e) => serverLinks().find(l => l.k === k && l.e === String(e || "").toLowerCase());
+const linkedOn = (k, e) => {
+  const l = linkOf(k, e);
+  return !!(l && l.on);
+};
+async function refreshLinks() {
+  if (!serverOn() || !S.get("acct", null)) return serverLinks();
+  try {
+    const j = await serverPost({ mode: "link", action: "status" });
+    if (j && j.ok) S.set("links", j.links || []);
+  } catch (e) {}
+  return serverLinks();
+}
+function rememberLink(info) {
+  if (!info) return;
+  S.set(
+    "links",
+    serverLinks()
+      .filter(l => !(l.k === info.k && l.e === info.e))
+      .concat(info)
+  );
+}
+
+/* Every mailbox this device checks, with whether the server checks it too. */
+function myMailboxes() {
+  const out = [];
+  const g = S.get("gmail_box", "");
+  if (S.get("connected", false) && g) out.push({ k: "gmail", e: g.toLowerCase(), main: true });
+  const ms = S.get("ms", null);
+  if (ms && ms.email) out.push({ k: "outlook", e: String(ms.email).toLowerCase(), main: true });
+  (typeof extraBoxes === "function" ? extraBoxes() : []).forEach(b => out.push({ k: b.kind, e: b.email }));
+  return out.map(b =>
+    Object.assign(b, { linked: linkedOn(b.k, b.e), broken: !!(linkOf(b.k, b.e) || {}).broken })
+  );
+}
+const notAlwaysOn = () => myMailboxes().filter(b => !b.linked);
+
+/* ----- the server gives the app fresh keys (no tap) ----- */
+const SKEYS = {}; // "gmail:email" -> { t, exp }, memory only
+async function serverKey(k, e) {
+  const id = k + ":" + e;
+  const c = SKEYS[id];
+  if (c && c.exp > Date.now() + 60000) return c.t;
+  const j = await serverPost({ mode: "link", action: "token", kind: k, email: e });
+  if (!j || !j.access_token) {
+    if (j && j.broken) refreshLinks();
+    throw new Error((j && j.error) || "no key");
+  }
+  SKEYS[id] = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return j.access_token;
+}
+
+/* Gmail (main): use the server's key when this Gmail is linked; otherwise the old tap-to-sign-in. */
+const getTokenByTap = getToken;
+getToken = async function (interactive) {
+  if (token && Date.now() < tokenExp - 60000) return token;
+  const box = String(S.get("gmail_box", "")).toLowerCase();
+  if (box && linkedOn("gmail", box)) {
+    try {
+      token = await serverKey("gmail", box);
+      tokenExp = SKEYS["gmail:" + box].exp;
+      if (typeof wtoken !== "undefined") {
+        wtoken = token; // the linked key can also move scams to Spam
+        wtokenExp = tokenExp;
+      }
+      return token;
+    } catch (e) {}
+  }
+  return getTokenByTap(interactive);
+};
+/* Extra Gmail boxes, the same way. */
+if (typeof extraGmailToken === "function") {
+  const extraByTap = extraGmailToken;
+  extraGmailToken = async function (email, interactive) {
+    if (linkedOn("gmail", email)) {
+      try {
+        const t = await serverKey("gmail", email);
+        XTOK[email] = { t, exp: SKEYS["gmail:" + email].exp };
+        return t;
+      } catch (e) {}
+    }
+    return extraByTap(email, interactive);
+  };
+}
+/* Outlook (main and extra; extra boxes swap themselves into "ms" while they're read). */
+if (typeof msTokenNow === "function") {
+  const msByApp = msTokenNow;
+  msTokenNow = async function () {
+    const st = S.get("ms", null) || {};
+    if (st.email && linkedOn("outlook", st.email)) {
+      try {
+        const t = await serverKey("outlook", String(st.email).toLowerCase());
+        msAccess = { value: t, exp: SKEYS["outlook:" + String(st.email).toLowerCase()].exp };
+        return t;
+      } catch (e) {}
+    }
+    return msByApp();
+  };
+}
+
+/* ----- linking ----- */
+/* Gmail: Google's window → a one-time code → the server. `want` is the address we expect (or ""). */
+function linkGmail(want, main) {
+  return new Promise((resolve, reject) => {
+    if (!(window.google && google.accounts && google.accounts.oauth2))
+      return reject(
+        new Error(
+          tr(
+            "Google sign-in is still loading. Try again in a moment.",
+            "El inicio de Google aún está cargando. Intente en un momento."
+          )
+        )
+      );
+    const cc = google.accounts.oauth2.initCodeClient({
+      client_id: cfg().clientId,
+      scope: ALWAYS_SCOPE,
+      ux_mode: "popup",
+      select_account: true,
+      hint: want || S.get("gmail_box", "") || (typeof myAcctEmail === "function" ? myAcctEmail() : ""),
+      callback: async r => {
+        if (r.error || !r.code)
+          return reject(new Error(tr("Google sign-in was cancelled.", "Se canceló el inicio de Google.")));
+        try {
+          const j = await serverPost({
+            mode: "link",
+            action: "google_code",
+            code: r.code,
+            spam: !!S.get("autoSpam", false)
+          });
+          if (!j || !j.ok) {
+            const err = new Error(
+              (j && j.error) ||
+                tr("Couldn't connect. Please try again.", "No se pudo conectar. Intente de nuevo.")
+            );
+            err.notSetUp = /isn't set up/.test((j && j.error) || "");
+            return reject(err);
+          }
+          const email = j.email;
+          // The same safety question as before: is this really their own mailbox?
+          const isMain = main && (!want || want === email);
+          if (typeof mailboxAllowed === "function" && !(await mailboxAllowed(email, "Gmail"))) {
+            serverPost({ mode: "link", action: "unlink", kind: "gmail", email });
+            return reject(new Error(tr("That Gmail wasn't connected.", "Ese Gmail no se conectó.")));
+          }
+          rememberLink(j.link);
+          SKEYS["gmail:" + email] = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+          const mainBox = String(S.get("gmail_box", "")).toLowerCase();
+          if (isMain || (!S.get("connected", false) && !mainBox) || email === mainBox) {
+            const first = !S.get("connected", false);
+            S.set("gmail_box", email);
+            S.set("connected", true);
+            token = j.access_token;
+            tokenExp = SKEYS["gmail:" + email].exp;
+            if (typeof wtoken !== "undefined") {
+              wtoken = token;
+              wtokenExp = tokenExp;
+            }
+            if (first && typeof serverEvent === "function") serverEvent({ t: "account", o: "gmail_on" });
+          } else if (!extraBoxes().some(b => b.email === email)) {
+            saveExtraBoxes(extraBoxes().concat({ kind: "gmail", email, at: Date.now() }));
+          }
+          XTOK[email] = SKEYS["gmail:" + email] && { t: j.access_token, exp: SKEYS["gmail:" + email].exp };
+          setStatus();
+          if (typeof registerSoon === "function") registerSoon();
+          resolve(email);
+        } catch (e) {
+          reject(e);
+        }
+      },
+      error_callback: e =>
+        reject(
+          new Error(
+            e && e.type === "popup_closed"
+              ? tr(
+                  "The Google window was closed before finishing.",
+                  "La ventana de Google se cerró antes de terminar."
+                )
+              : tr(
+                  "Google sign-in didn't open. Allow pop-ups for this site and try again.",
+                  "El inicio de Google no se abrió. Permita ventanas emergentes e intente de nuevo."
+                )
+          )
+        )
+    });
+    cc.requestCode();
+  });
+}
+/* Outlook: off to Microsoft; ms-link.html finishes and brings them back. */
+async function linkOutlook(hint, extra) {
+  const verifier = randomText(48),
+    state = randomText(16);
+  try {
+    localStorage.setItem(
+      "ss_mslink",
+      JSON.stringify({ verifier, state, extra: !!extra, back: location.href.split("#")[0] })
+    );
+  } catch (e) {}
+  const q = new URLSearchParams({
+    client_id: msClientId(),
+    response_type: "code",
+    redirect_uri: MS_LINK_PAGE(),
+    response_mode: "query",
+    scope: MS_LINK_SCOPE,
+    state,
+    code_challenge: b64url(await sha256(verifier)),
+    code_challenge_method: "S256",
+    prompt: "select_account"
+  });
+  if (hint) q.set("login_hint", hint);
+  location.href = `${MS_LOGIN}/authorize?${q}`;
+}
+/* Back from ms-link.html: the server linked an Outlook. Make it this device's Outlook too. */
+async function pickUpOutlookLink() {
+  let got = null;
+  try {
+    got = JSON.parse(localStorage.getItem("ss_mslinked") || "null");
+    localStorage.removeItem("ss_mslinked");
+  } catch (e) {}
+  if (!got) return;
+  if (got.error) return toast(got.error);
+  const email = String(got.email || "").toLowerCase();
+  if (typeof mailboxAllowed === "function" && !(await mailboxAllowed(email, "Outlook"))) {
+    serverPost({ mode: "link", action: "unlink", kind: "outlook", email });
+    return;
+  }
+  rememberLink(got.link);
+  SKEYS["outlook:" + email] = { t: got.access_token, exp: got.exp || Date.now() + 3000e3 };
+  const main = S.get("ms", null);
+  if (!got.extra && (!main || String(main.email || "").toLowerCase() === email)) {
+    S.set("ms", { email, linked: true, write: true });
+    msAccess = { value: got.access_token, exp: SKEYS["outlook:" + email].exp };
+    if (!main && typeof serverEvent === "function") serverEvent({ t: "account", o: "outlook_on" });
+  } else if (!extraBoxes().some(b => b.email === email)) {
+    saveExtraBoxes(
+      extraBoxes().concat({ kind: "outlook", email, ms: { email, linked: true }, at: Date.now() })
+    );
+  }
+  setStatus();
+  if (typeof registerSoon === "function") registerSoon();
+  toast(
+    tr(`Automatic protection is on for ${email}.`, `La protección automática está activa para ${email}.`)
+  );
+  go("today");
+  scanEmail();
+}
+
+/* Connect Gmail from Settings: linked to the server when it's ready, the old way otherwise. */
+async function connectGmailMain() {
+  try {
+    await linkGmail("", true);
+  } catch (e) {
+    if (!e.notSetUp) throw e;
+    await getTokenByTap(true); // the server isn't set up for automatic checking yet
+  }
+}
+
+/* ----- Home and Settings ----- */
+function alwaysOnStatusHTML() {
+  if (!serverOn() || !S.get("acct", null)) return "";
+  const off = notAlwaysOn();
+  if (!off.length) return "";
+  const broken = off.some(b => b.broken);
+  return `<button class="nw-status warn" data-home="alwayson"><i>${ic("shield")}</i><span><b>${
+    broken
+      ? tr("Tap once to keep checking your email", "Toque una vez para seguir revisando su correo")
+      : tr("Turn on automatic protection", "Active la protección automática")
+  }</b><small>${tr(
+    "ScamSense checks your email every hour, even when the app is closed.",
+    "ScamSense revisa su correo cada hora, aunque la app esté cerrada."
+  )}</small></span>${ic("chev", "chev")}</button>`;
+}
+/* Settings: one line saying it's on (or what's missing). */
+function alwaysOnRowHTML() {
+  if (!serverOn() || !S.get("acct", null)) return "";
+  const all = myMailboxes();
+  if (!all.length) return "";
+  const off = all.filter(b => !b.linked);
+  const lasts = serverLinks().map(l => l.last || 0);
+  const last = lasts.length ? Math.max.apply(null, lasts) : 0;
+  const ago = last ? Math.max(1, Math.round((Date.now() - last) / 60000)) : 0;
+  return off.length
+    ? `<button class="grow linkrow" id="aorow"><span class="lead-ic l-amber">${ic("shield")}</span><span class="gl"><b>${tr(
+        "Turn on automatic protection",
+        "Active la protección automática"
+      )}</b><span>${esc(off.map(b => b.e).join(", "))}</span></span>${ic("chev", "chev")}</button>`
+    : `<div class="grow"><span class="lead-ic l-green">${ic("shield")}</span><span class="gl"><b>${tr(
+        "Automatic protection is on",
+        "La protección automática está activa"
+      )}</b><span>${
+        ago
+          ? ago < 90
+            ? tr(
+                `Checked ${ago} min ago. Every hour, even with the app closed.`,
+                `Revisado hace ${ago} min. Cada hora, aunque la app esté cerrada.`
+              )
+            : tr(
+                `Checked ${Math.round(ago / 60)} h ago. Every hour, even with the app closed.`,
+                `Revisado hace ${Math.round(ago / 60)} h. Cada hora, aunque la app esté cerrada.`
+              )
+          : tr(
+              "Checks every hour, even with the app closed.",
+              "Revisa cada hora, aunque la app esté cerrada."
+            )
+      }</span></span></div>`;
+}
+/* The one-tap list: each mailbox that isn't checked automatically yet. */
+function showAlwaysOn() {
+  if (document.getElementById("alwayson")) return;
+  const m = document.createElement("div");
+  m.className = "onb onb-gate onb-about";
+  m.id = "alwayson";
+  let turnedOn = 0;
+  const draw = msg => {
+    const list = notAlwaysOn();
+    m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="ao-h"><section class="gate-body">
+      <h1 id="ao-h">${tr("Automatic protection", "Protección automática")}</h1>
+      <p class="about-lead">${tr(
+        "ScamSense checks your email every hour, even when the app is closed. Clear scams go to Spam if you turned that on, and you get an email right away about anything dangerous. ScamSense never keeps your emails.",
+        "ScamSense revisa su correo cada hora, aunque la app esté cerrada. Las estafas claras van a Spam si lo activó, y recibe un correo enseguida si hay algo peligroso. ScamSense nunca guarda sus correos."
+      )}</p>
+      ${msg ? `<p class="err">${esc(msg)}</p>` : ""}
+      <div class="group sd-list">${
+        list.length
+          ? list
+              .map(
+                (b, i) =>
+                  `<div class="grow"><span class="lead-ic ${b.k === "gmail" ? "l-red" : "l-blue"}">${ic("mail")}</span><span class="gl"><b>${esc(b.e)}</b><span>${b.broken ? tr("Needs one tap", "Necesita un toque") : b.k === "gmail" ? "Gmail" : "Outlook"}</span></span><button class="btn sm primary" data-ao="${i}">${tr("Turn on", "Activar")}</button></div>`
+              )
+              .join("")
+          : `<p class="about-lead"><b>${tr("All set. Every email account is protected.", "Listo. Todas sus cuentas están protegidas.")}</b></p>`
+      }</div>
+      <button class="gate-btn primary-btn" type="button" id="ao-done">${turnedOn || !list.length ? tr("Done", "Listo") : tr("Not now", "Ahora no")}</button>
+    </section></div>`;
+    m.querySelectorAll("[data-ao]").forEach(btn => {
+      btn.onclick = async () => {
+        const b = list[+btn.dataset.ao];
+        btn.disabled = true;
+        try {
+          if (b.k === "outlook") return linkOutlook(b.e, !b.main);
+          await linkGmail(b.e, !!b.main);
+          turnedOn++;
+          draw();
+        } catch (e) {
+          draw(e.message);
+        }
+      };
+    });
+    m.querySelector("#ao-done").onclick = () => {
+      m.remove();
+      if (turnedOn) {
+        go("today");
+        scanEmail();
+      } else renderToday();
+    };
+  };
+  document.body.appendChild(m);
+  draw();
+}
+
+/* Tell the server about the person's choices. */
+function syncAlwaysOnSpam() {
+  myMailboxes()
+    .filter(b => b.linked)
+    .forEach(b =>
+      serverPost({
+        mode: "link",
+        action: "settings",
+        kind: b.k,
+        email: b.e,
+        spam: !!S.get("autoSpam", false)
+      }).catch(() => {})
+    );
+}
+function tellNotScam(it) {
+  const b =
+    (typeof boxOf === "function" && boxOf(it)) ||
+    (typeof mainBoxEmail === "function" && mainBoxEmail(it.source)) ||
+    "";
+  if (b && linkedOn(it.source, b))
+    serverPost({
+      mode: "link",
+      action: "not_scam",
+      kind: it.source,
+      email: String(b).toLowerCase(),
+      sender: it.fromEmail
+    }).catch(() => {});
+}
+
+setTimeout(() => {
+  pickUpOutlookLink();
+  refreshLinks().then(() => {
+    if ((location.hash.slice(1) || "today") === "today" && !document.querySelector(".onb")) renderToday();
+  });
+}, 1200);

@@ -76,6 +76,7 @@ function doPost(e) {
     if (req.mode === "owner") return json(ownerApi(req));
     if (req.mode === "support") return json(supportApi(req));
     if (req.mode === "push_peek") return json(pushPeek(req));
+    if (req.mode === "link") return json(linkApi(req));
     const messages = cleanMessages(req.messages);
     if (!messages.length) return json({ error: "No question received." });
     if (!takeOne()) return json({ error: "Mahi has answered a lot today. Please try again tomorrow." });
@@ -333,6 +334,7 @@ function setupServer() {
     .onWeekDay(ScriptApp.WeekDay.MONDAY)
     .atHour(OWNER.REPORT_HOUR)
     .create();
+  startAutoScan(); // the hourly automatic email check (18. Always-on protection)
   writeServicesTab();
   console.log("Owner dashboard: " + db.getUrl());
 }
@@ -3304,6 +3306,9 @@ function profileOf(u) {
 // Removes the person's row, their activity, their help cases, and their sessions.
 function deleteAccount(u) {
   const id = u["User ID"];
+  try {
+    linksOf(id).forEach(dropLink); // stop automatic checking and give back Google/Microsoft access
+  } catch (e) {}
   const devs = [id].concat(String(u.Devices || "").split(/\s+/).filter(Boolean));
   const wipe = (name, col, match) => {
     const sh = sheet(name);
@@ -3322,3 +3327,1462 @@ function deleteAccount(u) {
   const again = findUserByEmail(u.Email) || u;
   if (again.row) sheet("Users").deleteRow(again.row);
 }
+
+/* ========================================================================
+   18. ALWAYS-ON PROTECTION
+   The server checks each person's email every hour, even when the app is closed:
+   new emails are scored with the same rules as the app (plus the AI for risky ones),
+   clear scams are moved to Spam (when the person turned that on), the person gets an email
+   right away about scams still in their inbox, and the counts go into the daily report.
+   Emails themselves are never stored: only counts, and the scam's sender and subject in the alert.
+
+   Each mailbox is linked once from the app ("Turn on automatic protection"). Google or Microsoft
+   then gives the server a lasting sign-in (a refresh key). Refresh keys live in Script Properties,
+   which only the owner can see, like the other keys. Needs GOOGLE_CLIENT_SECRET (and
+   MS_CLIENT_SECRET for Outlook) in Script Properties. Run setupServer once to start the hourly timer.
+
+   While the Google app is in "Testing", Google ends Gmail sign-ins after 7 days; ScamSense then
+   emails the person once and Home asks for one tap. After Google's review this stops.
+   ======================================================================== */
+
+const ALWAYS = {
+  MAX_RUN_MS: 4.5 * 60 * 1000, // stop before Apps Script's 6-minute limit; the rest continue next hour
+  MAX_NEW_PER_RUN: 40, // newest emails per mailbox per run
+  MAX_AI_PER_RUN: 6, // risky emails per mailbox sent to the AI per run
+  MAX_AI_PER_DAY: 400, // background AI checks per day for everyone together
+  AUTO_MIN_RISK: 90, // same bar as the app's "Move scams to Spam for me"
+  MAX_ALERTS_PER_DAY: 4, // "ScamSense caught a scam" emails per person per day
+  FIRST_LOOK_HOURS: 24, // right after linking, look back this far
+  MS_REDIRECT: "https://karimhaidari2.github.io/ScamSense_App/ms-link.html",
+  G_SCOPE: "https://www.googleapis.com/auth/gmail.modify",
+  MS_SCOPE: "offline_access https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/User.Read",
+  MS_CLIENT_ID: "1187ff8b-fa16-43d4-acb6-788bb696c627"
+};
+
+/* ----- linked mailboxes ----- */
+const linkKey = (uid, email) => "mlink:" + uid + ":" + sha(String(email).toLowerCase()).slice(0, 12);
+function linksOf(uid) {
+  const all = PropertiesService.getScriptProperties().getProperties();
+  return Object.keys(all)
+    .filter(k => k.indexOf("mlink:" + uid + ":") === 0)
+    .map(k => Object.assign(JSON.parse(all[k]), { key: k }));
+}
+function allLinks() {
+  const all = PropertiesService.getScriptProperties().getProperties();
+  return Object.keys(all)
+    .filter(k => k.indexOf("mlink:") === 0)
+    .map(k => {
+      try {
+        return Object.assign(JSON.parse(all[k]), { key: k });
+      } catch (e) {
+        return null;
+      }
+    })
+    .filter(Boolean);
+}
+function saveLink(l) {
+  const copy = Object.assign({}, l);
+  delete copy.key;
+  delete copy.at_; // the short-lived key is never stored
+  PropertiesService.getScriptProperties().setProperty(l.key || linkKey(l.u, l.e), JSON.stringify(copy));
+}
+function dropLink(l) {
+  PropertiesService.getScriptProperties().deleteProperty(l.key || linkKey(l.u, l.e));
+  try {
+    if (l.k === "gmail")
+      UrlFetchApp.fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(l.rt), {
+        method: "post",
+        muteHttpExceptions: true
+      });
+  } catch (e) {}
+}
+/* What the app may know about a link (never the keys). */
+const linkInfo = l => ({ k: l.k, e: l.e, on: !l.broken, broken: !!l.broken, last: l.lastRun || 0, spam: !!l.spam });
+
+/* ----- the app's requests: { mode: "link", uid, action, ... } ----- */
+function linkApi(req) {
+  const u = findUser(req.uid);
+  if (!u) return { error: "Please sign in to ScamSense first.", signin: true };
+  if (sessionState(req.uid) === false) return { error: "Please sign in again.", signin: true };
+  const uid = u["User ID"];
+  const a = String(req.action || "");
+  if (a === "status") return { ok: true, links: linksOf(uid).map(linkInfo) };
+  if (a === "google_code") return linkGoogle(u, req);
+  if (a === "ms_code") return linkMicrosoft(u, req);
+  const l = linksOf(uid).find(x => x.e === String(req.email || "").toLowerCase() && x.k === req.kind);
+  if (!l) return { error: "That email isn't linked.", notLinked: true };
+  if (a === "token") {
+    // A fresh key for the app, so it can check email right away without asking Google again.
+    const t = linkToken(l);
+    if (!t) return { error: "Please reconnect this email.", broken: true };
+    return { ok: true, access_token: t.access, expires_in: t.expires };
+  }
+  if (a === "settings") {
+    l.spam = !!req.spam;
+    saveLink(l);
+    return { ok: true, link: linkInfo(l) };
+  }
+  if (a === "not_scam") {
+    // "Not a scam? Put it back": never move this sender automatically again.
+    const who = String(req.sender || "").toLowerCase().slice(0, 120);
+    if (who) l.ok = [who].concat((l.ok || []).filter(x => x !== who)).slice(0, 40);
+    saveLink(l);
+    return { ok: true };
+  }
+  if (a === "unlink") {
+    dropLink(l);
+    acctEvent(u, req.uid, "Turned off automatic checking for " + l.e, false);
+    return { ok: true };
+  }
+  return { error: "Unknown action." };
+}
+
+/* Google: the app sends a one-time code (popup code flow); the server swaps it for a lasting key. */
+function linkGoogle(u, req) {
+  const secret = PropertiesService.getScriptProperties().getProperty("GOOGLE_CLIENT_SECRET");
+  if (!secret) return { error: "Automatic checking isn't set up on the server yet (GOOGLE_CLIENT_SECRET)." };
+  const r = UrlFetchApp.fetch("https://oauth2.googleapis.com/token", {
+    method: "post",
+    muteHttpExceptions: true,
+    payload: {
+      code: String(req.code || ""),
+      client_id: GOOGLE_CLIENT_ID,
+      client_secret: secret,
+      redirect_uri: "postmessage",
+      grant_type: "authorization_code"
+    }
+  });
+  const j = JSON.parse(r.getContentText() || "{}");
+  if (!j.access_token) return { error: "Google didn't finish connecting. Please try again." };
+  if (String(j.scope || "").indexOf(ALWAYS.G_SCOPE) < 0)
+    return { error: "Please tick the box that lets ScamSense check your Gmail, then try again." };
+  const p = gjson("https://gmail.googleapis.com/gmail/v1/users/me/profile", j.access_token);
+  const email = String((p && p.emailAddress) || "").toLowerCase();
+  if (!email) return { error: "Couldn't read which Gmail this is. Please try again." };
+  const uid = u["User ID"];
+  const old = linksOf(uid).find(x => x.k === "gmail" && x.e === email);
+  if (!j.refresh_token && !(old && old.rt))
+    return { error: "Google didn't give a lasting sign-in. Please try again.", retryConsent: true };
+  const l = Object.assign(old || { u: uid, k: "gmail", e: email, since: Date.now() - ALWAYS.FIRST_LOOK_HOURS * 36e5 }, {
+    rt: j.refresh_token || old.rt,
+    broken: "",
+    linkedAt: Date.now(),
+    spam: req.spam === undefined ? !!(old && old.spam) : !!req.spam
+  });
+  saveLink(l);
+  acctEvent(u, req.uid, "Turned on automatic checking for " + email, false);
+  return { ok: true, email, access_token: j.access_token, expires_in: j.expires_in || 3600, link: linkInfo(l) };
+}
+
+/* Microsoft: the app's sign-in page (ms-link.html) sends the code; the server swaps it with its secret. */
+function linkMicrosoft(u, req) {
+  const secret = PropertiesService.getScriptProperties().getProperty("MS_CLIENT_SECRET");
+  if (!secret) return { error: "Automatic checking for Outlook isn't set up on the server yet (MS_CLIENT_SECRET)." };
+  const r = UrlFetchApp.fetch("https://login.microsoftonline.com/common/oauth2/v2.0/token", {
+    method: "post",
+    muteHttpExceptions: true,
+    payload: {
+      client_id: ALWAYS.MS_CLIENT_ID,
+      client_secret: secret,
+      code: String(req.code || ""),
+      redirect_uri: ALWAYS.MS_REDIRECT,
+      grant_type: "authorization_code",
+      code_verifier: String(req.verifier || ""),
+      scope: ALWAYS.MS_SCOPE
+    }
+  });
+  const j = JSON.parse(r.getContentText() || "{}");
+  if (!j.access_token || !j.refresh_token) return { error: "Microsoft didn't finish connecting. Please try again." };
+  const me = gjson("https://graph.microsoft.com/v1.0/me", j.access_token) || {};
+  const email = String(me.mail || me.userPrincipalName || "").toLowerCase();
+  if (!email) return { error: "Couldn't read which Outlook this is. Please try again." };
+  const uid = u["User ID"];
+  const old = linksOf(uid).find(x => x.k === "outlook" && x.e === email);
+  const l = Object.assign(old || { u: uid, k: "outlook", e: email, since: Date.now() - ALWAYS.FIRST_LOOK_HOURS * 36e5 }, {
+    rt: j.refresh_token,
+    broken: "",
+    linkedAt: Date.now(),
+    spam: req.spam === undefined ? !!(old && old.spam) : !!req.spam
+  });
+  saveLink(l);
+  acctEvent(u, req.uid, "Turned on automatic checking for " + email, false);
+  return { ok: true, email, access_token: j.access_token, expires_in: j.expires_in || 3600, link: linkInfo(l) };
+}
+
+/* A short-lived key from the lasting one. Marks the link broken when the person must reconnect. */
+function linkToken(l) {
+  if (l.at_ && l.atExp_ > Date.now() + 60000) return { access: l.at_, expires: Math.round((l.atExp_ - Date.now()) / 1000) };
+  const props = PropertiesService.getScriptProperties();
+  const isG = l.k === "gmail";
+  const r = UrlFetchApp.fetch(
+    isG ? "https://oauth2.googleapis.com/token" : "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+    {
+      method: "post",
+      muteHttpExceptions: true,
+      payload: isG
+        ? {
+            client_id: GOOGLE_CLIENT_ID,
+            client_secret: props.getProperty("GOOGLE_CLIENT_SECRET") || "",
+            refresh_token: l.rt,
+            grant_type: "refresh_token"
+          }
+        : {
+            client_id: ALWAYS.MS_CLIENT_ID,
+            client_secret: props.getProperty("MS_CLIENT_SECRET") || "",
+            refresh_token: l.rt,
+            grant_type: "refresh_token",
+            scope: ALWAYS.MS_SCOPE
+          }
+    }
+  );
+  const j = JSON.parse(r.getContentText() || "{}");
+  if (!j.access_token) {
+    if (/invalid_grant|interaction_required|consent_required/i.test(String(j.error || "") + String(j.error_description || "")))
+      markBroken(l);
+    return null;
+  }
+  if (j.refresh_token && j.refresh_token !== l.rt) {
+    l.rt = j.refresh_token; // Microsoft hands out a new one each time
+    saveLink(l);
+  }
+  l.at_ = j.access_token;
+  l.atExp_ = Date.now() + (j.expires_in || 3600) * 1000;
+  return { access: j.access_token, expires: j.expires_in || 3600 };
+}
+/* The lasting sign-in stopped working (7-day Testing limit, password change, or they removed access). */
+function markBroken(l) {
+  if (l.broken) return;
+  l.broken = new Date().toISOString();
+  saveLink(l);
+  const u = userById(l.u);
+  if (u && u.Email)
+    acctMail(
+      u.Email,
+      "ScamSense: tap once to keep checking " + l.e,
+      `ScamSense can't check ${l.e} by itself anymore, because the sign-in with ${l.k === "gmail" ? "Google" : "Microsoft"} ended. Open ScamSense and tap "Turn on automatic protection" on Home. It takes one tap.`,
+      `<p style="text-align:center;margin:18px 0 0"><a href="${OWNER.APP_URL}" style="display:inline-block;background:#172036;color:#fff;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:12px">Open ScamSense</a></p>`
+    );
+}
+
+/* ----- small web helpers ----- */
+function gjson(url, tok, opt) {
+  const r = UrlFetchApp.fetch(url, Object.assign({ headers: { Authorization: "Bearer " + tok }, muteHttpExceptions: true }, opt || {}));
+  const c = r.getResponseCode();
+  if (c >= 300) return null;
+  const t = r.getContentText();
+  return t ? JSON.parse(t) : {};
+}
+function b64text(s) {
+  try {
+    return Utilities.newBlob(Utilities.base64DecodeWebSafe(String(s || ""))).getDataAsString("UTF-8");
+  } catch (e) {
+    return "";
+  }
+}
+/* HTML to plain text and links, without a browser. */
+function htmlText(html) {
+  const links = [];
+  String(html || "").replace(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (m, href, inner) => {
+    if (/^https?:/i.test(href) && links.length < 80)
+      links.push({ href, text: inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140), host: hostOfUrl(href) });
+    return m;
+  });
+  const text = String(html || "")
+    .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<(br|p|div|tr|li)\b[^>]*>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+  return { text, links };
+}
+function hostOfUrl(u) {
+  const m = String(u || "").match(/^https?:\/\/([^/?#:]+)/i);
+  return m ? m[1].toLowerCase().replace(/^www\./, "") : "";
+}
+
+/* ----- reading new emails ----- */
+function gmailNew(l, tok) {
+  const after = Math.floor((l.lastSeen || l.since || Date.now() - 864e5) / 1000);
+  const list = gjson(
+    "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=" +
+      ALWAYS.MAX_NEW_PER_RUN +
+      "&q=" +
+      encodeURIComponent("after:" + after + " -in:sent -in:drafts -in:chats"),
+    tok
+  );
+  const ids = ((list && list.messages) || []).map(m => m.id);
+  if (!ids.length) return [];
+  const resp = UrlFetchApp.fetchAll(
+    ids.map(id => ({
+      url: "https://gmail.googleapis.com/gmail/v1/users/me/messages/" + id + "?format=full",
+      headers: { Authorization: "Bearer " + tok },
+      muteHttpExceptions: true
+    }))
+  );
+  return resp
+    .filter(r => r.getResponseCode() < 300)
+    .map(r => {
+      try {
+        return parseGmailServer(JSON.parse(r.getContentText()));
+      } catch (e) {
+        return null;
+      }
+    })
+    .filter(Boolean);
+}
+function parseGmailServer(m) {
+  const H = {};
+  ((m.payload && m.payload.headers) || []).forEach(h => {
+    const k = h.name.toLowerCase();
+    H[k] = H[k] ? H[k] + " ; " + h.value : h.value;
+  });
+  let plain = "",
+    html = "";
+  const attachments = [];
+  (function walk(p) {
+    if (!p) return;
+    if (p.parts) p.parts.forEach(walk);
+    else if (p.filename) {
+      if (/^text\/(html|plain)$/i.test(p.mimeType || "") && p.body && p.body.data) {
+        if (/html/i.test(p.mimeType)) html += b64text(p.body.data);
+        else plain += b64text(p.body.data) + "\n";
+      } else attachments.push(p.filename);
+    } else if (p.body && p.body.data) {
+      if (p.mimeType === "text/plain") plain += b64text(p.body.data) + "\n";
+      else if (p.mimeType === "text/html") html += b64text(p.body.data);
+    }
+  })(m.payload);
+  let text = plain.trim(),
+    links = [];
+  if (html) {
+    const h = htmlText(html);
+    links = h.links;
+    if (!text) text = h.text;
+  }
+  const from = H["from"] || "";
+  const fm = from.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/);
+  const lb = m.labelIds || [];
+  const folder = lb.indexOf("SPAM") >= 0 ? "Spam" : lb.indexOf("TRASH") >= 0 ? "Trash" : lb.indexOf("INBOX") >= 0 ? "Inbox" : "Archived";
+  const rt = H["reply-to"] || "";
+  const rtm = rt.match(/<([^>]+)>/);
+  return {
+    id: m.id,
+    folder,
+    inSpam: folder === "Spam",
+    channel: "email",
+    source: "gmail",
+    fromName: fm ? fm[1].trim() : "",
+    fromEmail: (fm ? fm[2] : from).trim().toLowerCase(),
+    replyTo: rtm ? rtm[1] : rt.trim(),
+    subject: H["subject"] || "(no subject)",
+    date: Number(m.internalDate) || Date.now(),
+    text: (text || m.snippet || "").replace(/\s+/g, " ").slice(0, 6000),
+    links: links.slice(0, 80),
+    attachments,
+    auth: (H["authentication-results"] || "") + " " + (H["arc-authentication-results"] || ""),
+    listUnsub: !!H["list-unsubscribe"],
+    ad: lb.indexOf("CATEGORY_PROMOTIONS") >= 0
+  };
+}
+function outlookNew(l, tok) {
+  const since = new Date(l.lastSeen || l.since || Date.now() - 864e5).toISOString();
+  const sel = "id,subject,from,replyTo,receivedDateTime,body,bodyPreview,parentFolderId,internetMessageHeaders,hasAttachments";
+  const list = gjson(
+    "https://graph.microsoft.com/v1.0/me/messages?$top=" +
+      ALWAYS.MAX_NEW_PER_RUN +
+      "&$orderby=receivedDateTime desc&$select=" +
+      sel +
+      "&$filter=" +
+      encodeURIComponent("receivedDateTime gt " + since),
+    tok
+  );
+  const junk = gjson("https://graph.microsoft.com/v1.0/me/mailFolders/junkemail?$select=id", tok) || {};
+  return ((list && list.value) || []).map(m => {
+    const H = {};
+    (m.internetMessageHeaders || []).forEach(h => (H[h.name.toLowerCase()] = h.value));
+    const body = (m.body && m.body.content) || "";
+    const h = m.body && m.body.contentType === "html" ? htmlText(body) : { text: body, links: [] };
+    const from = (m.from && m.from.emailAddress) || {};
+    const rt = ((m.replyTo || [])[0] || {}).emailAddress || {};
+    const folder = m.parentFolderId && m.parentFolderId === junk.id ? "Spam" : "Inbox";
+    return {
+      id: m.id,
+      folder,
+      inSpam: folder === "Spam",
+      channel: "email",
+      source: "outlook",
+      fromName: from.name || "",
+      fromEmail: String(from.address || "").toLowerCase(),
+      replyTo: rt.address || "",
+      subject: m.subject || "(no subject)",
+      date: Date.parse(m.receivedDateTime) || Date.now(),
+      text: (h.text || m.bodyPreview || "").replace(/\s+/g, " ").slice(0, 6000),
+      links: h.links.slice(0, 80),
+      attachments: [],
+      auth: H["authentication-results"] || "",
+      listUnsub: !!H["list-unsubscribe"]
+    };
+  });
+}
+
+/* Has this person had mail from this exact sender before (2+ weeks ago)? Strong sign of a real sender. */
+function senderHistory(l, tok, email) {
+  if (!email) return 0;
+  try {
+    if (l.k === "gmail") {
+      const r = gjson(
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=3&q=" +
+          encodeURIComponent("from:" + email + " older_than:14d"),
+        tok
+      );
+      return ((r && r.messages) || []).length;
+    }
+  } catch (e) {}
+  return null;
+}
+
+/* ----- judging ----- */
+function judge(l, tok, it, aiBudget) {
+  it.local = ScamRules.analyze(it);
+  const ev = (it.local.evidence = it.local.evidence || {});
+  const risky = it.local.score >= 2 || it.local.reasons.length;
+  if (!risky) {
+    it.level = it.local.level;
+    return it;
+  }
+  ev.history = senderHistory(l, tok, it.fromEmail);
+  if (ev.history > 0) it.local.known = true;
+  const ages = domainAges([String(it.fromEmail).split("@")[1]].concat((it.links || []).map(x => x.host)).filter(Boolean).slice(0, 4));
+  const ageList = Object.keys(ages)
+    .map(k => ages[k])
+    .filter(x => x != null);
+  if (ageList.length) ev.age = Math.min.apply(null, ageList);
+  if (aiBudget.n > 0 && takeBackgroundAI()) {
+    aiBudget.n--;
+    it.ai = aiJudge(it);
+  }
+  it.level = ScamRules.finalLevel(it);
+  return it;
+}
+function takeBackgroundAI() {
+  const p = PropertiesService.getScriptProperties();
+  const k = "BGAI_" + Utilities.formatDate(new Date(), "UTC", "yyyyMMdd");
+  const n = Number(p.getProperty(k) || 0);
+  if (n >= ALWAYS.MAX_AI_PER_DAY) return false;
+  p.setProperty(k, String(n + 1));
+  return true;
+}
+function aiJudge(it) {
+  const key = PropertiesService.getScriptProperties().getProperty("ANTHROPIC_API_KEY");
+  if (!key) return null;
+  const parts = [];
+  parts.push("Channel: email");
+  parts.push(`From: ${it.fromName || ""} <${it.fromEmail || ""}>`);
+  if (it.replyTo) parts.push(`Reply-To: ${it.replyTo}`);
+  parts.push(`Sender checks: ${(String(it.auth).match(/(spf|dkim|dmarc)=\w+/gi) || []).join(", ") || "unknown"}`);
+  if (it.local.trusted)
+    parts.push("Note: the sender's domain is the company's real, official domain and the sender checks passed. Treat it as genuine unless the text clearly asks for something a real company never would.");
+  const ev = it.local.evidence || {};
+  if (ev.history > 0) parts.push(`Sender history: the person has received ${ev.history}+ earlier emails from this exact address (2+ weeks ago).`);
+  else if (ev.history === 0) parts.push("Sender history: no earlier emails from this address.");
+  if (ev.age != null) parts.push(`Web address age: the sender's or link's domain was registered ${ev.age} days ago.`);
+  parts.push(`Subject: ${it.subject}`);
+  const hosts = (it.links || []).map(x => x.host).filter((h, i, a) => h && a.indexOf(h) === i).slice(0, 12);
+  if (hosts.length) parts.push(`Link destinations: ${hosts.join(", ")}`);
+  if ((it.attachments || []).length) parts.push(`Attachments: ${it.attachments.join(", ")}`);
+  parts.push(`Warning signs found by on-device checks: ${it.local.reasons.length ? it.local.reasons.join(" | ") : "none"}`);
+  parts.push(`Message text:\n"""\n${String(it.text || "").slice(0, 3500)}\n"""`);
+  try {
+    const r = askAI(key, CHECK_RULES.replace("{LANG}", "English"), [{ role: "user", content: parts.join("\n") }]);
+    const t = (r.content || []).filter(c => c.type === "text").map(c => c.text).join("");
+    const m = t.match(/\{[\s\S]*\}/);
+    return m ? JSON.parse(m[0]) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ----- doing something about it ----- */
+function moveToSpamServer(l, tok, it) {
+  if (l.k === "gmail")
+    return !!gjson("https://gmail.googleapis.com/gmail/v1/users/me/messages/" + it.id + "/modify", tok, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify({ addLabelIds: ["SPAM"], removeLabelIds: ["INBOX"] })
+    });
+  return !!gjson("https://graph.microsoft.com/v1.0/me/messages/" + encodeURIComponent(it.id) + "/move", tok, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify({ destinationId: "junkemail" })
+  });
+}
+function scamAlert(u, l, found) {
+  if (!u || !u.Email || !found.length) return;
+  const p = PropertiesService.getScriptProperties();
+  const k = "BGALERT_" + u["User ID"] + "_" + Utilities.formatDate(new Date(), "UTC", "yyyyMMdd");
+  const n = Number(p.getProperty(k) || 0);
+  if (n >= ALWAYS.MAX_ALERTS_PER_DAY) return;
+  p.setProperty(k, String(n + 1));
+  const moved = found.filter(x => x.moved);
+  const stay = found.filter(x => !x.moved);
+  const rowsHtml = found
+    .slice(0, 5)
+    .map(
+      x =>
+        `<tr><td style="padding:10px 0;border-top:1px solid #E3E5EA"><div style="font-size:15px;font-weight:800;color:#111827">${esc(x.subject).slice(0, 120)}</div><div style="font-size:13px;color:#5F6673">From ${esc(x.fromName || x.fromEmail).slice(0, 80)} · ${x.moved ? "moved to Spam" : "still in your inbox"}</div></td></tr>`
+    )
+    .join("");
+  const head = stay.length
+    ? `${stay.length === 1 ? "A scam is" : stay.length + " scams are"} in your inbox. Don't open ${stay.length === 1 ? "it" : "them"}.`
+    : `ScamSense moved ${moved.length === 1 ? "a scam" : moved.length + " scams"} to Spam for you.`;
+  try {
+    MailApp.sendEmail({
+      to: u.Email,
+      replyTo: OWNER.EMAIL,
+      name: "ScamSense",
+      subject: stay.length ? "ScamSense: scam in your inbox — don't open it" : "ScamSense moved a scam to Spam for you",
+      body: head + " Open ScamSense to see it: " + OWNER.APP_URL,
+      htmlBody: mailShell(
+        `<div style="padding:22px"><div style="font-size:15px;color:#5F6673">${esc(l.e)}</div>
+        <div style="font-size:22px;font-weight:800;color:${stay.length ? "#B42318" : "#111827"};margin-top:4px">${head}</div>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:12px">${rowsHtml}</table>
+        <p style="font-size:15px;color:#111827">${stay.length ? "Don't click its links, don't call any number in it, and don't reply. If you already did, open ScamSense and tap <b>I was scammed</b>." : "You don't need to do anything. If it wasn't a scam, open ScamSense and tap <b>Put it back</b>."}</p>
+        <p style="text-align:center;margin:18px 0 0"><a href="${OWNER.APP_URL}" style="display:inline-block;background:#172036;color:#fff;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:12px">Open ScamSense</a></p></div>`
+      )
+    });
+  } catch (e) {}
+}
+/* Same "how sure" number the app shows. */
+function riskOf(it) {
+  const band = { scam: [75, 99], warn: [40, 74], safe: [1, 25] }[it.level] || [40, 74];
+  const clamp = x => Math.max(0, Math.min(1, x));
+  const ai = it.ai;
+  const aiLevel = ai && ({ safe: "safe", suspicious: "warn", scam: "scam" }[ai.verdict] || ai.verdict);
+  let f;
+  if (ai && aiLevel === it.level && ai.confidence != null) {
+    const c = clamp(Number(ai.confidence) / 100);
+    f = it.level === "safe" ? 1 - c : c;
+  } else {
+    const sc = Number((it.local && it.local.score) || 0);
+    f = it.level === "scam" ? clamp((sc - 8) / 8) : it.level === "warn" ? clamp((sc - 4) / 4) : clamp(sc / 4);
+  }
+  return Math.round(band[0] + f * (band[1] - band[0]));
+}
+
+/* ----- one mailbox, once ----- */
+function checkLink(l, budget) {
+  const t = linkToken(l);
+  if (!t) return { error: "no key" };
+  const items = l.k === "gmail" ? gmailNew(l, t.access) : outlookNew(l, t.access);
+  // Only emails we haven't seen (Gmail's "after:" works in whole seconds and days overlap a little).
+  const seen = l.seenIds || [];
+  const fresh = items.filter(it => seen.indexOf(it.id) < 0);
+  const aiBudget = { n: Math.min(ALWAYS.MAX_AI_PER_RUN, budget.ai) };
+  const found = [];
+  let n = 0,
+    s = 0,
+    w = 0;
+  fresh.forEach(it => {
+    try {
+      judge(l, t.access, it, aiBudget);
+    } catch (e) {
+      it.level = "safe";
+    }
+    n++;
+    if (it.level === "scam") s++;
+    if (it.level === "warn") w++;
+    if (it.level === "scam" && !it.inSpam && it.folder !== "Trash") {
+      const okSender = (l.ok || []).indexOf(it.fromEmail) >= 0;
+      const canMove = l.spam && !okSender && !(it.local.trusted || it.local.known) && riskOf(it) >= ALWAYS.AUTO_MIN_RISK;
+      if (canMove) {
+        try {
+          it.moved = moveToSpamServer(l, t.access, it);
+        } catch (e) {}
+      }
+      found.push(it);
+    }
+  });
+  budget.ai -= Math.min(ALWAYS.MAX_AI_PER_RUN, budget.ai) - aiBudget.n;
+  // Remember where we got to.
+  const newest = items.reduce((m, it) => Math.max(m, it.date || 0), l.lastSeen || 0);
+  l.lastSeen = newest || l.lastSeen || Date.now() - 36e5;
+  l.seenIds = fresh.map(x => x.id).concat(seen).slice(0, 60);
+  l.lastRun = Date.now();
+  l.lastCount = n;
+  saveLink(l);
+  if (n) {
+    // The same line the app writes, so the daily report and the Owner app count it.
+    const u = userById(l.u);
+    if (u) {
+      sheet("Activity").appendRow([new Date(), l.u, fullName(u), WHAT.scan, l.k, `${n} emails, ${s} scams, ${w} careful`, "automatic", l.e]);
+      u["Emails scanned"] = (+u["Emails scanned"] || 0) + n;
+      u["Scams caught"] = (+u["Scams caught"] || 0) + s;
+      writeUser(u);
+      if (found.length) scamAlert(u, l, found);
+    }
+  }
+  return { n, s, w, found: found.length };
+}
+
+/* ----- the hourly timer ----- */
+function autoScanAll() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return; // the last run is still going
+  const start = Date.now();
+  const budget = { ai: ALWAYS.MAX_AI_PER_DAY };
+  try {
+    const links = allLinks()
+      .filter(l => !l.broken && l.rt)
+      .sort((a, b) => (a.lastRun || 0) - (b.lastRun || 0)); // longest waiting first
+    for (let i = 0; i < links.length; i++) {
+      if (Date.now() - start > ALWAYS.MAX_RUN_MS) break;
+      const u = userById(links[i].u);
+      if (!u || isYes(u.Blocked)) continue;
+      try {
+        checkLink(links[i], budget);
+      } catch (e) {
+        console.log("Automatic check failed for one mailbox: " + e.message);
+      }
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+function startAutoScan() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === "autoScanAll") ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger("autoScanAll").timeBased().everyHours(1).create();
+}
+
+/* ===== 19. SCAM RULES (generated by mahi-server/sync-rules.py from js/02-scam-rules.js; don't edit here) ===== */
+const ScamRules = (function () {
+  const tr = a => a;
+  const S = { get: (k, d) => d };
+  const uiLang = () => "en";
+  const xl = x => x;
+  // Apps Script has no URL class; the rules only need the host name.
+  const URL =
+    typeof globalThis.URL === "function"
+      ? globalThis.URL
+      : function (u) {
+          const m = String(u).match(/^[a-z][a-z0-9+.-]*:\/\/(?:[^@/?#]*@)?([^/?#:]+)/i);
+          if (!m) throw new Error("not a web address");
+          this.hostname = m[1];
+        };
+/*
+ * ScamSense · Scam rules
+ * The warning-sign rules and the analyze() function that scores any message as scam, suspicious, or safe.
+ */
+
+
+const RULES = [
+  {
+    // Only when it asks you to PAY with gift cards (winning one in a contest is a different sign)
+    re: /\b(pay|paying|payment|buy|buying|purchase|send|sending|pick up|go (to|get)[^.]{0,20}(store|walmart|target|cvs))\b[^.]{0,50}\bgift ?cards?|\bgift ?cards?\b[^.]{0,50}\b(codes?|numbers?|pin|back of|scratch|read (me|us|them))\b|\b(in|with) (\$?\d[\d,]* (in|of) )?gift ?cards\b|itunes card|google play card|steam card|apple card balance/i,
+    // Not a store selling its own gift cards ("get $10 for each $50 gift card purchase")
+    not: /\b(for (each|every)|with (each|every)|when you (buy|purchase)|bonus|rewards?|star money|promo(tion)?|% off|get \$\d+)\b[^.]{0,60}\bgift ?cards?|\bgift ?cards?\b[^.]{0,30}\b(purchases?|bonus|promo(tion)?|sale|deal|special)\b/i,
+    pts: 5,
+    why: "Asks for payment by gift card. Real companies, police, and the government never ask for gift cards.",
+    es: "Pide pago con tarjetas de regalo. Las empresas reales, la policía y el gobierno nunca piden tarjetas de regalo.",
+    type: "payment"
+  },
+  {
+    re: /bitcoin|crypto(currency)?|\busdt\b|btc atm|bitcoin atm|wire transfer|western union|moneygram/i,
+    pts: 4,
+    why: "Mentions crypto or a wire transfer. Money sent this way is almost impossible to get back.",
+    es: "Menciona criptomonedas o una transferencia bancaria. El dinero enviado así casi nunca se recupera.",
+    type: "payment"
+  },
+  {
+    re: /\b(zelle|venmo|cash ?app)\b/i,
+    pts: 1,
+    why: "Mentions an instant payment app, which scammers like because payments can't be undone.",
+    es: "Menciona una app de pago instantáneo; a los estafadores les gusta porque los pagos no se pueden deshacer.",
+    type: "payment"
+  },
+  {
+    re: /verification code|one[- ]time (pass)?code|6[- ]digit code|security code|\bOTP\b|pin number/i,
+    pts: 5,
+    why: "Asks for a code. Never share a code sent to your phone, even with your bank.",
+    es: "Pide un código. Nunca comparta un código enviado a su teléfono, ni siquiera con su banco.",
+    type: "account"
+  },
+  {
+    re: /(enter|confirm|verify|update|provide|send)( your)? (password|social security|ssn|account number|routing number|medicare number|card number|billing information|payment information)/i,
+    pts: 5,
+    why: "Asks you to give private information like a password, card, or Social Security number.",
+    es: "Le pide información privada como una contraseña, tarjeta o número de Seguro Social.",
+    type: "account"
+  },
+  {
+    re: /within 24 hours|within 48 hours|immediately|right away|act now|urgent|final notice|final warning|as soon as possible/i,
+    pts: 2,
+    why: "Uses pressure to rush you. Scammers want you to act before you think.",
+    es: "Le presiona para que se apure. Los estafadores quieren que actúe antes de pensar.",
+    type: "pressure"
+  },
+  {
+    re: /suspend|suspension|will be locked|has been locked|(has been|is|was) (limited|restricted)\b|account (limited|restricted|on hold)|frozen|deactivat|closed permanently|late fee|unusual (sign[- ]in|activity)/i,
+    pts: 2,
+    why: "Threatens to lock or close something, or says there was unusual activity, to scare you.",
+    es: "Amenaza con bloquear o cerrar algo, o dice que hubo actividad inusual, para asustarle.",
+    type: "pressure"
+  },
+  {
+    re: /\barrest|warrant|lawsuit|legal action|deport|\bjail\b|\bbail\b/i,
+    pts: 3,
+    why: "Mentions arrest, legal action, or bail. This is a common way to scare people into paying.",
+    es: "Menciona arresto, acción legal o fianza. Es una forma común de asustar a la gente para que pague.",
+    type: "threat"
+  },
+  {
+    re: /don'?t tell|do not tell|keep (this|it) (a )?secret|between (us|you and me)/i,
+    pts: 4,
+    why: "Asks you to keep it secret. Scammers don't want family to stop you.",
+    es: "Le pide que lo mantenga en secreto. Los estafadores no quieren que su familia lo detenga.",
+    type: "family"
+  },
+  {
+    re: /\bgrand(ma|pa|mother|father)\b|\bit'?s me\b|this is your (grand)?(son|daughter)|my new number/i,
+    pts: 2,
+    why: "Claims to be a family member, maybe from a new number. Call them on the number you already have.",
+    es: "Dice ser un familiar, quizás desde un número nuevo. Llámele al número que usted ya tiene.",
+    type: "family"
+  },
+  {
+    re: /you('ve| have)? won|\bwinner\b|lottery|sweepstakes|claim your (prize|reward)|unclaimed (funds|inheritance)/i,
+    pts: 4,
+    why: "Says you won something. You can't win a contest you didn't enter.",
+    es: "Dice que usted ganó algo. No se puede ganar un concurso en el que no participó.",
+    type: "prize"
+  },
+  {
+    re: /refund department|call (us|our|this number|now)|call .{0,30}\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}|1-8(00|88|77|66|55|44|33)/i,
+    pts: 2,
+    why: "Gives you a phone number to call. Use the number on your card or the company's real website instead.",
+    es: "Le da un número para llamar. Use el número de su tarjeta o del sitio web real de la empresa.",
+    type: "callback"
+  },
+  {
+    re: /anydesk|teamviewer|ultraviewer|remote access|screen ?share/i,
+    pts: 5,
+    why: "Asks you to install remote access software. That gives a stranger control of your device.",
+    es: "Le pide instalar un programa de acceso remoto. Eso le da a un extraño control de su dispositivo.",
+    type: "tech"
+  },
+  {
+    re: /unpaid toll|toll (balance|payment|violation)|package (could not|can'?t|cannot) be delivered|redelivery|customs fee|incomplete (address|shipping)/i,
+    pts: 3,
+    why: "Unpaid toll or missed delivery. These fake messages are very common right now.",
+    es: "Peaje sin pagar o paquete no entregado. Estos mensajes falsos son muy comunes ahora.",
+    type: "toll"
+  },
+  {
+    re: /guaranteed (returns?|profits?)|daily (profits?|returns?|income)|\d+(\.\d+)?% (daily|per day|a day)|risk[- ]free invest/i,
+    pts: 5,
+    why: "Promises guaranteed or daily profits. Real investments never guarantee returns.",
+    es: "Promete ganancias garantizadas o diarias. Las inversiones reales nunca garantizan ganancias.",
+    type: "crypto"
+  },
+  {
+    re: /withdraw(al)?.{0,40}(fee|tax|deposit|unlock)|pay (a |the )?(tax|fee) to (withdraw|release|unlock)/i,
+    pts: 6,
+    why: "Asks you to pay a fee or tax before you can withdraw. That's how crypto investment scams take more money.",
+    es: "Le pide pagar un cargo o impuesto antes de retirar. Así las estafas cripto le quitan más dinero.",
+    type: "crypto"
+  },
+  {
+    re: /mining pool|liquidity mining|cloud mining|trading bot|arbitrage bot|\busdt\b|tether/i,
+    pts: 2,
+    why: "Talks about crypto mining, trading bots, or USDT, which are common in crypto investment scams.",
+    es: "Habla de minería cripto, bots de inversión o USDT, comunes en estafas de inversión.",
+    type: "crypto"
+  },
+  {
+    re: /(talk|chat|message|text|add me) (on|to|in) (whatsapp|telegram|signal|line)|(move|switch) to (whatsapp|telegram)/i,
+    pts: 3,
+    why: "Asks to move the chat to WhatsApp or Telegram, a common step in investment and romance scams.",
+    es: "Pide pasar la conversación a WhatsApp o Telegram, un paso común en estafas de inversión y romance.",
+    type: "crypto"
+  },
+  {
+    re: /wrong number/i,
+    pts: 2,
+    why: 'Starts as a "wrong number" message. Scammers use this to start friendly chats that later turn to investing.',
+    es: 'Empieza como un mensaje de "número equivocado". Los estafadores lo usan para iniciar charlas que luego terminan en inversiones.',
+    type: "crypto"
+  },
+  {
+    re: /auto[- ]?renew(al|ed)? .{0,40}\$\d|subscription (has been )?renewed|invoice #|charged \$\d|purchase of \$\d|did not (make|authorize) this/i,
+    pts: 2,
+    why: "Claims a charge or renewal you may not recognize, to get you to call or click.",
+    es: "Dice que hay un cargo o renovación que quizás no reconoce, para que llame o haga clic.",
+    type: "callback"
+  },
+  {
+    re: /\b(save|lose|losing|keep|back ?up) your (photos|pictures|videos|files|memories)|storage (space )?(is )?(full|almost full|limit|exceeded|expir)|(cloud|photo) storage.{0,40}(locked|blocked|suspend|expir|full|deleted)|renew (it )?for free/i,
+    pts: 4,
+    why: "Warns that your photos or files will be lost unless you act. Fake storage-full messages are a common trick to get your card number.",
+    es: "Avisa que perderá sus fotos o archivos si no actúa. Los avisos falsos de almacenamiento lleno son un truco común para obtener su tarjeta.",
+    type: "storage"
+  },
+  {
+    re: /\bwe (want|would like|wish) to hire you|you('ve| have) been (selected|hired|chosen|shortlisted) for (a|the|this) (job|position|role)|\bfree job\b|(earn|make) (up to )?\$\d[\d,]* (a|per|every) (day|week|hour) (from home|online|part[- ]time)|(no experience|no interview) (needed|required).{0,40}\b(job|hire|hiring|position)/i,
+    pts: 4,
+    why: "Offers you a job you never applied for. Fake job offers end with asking for money or your personal information.",
+    es: "Le ofrece un trabajo que nunca solicitó. Las ofertas de trabajo falsas terminan pidiendo dinero o sus datos personales.",
+    type: "job"
+  },
+  {
+    re: /seeking (marr(ia|ai)ge|a (serious |long[- ]term )?relationship|a (life )?partner|a husband|a wife)|\bmarry you\b|marr(ia|ai)ge with you|(looking|searching) for (a |my )?(soul ?mate|true love|life partner)|\bi am (a )?(lonely|widow(er)?)\b|my (dear|sweet)heart/i,
+    pts: 4,
+    why: "A stranger talks about love or marriage. Romance scammers build trust for weeks, then ask for money.",
+    es: "Un desconocido habla de amor o matrimonio. Los estafadores románticos ganan su confianza por semanas y luego piden dinero.",
+    type: "romance"
+  },
+  {
+    re: /\$ ?[\d,]+\s*(credit)?[\s-]*limit|credit[\s-]*limit ?card|card could be ?yours|pre-?(approved|qualified)\b.{0,30}\b(card|loan|credit)|guaranteed (approval|loan|credit)/i,
+    pts: 4,
+    why: "Offers a credit card or loan out of nowhere. Fake offers collect your Social Security and bank details.",
+    es: "Le ofrece una tarjeta de crédito o préstamo de la nada. Las ofertas falsas recogen su Seguro Social y datos bancarios.",
+    type: "loan"
+  }
+];
+const TYPES_EN = {
+  payment: "payment scam",
+  account: "account takeover scam",
+  pressure: "pressure scam",
+  threat: "fake police or government scam",
+  family: "family emergency scam",
+  prize: "fake prize scam",
+  callback: "fake refund or support scam",
+  tech: "tech support scam",
+  toll: "fake toll or delivery scam",
+  sender: "fake sender (impersonation)",
+  link: "fake link (phishing)",
+  crypto: "crypto investment scam",
+  storage: "fake storage-full scam",
+  job: "fake job offer",
+  romance: "romance scam",
+  loan: "fake credit or loan offer"
+};
+const TYPES_ES = {
+  payment: "estafa de pago",
+  account: "robo de cuenta",
+  pressure: "estafa de presión",
+  threat: "falsa policía o gobierno",
+  family: "emergencia familiar falsa",
+  prize: "premio falso",
+  callback: "reembolso o soporte falso",
+  tech: "falso soporte técnico",
+  toll: "peaje o entrega falsa",
+  sender: "remitente falso",
+  link: "enlace falso (phishing)",
+  crypto: "estafa de inversión cripto",
+  storage: "falso aviso de almacenamiento",
+  job: "oferta de trabajo falsa",
+  romance: "estafa romántica",
+  loan: "oferta falsa de crédito o préstamo"
+};
+const TYPES = new Proxy({}, { get: (o, k) => (uiLang() === "es" ? TYPES_ES[k] : xl(TYPES_EN[k])) });
+
+const BRANDS = {
+  amazon: ["amazon.com", "amazon.co.uk", "amazon.ca", "amazonses.com", "amazonaws.com"],
+  paypal: ["paypal.com", "paypal.co.uk"],
+  apple: ["apple.com", "icloud.com", "itunes.com", "me.com"],
+  microsoft: [
+    "microsoft.com",
+    "outlook.com",
+    "live.com",
+    "office.com",
+    "office365.com",
+    "microsoftonline.com",
+    "hotmail.com"
+  ],
+  netflix: ["netflix.com"],
+  chase: ["chase.com", "jpmorgan.com", "jpmchase.com"],
+  "wells fargo": ["wellsfargo.com"],
+  "bank of america": ["bankofamerica.com", "bofa.com", "ealerts.bankofamerica.com"],
+  usps: ["usps.com", "usps.gov"],
+  fedex: ["fedex.com"],
+  ups: ["ups.com"],
+  irs: ["irs.gov", "treasury.gov"],
+  "social security": ["ssa.gov"],
+  medicare: ["medicare.gov", "cms.gov", "hhs.gov"],
+  "geek squad": ["bestbuy.com", "geeksquad.com"],
+  norton: ["norton.com", "nortonlifelock.com", "gen.digital"],
+  mcafee: ["mcafee.com"],
+  mastercard: ["mastercard.com", "mastercard.us"],
+  coinbase: ["coinbase.com"],
+  venmo: ["venmo.com"],
+  "ace hardware": ["acehardware.com"],
+  yeti: ["yeti.com"],
+  walmart: ["walmart.com", "sparkdriverapp.com", "ddiwork.com", "branchapp.com", "walmartspark.com"],
+  "spark driver": ["walmart.com", "sparkdriverapp.com", "ddiwork.com", "branchapp.com", "walmartspark.com"],
+  costco: ["costco.com"],
+  docusign: ["docusign.com", "docusign.net"],
+  facebook: ["facebook.com", "facebookmail.com", "meta.com"],
+  instagram: ["instagram.com", "mail.instagram.com"],
+  google: ["google.com", "accounts.google.com", "youtube.com"],
+  txtag: ["txtag.org"],
+  "e-zpass": ["e-zpassny.com", "ezpassnj.com", "e-zpass.com"],
+  pikepass: ["pikepass.com", "oktollpay.com"],
+  "illinois tollway": ["getipass.com", "illinoistollway.com"],
+  "i-pass": ["getipass.com", "illinoistollway.com"],
+  sunpass: ["sunpass.com"],
+  fastrak: ["bayareafastrak.org", "thetollroads.com"],
+  ntta: ["ntta.org"],
+  "peach pass": ["peachpass.com"],
+  "nc quick pass": ["ncquickpass.com"],
+  "good to go": ["mygoodtogo.com"],
+  "e-zpass md": ["ezpassmd.com"],
+  "e-zpass va": ["ezpassva.com"],
+  "e-zpass pa": ["paturnpike.com"]
+};
+// Free website and file hosting. Anyone can put a page here in minutes; real companies don't send from these.
+const FREE_HOSTING =
+  /(^|\.)(infinityfree\.(io|net|com)|000webhostapp\.com|weebly\.com|wixsite\.com|firebaseapp\.com|web\.app|netlify\.app|github\.io|glitch\.me|herokuapp\.com|blogspot\.com|sites\.google\.com|storage\.googleapis\.com|r2\.dev|pages\.dev|vercel\.app|ngrok(-free)?\.(app|io)|repl\.co|square\.site|godaddysites\.com|webflow\.io|carrd\.co|mystrikingly\.com|jimdosite\.com|framer\.website|ipfs\.io|dweb\.link|blob\.core\.windows\.net|s3\.amazonaws\.com)$/;
+// Mailing services that real companies use to send their emails.
+const EMAIL_SERVICES =
+  /(^|\.)(helloworlddemail|helloworld|sendgrid|mcsv|mcdlv|rsgsv|mailchimpapp|exacttarget|marketingcloudapps|braze|iterable|klaviyomail|klaviyo|customeriomail|mandrillapp|sparkpostmail|amazonses|mktomail|constantcontact|ccsend|hubspotemail|hs-email|pardot|createsend|cmail\d+|mailgun|postmarkapp|salesforce|attentivemobile|bluecore|cheetahmail|epsilon|responsys|emarsys)\.[a-z.]+$/;
+const FREE_MAIL =
+  /^(gmail|googlemail|yahoo|ymail|outlook|hotmail|live|aol|icloud|me|proton|protonmail|gmx|mail|zoho)\.(com|net|me|org)$/;
+// Well-known companies and organizations. Signed email from these (sender checks passed) is trusted:
+// only hard proof of a fake can flag it. Universities (.edu) and government (.gov, .mil) count too,
+// but their accounts sometimes get hacked, so those can still be "be careful", never "scam" on words alone.
+const KNOWN_SENDERS = new Set(
+  Object.values(BRANDS)
+    .flat()
+    .map(d => baseDomain(d))
+    .concat(
+      (
+        "target.com macys.com bestbuy.com ebay.com etsy.com homedepot.com lowes.com kroger.com walgreens.com cvs.com " +
+        "uber.com lyft.com doordash.com instacart.com grubhub.com ubereats.com airbnb.com booking.com expedia.com " +
+        "delta.com united.com southwest.com aa.com linkedin.com github.com zoom.us spotify.com hulu.com disneyplus.com " +
+        "verizon.com att.com t-mobile.com xfinity.com spectrum.com capitalone.com citi.com discover.com americanexpress.com " +
+        "usbank.com pnc.com schwab.com fidelity.com vanguard.com intuit.com turbotax.com adobe.com dropbox.com slack.com " +
+        "canva.com greendot.com shopify.com squareup.com stripe.com x.com twitter.com tiktok.com snapchat.com pinterest.com " +
+        "reddit.com yahoo.com duolingo.com coursera.org khanacademy.org nytimes.com washingtonpost.com wsj.com"
+      ).split(" ")
+    )
+    .filter(d => !FREE_MAIL.test(d))
+);
+function knownSender(dom) {
+  dom = (dom || "").toLowerCase();
+  if (/\.(edu|gov|mil)$|\.k12\.[a-z]{2}\.us$|\.(edu|gov|ac)\.[a-z]{2}$/.test(dom)) return "org";
+  return KNOWN_SENDERS.has(baseDomain(dom)) ? "company" : "";
+}
+
+const BAD_TLD =
+  /\.(xyz|top|info|click|live|shop|online|site|icu|ru|cn|buzz|cyou|rest|sbs|cfd|monster|zip|mov)$/;
+// ScamSense's own website. It's on GitHub's free hosting, but it's ours.
+const OWN_SITE = /^karimhaidari2\.github\.io$/;
+// The addresses ScamSense sends its own emails from (welcome, alerts, daily reports). Only trusted when signed
+// (DMARC pass). karimhaidari321 sent them before Nov 26, 2026; kept so older reports are not flagged.
+const OWN_SENDERS = [
+  "scamsensesupport@gmail.com",
+  "scamsense.karim@outlook.com",
+  "karimhaidari321@gmail.com"
+];
+// A sender name that's only a role ("Package_Tracking", "MyParcel", "Storage Warning") and no company.
+const GENERIC_NAME =
+  /^(my ?)?(package|parcel|shipment|shipping|delivery|tracking|order|storage|cloud|photos?|account|security)([\s_-]*(tracking|warning|alert|notice|update|status|center|centre|team|service|confirmation))*[\s\W]*$/iu;
+// Scam stories that no "Unsubscribe" link or earlier mail from the same sender makes OK.
+const CONTENT_SCAM =
+  /job you never applied|trabajo que nunca solicitó|love or marriage|amor o matrimonio|photos or files unless|fotos o archivos si no|credit card or loan out of nowhere|tarjeta de crédito o préstamo de la nada|instead of a real store|en vez del nombre de una tienda/i;
+// Filler that scammers add to subjects to beat spam filters.
+const JUNK_TAG = /_{3,}|\w\.\.\w+\.\.\w|[*~]{1,2}[a-z0-9]{2,4}\s*$|[a-z]![a-z]{2,}/i;
+const SHORT = /^(bit\.ly|tinyurl\.com|t\.co|rb\.gy|is\.gd|cutt\.ly|ow\.ly|shorturl\.at|tiny\.cc|s\.id)$/;
+const RISKY_FILE = /\.(html?|shtml|zip|rar|7z|exe|scr|iso|img|js|vbs|bat|cmd|msi|lnk|svg)$/i;
+
+function baseDomain(h) {
+  h = (h || "").toLowerCase().replace(/^www\./, "");
+  const p = h.split(".");
+  if (p.length <= 2) return h;
+  const two = p.slice(-2).join(".");
+  if (/^(co|com|org|net|gov|ac)\.[a-z]{2}$/.test(two)) return p.slice(-3).join(".");
+  return two;
+}
+function legitFor(brand, host) {
+  host = (host || "").toLowerCase();
+  return BRANDS[brand].some(d => host === d || host.endsWith("." + d));
+}
+function unleet(s) {
+  return s
+    .toLowerCase()
+    .replace(/0/g, "o")
+    .replace(/1/g, "l")
+    .replace(/3/g, "e")
+    .replace(/5/g, "s")
+    .replace(/rn/g, "m")
+    .replace(/vv/g, "w");
+}
+function lookalikeBrand(host) {
+  // Only the part a company actually owns (paypa1-security.com), not the words in front of it.
+  const base = baseDomain(host);
+  const label = unleet(base.replace(/\.[a-z.]+$/, "").replace(/[^a-z0-9.-]/g, ""));
+  const flat = label.replace(/[^a-z]/g, "");
+  for (const b of Object.keys(BRANDS)) {
+    const key = b.replace(/[^a-z]/g, "");
+    if (key.length < 4) continue;
+    if (flat.includes(key) && !legitFor(b, host)) return b;
+  }
+  return null;
+}
+// A brand name only in the front part, on another company's site (amazonflexalerts.greendot.com,
+// amazon.secure-login.com). Real partners do this; so do scammers. A warning sign, not proof.
+function subdomainBrand(host) {
+  if (lookalikeBrand(host)) return null;
+  const sub = host.slice(0, Math.max(0, host.length - baseDomain(host).length));
+  const flat = unleet(sub).replace(/[^a-z]/g, "");
+  for (const b of Object.keys(BRANDS)) {
+    const key = b.replace(/[^a-z]/g, "");
+    if (key.length < 4) continue;
+    if (flat.includes(key) && !legitFor(b, host)) return b;
+  }
+  return null;
+}
+function hostOf(u) {
+  try {
+    const x = new URL(u.startsWith("http") ? u : "https://" + u);
+    return x.hostname.toLowerCase();
+  } catch (e) {
+    return "";
+  }
+}
+const BNAME = {
+  paypal: "PayPal",
+  usps: "USPS",
+  ups: "UPS",
+  fedex: "FedEx",
+  irs: "IRS",
+  txtag: "TxTag",
+  "e-zpass": "E-ZPass",
+  mcafee: "McAfee",
+  docusign: "DocuSign",
+  pikepass: "PikePass"
+};
+function cap(s) {
+  return BNAME[s] || s.replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function textSignals(t) {
+  const reasons = [],
+    types = {};
+  let score = 0;
+  RULES.forEach(r => {
+    if (r.re.test(t) && !(r.not && r.not.test(t))) {
+      score += r.pts;
+      reasons.push(tr(r.why, r.es));
+      types[r.type] = (types[r.type] || 0) + r.pts;
+    }
+  });
+  const urls =
+    t.match(
+      /\b(?:https?:\/\/|www\.)[^\s)<>"']+|\b[a-z0-9-]+\.(?:xyz|top|info|click|live|shop|online|site|icu|ru|cn|buzz|cyou|sbs|cfd)(?:\/[^\s]*)?/gi
+    ) || [];
+  return { score, reasons, types, urls };
+}
+function linkSignals(links, add) {
+  const seen = new Set();
+  links.forEach(l => {
+    const host = l.host || hostOf(l.href);
+    if (!host || seen.has(host) || OWN_SITE.test(host)) return;
+    seen.add(host);
+    if (FREE_HOSTING.test(host))
+      add(
+        4,
+        tr(
+          `A link goes to "${host}", a free website-hosting service often used for fake pages.`,
+          `Un enlace va a "${host}", un alojamiento web gratuito que se usa a menudo para páginas falsas.`
+        ),
+        "link"
+      );
+    const lb = lookalikeBrand(host);
+    if (BAD_TLD.test(host))
+      add(
+        4,
+        tr(
+          `A link goes to "${host}", an unusual web address real companies don't use.`,
+          `Un enlace va a "${host}", una dirección rara que las empresas reales no usan.`
+        ),
+        "link"
+      );
+    else if (SHORT.test(host))
+      add(
+        3,
+        tr(
+          `A link is shortened ("${host}"), so you can't see where it really goes.`,
+          `Un enlace está acortado ("${host}"), así que no se ve a dónde va.`
+        ),
+        "link"
+      );
+    else if (/^\d+\.\d+\.\d+\.\d+$/.test(host))
+      add(
+        4,
+        tr(
+          "A link is a string of numbers, not a real company website.",
+          "Un enlace es una serie de números, no un sitio real."
+        ),
+        "link"
+      );
+    else if (lb)
+      add(
+        5,
+        tr(
+          `A link goes to "${host}". It looks like ${cap(lb)}, but it isn't ${cap(lb)}'s real website.`,
+          `Un enlace va a "${host}". Parece ${cap(lb)}, pero no es su sitio real.`
+        ),
+        "link"
+      );
+    else if (subdomainBrand(host))
+      add(
+        2,
+        tr(
+          `A link goes to "${host}", which uses the ${cap(subdomainBrand(host))} name on another company's website (${baseDomain(host)}).`,
+          `Un enlace va a "${host}", que usa el nombre ${cap(subdomainBrand(host))} en el sitio de otra empresa (${baseDomain(host)}).`
+        ),
+        "link"
+      );
+    // link text shows one website but actually goes to another
+    const shown = (l.text || "").match(/^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:\/|$)/i);
+    if (shown && baseDomain(shown[1]) !== baseDomain(host))
+      add(
+        4,
+        tr(
+          `A link says "${shown[1]}" but really goes to "${host}".`,
+          `Un enlace dice "${shown[1]}" pero en realidad va a "${host}".`
+        ),
+        "link"
+      );
+  });
+}
+
+/* Score any message. msg: {text, subject, fromName, fromEmail, replyTo, auth, links, attachments, listUnsub} */
+function analyze(msg) {
+  // ScamSense's own emails (welcome, alerts), really sent by us.
+  const fromAddr = (msg.fromEmail || "").toLowerCase();
+  if (
+    OWN_SENDERS.includes(fromAddr) &&
+    /dmarc=pass/i.test(msg.auth || "") &&
+    !/dmarc=(fail|none)/i.test(msg.auth || "")
+  )
+    return {
+      score: 0,
+      reasons: [],
+      kind: "",
+      kindKey: "",
+      level: "safe",
+      trusted: true,
+      freeMail: true,
+      knownSender: "company"
+    };
+  const text = [msg.subject || "", msg.text || ""].join("\n");
+  const base = textSignals(text);
+  let score = base.score;
+  const reasons = base.reasons.slice();
+  const types = Object.assign({}, base.types);
+  const add = (p, w, t) => {
+    score += p;
+    reasons.push(w);
+    types[t] = (types[t] || 0) + p;
+  };
+  const links = (msg.links || []).slice();
+  base.urls.forEach(u => links.push({ href: u, host: hostOf(u), text: "" }));
+  linkSignals(links, add);
+  // Random tags in the subject ("___ #8451735", "d!iscounted", "6u8lll..da..ll") are put there to slip past spam filters.
+  if (JUNK_TAG.test(msg.subject || ""))
+    add(
+      2,
+      tr(
+        "The subject has odd symbols or random letters mixed in. Scammers do this to slip past spam filters.",
+        "El asunto tiene símbolos raros o letras al azar. Los estafadores hacen esto para pasar los filtros de spam."
+      ),
+      "pressure"
+    );
+
+  let trusted = false;
+  if (msg.fromEmail) {
+    const dom = (msg.fromEmail.split("@")[1] || "").toLowerCase();
+    const name = (msg.fromName || "").toLowerCase();
+    const auth = (msg.auth || "").toLowerCase();
+    for (const b of Object.keys(BRANDS)) {
+      const re = new RegExp("\\b" + b.replace(/[-]/g, "[- ]?") + "\\b", "i");
+      // Also catch names run together, like "MASTER-CARDOFFER".
+      const squashed = b.length >= 8 && !b.includes(" ") && name.replace(/[^a-z]/g, "").includes(b);
+      if ((re.test(name) || squashed) && !legitFor(b, dom)) {
+        // Real companies often send through a mailing service (HelloWorld, SendGrid, Mailchimp...).
+        // If the mail is signed and its links go to the company's real site, the name is fine.
+        const signed = /dmarc=pass/.test(auth);
+        const realLinks = links.some(l => l.host && legitFor(b, l.host));
+        if (signed && !FREE_MAIL.test(dom) && (realLinks || EMAIL_SERVICES.test(dom))) break;
+        add(
+          signed && msg.listUnsub && !FREE_MAIL.test(dom) ? 2 : 5,
+          FREE_MAIL.test(dom)
+            ? tr(
+                `Says it's from ${cap(b)}, but it was sent from a personal ${dom} address.`,
+                `Dice ser de ${cap(b)}, pero se envió desde una cuenta personal de ${dom}.`
+              )
+            : tr(
+                `Says it's from ${cap(b)}, but it was sent from "${dom}", which is not ${cap(b)}.`,
+                `Dice ser de ${cap(b)}, pero se envió desde "${dom}", que no es ${cap(b)}.`
+              ),
+          "sender"
+        );
+        break;
+      }
+    }
+    if (FREE_HOSTING.test(dom))
+      add(
+        5,
+        tr(
+          `Sent from "${dom}", a free website-hosting service. Real companies don't send email from these.`,
+          `Enviado desde "${dom}", un servicio gratuito de alojamiento web. Las empresas reales no envían correos desde ahí.`
+        ),
+        "sender"
+      );
+    if (typeof isDisposable === "function" && isDisposable(dom))
+      add(
+        6,
+        tr(
+          `Sent from a temporary (throwaway) email service, ${dom}. Anyone can make one in seconds. Real companies never use these.`,
+          `Enviado desde un servicio de correo temporal, ${dom}. Cualquiera lo crea en segundos. Las empresas reales nunca lo usan.`
+        ),
+        "sender"
+      );
+    const lb = lookalikeBrand(dom);
+    if (lb && !FREE_MAIL.test(dom))
+      add(
+        5,
+        tr(
+          `The sender's address "${dom}" looks like ${cap(lb)}, but it's a fake copy.`,
+          `La dirección "${dom}" parece de ${cap(lb)}, pero es una copia falsa.`
+        ),
+        "sender"
+      );
+    else if (!FREE_MAIL.test(dom) && subdomainBrand(dom))
+      add(
+        2,
+        tr(
+          `The sender's address "${dom}" uses the ${cap(subdomainBrand(dom))} name, but it belongs to another company (${baseDomain(dom)}).`,
+          `La dirección "${dom}" usa el nombre ${cap(subdomainBrand(dom))}, pero pertenece a otra empresa (${baseDomain(dom)}).`
+        ),
+        "sender"
+      );
+    // A made-up "role" name like "Package_Tracking" or "Storage Warning" instead of a real store's name.
+    const shownName = (msg.fromName || "").trim();
+    if (GENERIC_NAME.test(shownName) && !knownSender(dom) && !Object.keys(BRANDS).some(b => legitFor(b, dom)))
+      add(
+        4,
+        tr(
+          `The sender calls itself "${shownName}" instead of a real store or company name. Real delivery and storage emails say who they're from.`,
+          `El remitente se llama "${shownName}" en vez del nombre de una tienda o empresa real. Los correos reales de envíos y almacenamiento dicen quién los manda.`
+        ),
+        "toll"
+      );
+    const localPart = msg.fromEmail.split("@")[0] || "";
+    if (localPart.length > 40 && (localPart.match(/\./g) || []).length >= 4)
+      add(
+        2,
+        tr(
+          `The sender's address is a long jumble ("${localPart.slice(0, 30)}…") that real companies don't use.`,
+          `La dirección del remitente es una mezcla larga ("${localPart.slice(0, 30)}…") que las empresas reales no usan.`
+        ),
+        "sender"
+      );
+    if (/dmarc=fail/.test(auth))
+      add(
+        4,
+        tr(
+          "The email failed Gmail's sender check (DMARC). The sender's name may be faked.",
+          "El correo no pasó la verificación de remitente de Gmail (DMARC). El nombre puede ser falso."
+        ),
+        "sender"
+      );
+    else if (/spf=(fail|softfail)/.test(auth) && /dkim=(fail|none)/.test(auth))
+      add(
+        3,
+        tr(
+          "The email failed Gmail's sender checks, so the sender may be faked.",
+          "El correo no pasó las verificaciones de Gmail; el remitente puede ser falso."
+        ),
+        "sender"
+      );
+    if (msg.replyTo) {
+      const rd = (msg.replyTo.split("@")[1] || "").toLowerCase().replace(/>.*$/, "");
+      if (rd && baseDomain(rd) !== baseDomain(dom))
+        add(
+          2,
+          tr(
+            `Replies would go to a different address (${rd}) than the sender.`,
+            `Las respuestas irían a otra dirección (${rd}), no al remitente.`
+          ),
+          "sender"
+        );
+    }
+    // A personal @outlook.com or @icloud.com address is anyone, not Microsoft or Apple.
+    const legitBrand = !FREE_MAIL.test(dom) && Object.keys(BRANDS).some(b => legitFor(b, dom));
+    // Senders the person marked as real ("This email is real") count like a known company.
+    const mySenders = typeof S !== "undefined" ? S.get("mysenders", []) : [];
+    const markedReal = mySenders.includes(baseDomain(dom));
+    if ((legitBrand || markedReal) && /dmarc=pass|dkim=pass/.test(auth)) trusted = true;
+    if (trusted) score = Math.max(0, score - 5);
+    else if (msg.listUnsub && /dmarc=pass/.test(auth) && score < 8 && !CONTENT_SCAM.test(reasons.join("|")))
+      score = Math.max(0, score - 2);
+  }
+  // A real sweepstakes from a signed company email (official rules, no purchase necessary) isn't a prize scam.
+  if (
+    types.prize &&
+    !types.payment &&
+    /dmarc=pass/i.test(msg.auth || "") &&
+    /official rules|no purchase necessary|sweepstakes rules|terms apply/i.test(text)
+  ) {
+    score = Math.max(0, score - types.prize);
+    const i = reasons.findIndex(r => /won something|ganó algo/.test(r));
+    if (i >= 0) reasons.splice(i, 1);
+    delete types.prize;
+  }
+  (msg.attachments || []).forEach(f => {
+    if (RISKY_FILE.test(f))
+      add(
+        4,
+        tr(
+          `Has an attachment "${f}" of a type often used to hide harmful files.`,
+          `Tiene un archivo adjunto "${f}" de un tipo usado para esconder virus.`
+        ),
+        "tech"
+      );
+  });
+
+  const ranked = Object.entries(types)
+    .filter(([k]) => k !== "pressure")
+    .sort((a, b) => b[1] - a[1]);
+  let kind = ranked.length ? TYPES[ranked[0][0]] : types.pressure ? TYPES.pressure : "";
+  if (types.family && types.payment) kind = TYPES.family;
+  if (types.toll) kind = TYPES.toll;
+  let kindKey = ranked.length ? ranked[0][0] : types.pressure ? "pressure" : "";
+  if (types.family && types.payment) kindKey = "family";
+  if (types.toll) kindKey = "toll";
+  let level = score >= 8 ? "scam" : score >= 4 ? "warn" : "safe";
+  const freeMail = FREE_MAIL.test(((msg.fromEmail || "").split("@")[1] || "").toLowerCase());
+  // A verified, well-known sender (Amazon, Spark, a bank, a university...) can't be flagged on words alone.
+  const known =
+    /dmarc=pass/i.test(msg.auth || "") && !freeMail ? knownSender((msg.fromEmail || "").split("@")[1]) : "";
+  if (known && !hardEvidence({ reasons, evidence: {} }, msg.auth)) {
+    score = Math.min(score, known === "company" ? 3 : 7);
+    level = score >= 8 ? "scam" : score >= 4 ? "warn" : "safe";
+  }
+  return {
+    score,
+    reasons: [...new Set(reasons)],
+    kind,
+    kindKey,
+    level,
+    trusted,
+    freeMail,
+    knownSender: known
+  };
+}
+
+/* ----- Evidence that's hard for scammers to fake -----
+   history: how many earlier emails (2+ weeks old) came from this exact address.
+   age:     how many days ago the sender's web address was registered (null = unknown).
+   Real senders usually have both: a history with you, and an address that's years old. */
+function applyEvidence(local, ev, auth) {
+  const r = Object.assign({}, local, { reasons: local.reasons.slice(), evidence: ev || {} });
+  if (!ev) return r;
+  const signed = /dmarc=pass/i.test(auth || "");
+  // Earlier mail from this address only fully counts when this email passed the sender check (DMARC).
+  // Scammers can fake any "From" address, even your own, but they can't pass that check.
+  const spoofable = !signed || /dmarc=(fail|none)/i.test(auth || "");
+  // Getting the same job offer or "package update" before doesn't make it real.
+  const contentScam = r.reasons.some(x => CONTENT_SCAM.test(x));
+  if (ev.history > 0) {
+    r.score = Math.max(0, r.score - (contentScam ? 0 : spoofable ? 2 : 6));
+    if (!spoofable && !contentScam) r.known = true;
+  }
+  if (ev.age != null) {
+    if (ev.age < 30) {
+      r.score += 6;
+      r.reasons.unshift(
+        tr(
+          `The sender's web address was created only ${ev.age} day${ev.age === 1 ? "" : "s"} ago. Scammers use brand-new addresses; real companies have had theirs for years.`,
+          `La dirección web del remitente se creó hace solo ${ev.age} día${ev.age === 1 ? "" : "s"}. Los estafadores usan direcciones nuevas; las empresas reales las tienen desde hace años.`
+        )
+      );
+    } else if (ev.age < 90) {
+      r.score += 3;
+      r.reasons.push(
+        tr(
+          `The sender's web address is new (${ev.age} days old).`,
+          `La dirección web del remitente es nueva (${ev.age} días).`
+        )
+      );
+    } else if (ev.age >= 365 && signed && !contentScam) r.score = Math.max(0, r.score - 3);
+  }
+  // A verified sender (signed mail, a company domain, and either years old, mail you've had before, or
+  // sorted by Gmail into Promotions/Updates/Social) can't be flagged on words alone. Only hard proof
+  // (a fake link, a brand-new website, a look-alike name...) can do that.
+  const established =
+    signed &&
+    !spoofable &&
+    !contentScam &&
+    !r.freeMail &&
+    (ev.history > 0 || ev.category || (ev.age != null && ev.age >= 365));
+  if (established && !hardEvidence(r, auth)) {
+    r.verifiedSender = true;
+    r.score = Math.min(r.score, ev.history > 0 || ev.category ? 3 : 7);
+  }
+  r.level = r.score >= 8 ? "scam" : r.score >= 4 ? "warn" : "safe";
+  return r;
+}
+
+/* Proof strong enough to call something a scam without the AI agreeing. */
+function hardEvidence(local, auth) {
+  if (/dmarc=fail/i.test(auth || "") && local.reasons.some(x => /Says it's from|Dice ser de/.test(x)))
+    return true;
+  const ev = local.evidence || {};
+  if (ev.age != null && ev.age < 30 && !local.known) return true;
+  // Asking for gift cards is hard proof, unless it's a signed email from a long-standing company domain
+  // (then the AI decides: stores sell their own gift cards).
+  const giftAsk = local.reasons.some(x => /gift cards?\b.*never ask|tarjetas de regalo/i.test(x));
+  const established =
+    /dmarc=pass/i.test(auth || "") && !local.freeMail && (local.known || (ev.age != null && ev.age >= 365));
+  if (giftAsk && !established) return true;
+  return local.reasons.some(x =>
+    /fake copy|copia falsa|free website-hosting|alojamiento web gratuito|temporary \(throwaway\)|correo temporal|personal .* address|cuenta personal|It looks like .* but it isn't|Parece .* pero no es/i.test(
+      x
+    )
+  );
+}
+
+/* The final word: the AI decides when it's available; the rules alone only say "scam" with hard proof. */
+function decideLevel(local, aiVerdict, auth) {
+  const hard = hardEvidence(local, auth);
+  if (aiVerdict) {
+    let v = { safe: "safe", suspicious: "warn", scam: "scam" }[aiVerdict] || aiVerdict;
+    if (v === "scam" && local.known && !hard) v = "warn"; // you've had real mail from them before
+    if (v === "safe" && hard) v = "warn";
+    return v;
+  }
+  if (local.level === "scam" && !hard) return "warn";
+  return local.level;
+}
+
+function finalLevel(item) {
+  const v = decideLevel(item.local, item.ai && item.ai.verdict, item.auth);
+  // A verified official sender (real company domain + Gmail's sender checks pass) is at most "suspicious"
+  // unless there's hard proof.
+  if (v === "scam" && item.local.trusted && !hardEvidence(item.local, item.auth)) return "warn";
+  return v;
+}
+  return { analyze, finalLevel };
+})();
+/* ===== end of scam rules ===== */
