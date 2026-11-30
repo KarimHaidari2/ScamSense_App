@@ -3347,7 +3347,7 @@ function deleteAccount(u) {
 
 const ALWAYS = {
   MAX_RUN_MS: 4.5 * 60 * 1000, // stop before Apps Script's 6-minute limit; the rest continue next hour
-  MAX_NEW_PER_RUN: 40, // newest emails per mailbox per run
+  MAX_NEW_PER_RUN: 150, // new emails per mailbox per hourly run (more than that waits for the next hour)
   MAX_AI_PER_RUN: 6, // risky emails per mailbox sent to the AI per run
   MAX_AI_PER_DAY: 400, // background AI checks per day for everyone together
   AUTO_MIN_RISK: 90, // same bar as the app's "Move scams to Spam for me"
@@ -3609,22 +3609,32 @@ function hostOfUrl(u) {
 /* ----- reading new emails ----- */
 function gmailNew(l, tok) {
   const after = Math.floor((l.lastSeen || l.since || Date.now() - 864e5) / 1000);
-  const list = gjson(
-    "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=" +
-      ALWAYS.MAX_NEW_PER_RUN +
-      "&q=" +
-      encodeURIComponent("after:" + after + " -in:sent -in:drafts -in:chats"),
-    tok
-  );
-  const ids = ((list && list.messages) || []).map(m => m.id);
+  // Every new email since the last check (page by page), oldest first, up to MAX_NEW_PER_RUN.
+  let ids = [],
+    page = "";
+  do {
+    const list = gjson(
+      "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=" +
+        encodeURIComponent("after:" + after + " -in:sent -in:drafts -in:chats") +
+        (page ? "&pageToken=" + encodeURIComponent(page) : ""),
+      tok
+    );
+    ids = ids.concat(((list && list.messages) || []).map(m => m.id));
+    page = (list && list.nextPageToken) || "";
+  } while (page && ids.length < 1000);
+  ids = ids.reverse().slice(0, ALWAYS.MAX_NEW_PER_RUN); // Gmail lists newest first
   if (!ids.length) return [];
-  const resp = UrlFetchApp.fetchAll(
-    ids.map(id => ({
-      url: "https://gmail.googleapis.com/gmail/v1/users/me/messages/" + id + "?format=full",
-      headers: { Authorization: "Bearer " + tok },
-      muteHttpExceptions: true
-    }))
-  );
+  let resp = [];
+  for (let i = 0; i < ids.length; i += 25)
+    resp = resp.concat(
+      UrlFetchApp.fetchAll(
+        ids.slice(i, i + 25).map(id => ({
+          url: "https://gmail.googleapis.com/gmail/v1/users/me/messages/" + id + "?format=full",
+          headers: { Authorization: "Bearer " + tok },
+          muteHttpExceptions: true
+        }))
+      )
+    );
   return resp
     .filter(r => r.getResponseCode() < 300)
     .map(r => {
@@ -3693,17 +3703,21 @@ function parseGmailServer(m) {
 function outlookNew(l, tok) {
   const since = new Date(l.lastSeen || l.since || Date.now() - 864e5).toISOString();
   const sel = "id,subject,from,replyTo,receivedDateTime,body,bodyPreview,parentFolderId,internetMessageHeaders,hasAttachments";
-  const list = gjson(
-    "https://graph.microsoft.com/v1.0/me/messages?$top=" +
-      ALWAYS.MAX_NEW_PER_RUN +
-      "&$orderby=receivedDateTime desc&$select=" +
-      sel +
-      "&$filter=" +
-      encodeURIComponent("receivedDateTime gt " + since),
-    tok
-  );
+  // Oldest first, so if there are more than MAX_NEW_PER_RUN the rest come next hour.
+  let url =
+    "https://graph.microsoft.com/v1.0/me/messages?$top=50&$orderby=receivedDateTime asc&$select=" +
+    sel +
+    "&$filter=" +
+    encodeURIComponent("receivedDateTime gt " + since);
+  let all = [];
+  while (url && all.length < ALWAYS.MAX_NEW_PER_RUN) {
+    const list = gjson(url, tok);
+    all = all.concat((list && list.value) || []);
+    url = (list && list["@odata.nextLink"]) || "";
+  }
+  all = all.slice(0, ALWAYS.MAX_NEW_PER_RUN);
   const junk = gjson("https://graph.microsoft.com/v1.0/me/mailFolders/junkemail?$select=id", tok) || {};
-  return ((list && list.value) || []).map(m => {
+  return all.map(m => {
     const H = {};
     (m.internetMessageHeaders || []).forEach(h => (H[h.name.toLowerCase()] = h.value));
     const body = (m.body && m.body.content) || "";
@@ -3910,9 +3924,10 @@ function checkLink(l, budget) {
   });
   budget.ai -= Math.min(ALWAYS.MAX_AI_PER_RUN, budget.ai) - aiBudget.n;
   // Remember where we got to.
+  // The newest email actually checked: anything past the per-hour limit is picked up next hour.
   const newest = items.reduce((m, it) => Math.max(m, it.date || 0), l.lastSeen || 0);
   l.lastSeen = newest || l.lastSeen || Date.now() - 36e5;
-  l.seenIds = fresh.map(x => x.id).concat(seen).slice(0, 60);
+  l.seenIds = seen.concat(fresh.map(x => x.id)).slice(-100); // the newest ones matter: they overlap next hour
   l.lastRun = Date.now();
   l.lastCount = n;
   saveLink(l);
