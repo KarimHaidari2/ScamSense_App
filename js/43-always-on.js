@@ -201,8 +201,43 @@ function linkGmail(want, main) {
           )
         )
     });
-    cc.requestCode();
+    // Tell them about Google's "hasn't verified this app" screen first; Google opens from their tap.
+    googleHeadsUp(
+      () => cc.requestCode(),
+      () => reject(new Error(tr("Not connected.", "No se conectó.")))
+    );
   });
+}
+/* Until Google approves ScamSense, Google shows "Google hasn't verified this app". A short note first,
+   so nobody gets scared off. Google's window must open from a tap, so it opens from this note's button. */
+function googleHeadsUp(go, cancel) {
+  const m = document.createElement("div");
+  m.className = "onb onb-gate onb-about";
+  m.id = "gheadsup";
+  m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="gh-h"><section class="gate-body">
+    <h1 id="gh-h">${tr("Before Google opens", "Antes de que se abra Google")}</h1>
+    <p class="about-lead">${tr(
+      "Google will show a screen that says <b>“Google hasn’t verified this app”</b>. That’s normal for new apps like ScamSense while Google reviews them. Nothing is wrong.",
+      "Google mostrará una pantalla que dice <b>“Google no verificó esta app”</b>. Es normal en apps nuevas como ScamSense mientras Google las revisa. No pasa nada malo."
+    )}</p>
+    <ol class="gh-steps">
+      <li>${tr("Pick your Gmail.", "Elija su Gmail.")}</li>
+      <li>${tr("Tap <b>Continue</b>. If you only see “Back to safety”, tap <b>Advanced</b> first, then <b>Go to ScamSense</b>.", "Toque <b>Continuar</b>. Si solo ve “Volver a seguridad”, toque primero <b>Configuración avanzada</b> y luego <b>Ir a ScamSense</b>.")}</li>
+      <li>${tr("Tick the box that lets ScamSense check your email, then tap <b>Continue</b>.", "Marque la casilla que permite a ScamSense revisar su correo y toque <b>Continuar</b>.")}</li>
+    </ol>
+    <p class="about-lead">${tr("ScamSense only uses this to find scams. It never keeps your emails.", "ScamSense solo usa esto para encontrar estafas. Nunca guarda sus correos.")}</p>
+    <button class="gate-btn primary-btn" type="button" id="gh-go">${tr("OK, open Google", "Bien, abrir Google")}</button>
+    <button class="gate-btn" type="button" id="gh-no">${tr("Not now", "Ahora no")}</button>
+  </section></div>`;
+  document.body.appendChild(m);
+  m.querySelector("#gh-go").onclick = () => {
+    go(); // first, while this is still their tap
+    m.remove();
+  };
+  m.querySelector("#gh-no").onclick = () => {
+    m.remove();
+    cancel();
+  };
 }
 /* Outlook: off to Microsoft; ms-link.html finishes and brings them back. */
 async function linkOutlook(hint, extra) {
@@ -265,6 +300,11 @@ async function pickUpOutlookLink() {
 
 /* Connect Gmail from Settings: linked to the server when it's ready, the old way otherwise. */
 async function connectGmailMain() {
+  // A brand-new person: make their ScamSense record first, so the server knows who's linking.
+  if (!S.get("acct", null) && typeof registerUser === "function")
+    try {
+      await registerUser();
+    } catch (e) {}
   try {
     await linkGmail("", true);
   } catch (e) {

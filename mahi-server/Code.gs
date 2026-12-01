@@ -3402,6 +3402,8 @@ const linkInfo = l => ({ k: l.k, e: l.e, on: !l.broken, broken: !!l.broken, last
 /* ----- the app's requests: { mode: "link", uid, action, ... } ----- */
 function linkApi(req) {
   const u = findUser(req.uid);
+  // "Continue with Google" from a brand-new device: the Google code itself proves who they are.
+  if (!u && String(req.action) === "google_code") return linkGoogle(null, req);
   if (!u) return { error: "Please sign in to ScamSense first.", signin: true };
   if (sessionState(req.uid) === false) return { error: "Please sign in again.", signin: true };
   const uid = u["User ID"];
@@ -3459,6 +3461,13 @@ function linkGoogle(u, req) {
   const p = gjson("https://gmail.googleapis.com/gmail/v1/users/me/profile", j.access_token);
   const email = String((p && p.emailAddress) || "").toLowerCase();
   if (!email) return { error: "Couldn't read which Gmail this is. Please try again." };
+  if (!u) {
+    // Sign them in (or make their account) the same way the app's Google sign-in does.
+    if (!okUid(req.uid)) return { error: "Please refresh the app and try again." };
+    registerUser({ mode: "register", uid: req.uid, gtoken: j.access_token });
+    u = findUser(req.uid);
+    if (!u) return { error: "Couldn't set up your ScamSense account. Please try again." };
+  }
   const uid = u["User ID"];
   const old = linksOf(uid).find(x => x.k === "gmail" && x.e === email);
   if (!j.refresh_token && !(old && old.rt))

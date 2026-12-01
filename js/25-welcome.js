@@ -303,7 +303,16 @@ function showOnboarding(step, note) {
       go("today");
       loadDemo();
     });
-    on("#ob-google", () => {
+    on("#ob-google", async () => {
+      // One Google window that signs them in, connects Gmail and turns on automatic protection.
+      if (typeof connectGmailMain === "function" && serverOn()) {
+        try {
+          await connectGmailMain();
+        } catch (e) {
+          st.note = e.message;
+          return draw();
+        }
+      }
       S.set("onboarded", true);
       m.remove();
       go("today");

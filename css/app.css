@@ -5808,3 +5808,13 @@ nav.tabs [data-tab="settings"] {
   background: var(--card, #fff);
   color: inherit;
 }
+/* "Before Google opens" note */
+.gh-steps {
+  margin: 4px 0 10px;
+  padding-left: 1.3em;
+  text-align: left;
+  line-height: 1.5;
+}
+.gh-steps li {
+  margin: 6px 0;
+}

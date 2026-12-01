@@ -99,7 +99,17 @@ function showSetupDevice() {
         const b = list[+btn.dataset.sd];
         btn.disabled = true;
         try {
-          if (b.k === "gmail" && b.main && !S.get("connected", false)) {
+          if (b.k === "gmail" && typeof linkGmail === "function" && serverOn()) {
+            try {
+              await linkGmail(b.e, !!b.main && !S.get("connected", false)); // connected and protected in one step
+            } catch (e) {
+              if (!e.notSetUp) throw e;
+              if (b.main && !S.get("connected", false)) {
+                S.set("gmail_box", b.e);
+                await getToken(true);
+              } else await addGmailBox(b.e);
+            }
+          } else if (b.k === "gmail" && b.main && !S.get("connected", false)) {
             S.set("gmail_box", b.e); // Google's window opens on this account
             await getToken(true);
           } else if (b.k === "gmail") await addGmailBox(b.e);

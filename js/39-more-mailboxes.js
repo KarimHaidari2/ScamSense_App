@@ -403,7 +403,15 @@ function bindExtraBoxes(rerender) {
   };
   on("xaddg", async () => {
     try {
-      const box = await addGmailBox();
+      // With automatic protection ready, one Google window both adds and protects it (43-always-on.js).
+      let box;
+      if (typeof linkGmail === "function" && serverOn())
+        try {
+          box = await linkGmail("", false);
+        } catch (e) {
+          if (!e.notSetUp) throw e;
+        }
+      if (!box) box = await addGmailBox();
       toast(tr(`${box} added. Checking it now…`, `${box} agregado. Revisándolo ahora…`));
       go("today");
       scanEmail();
