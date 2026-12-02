@@ -3609,6 +3609,8 @@ function authApi(req) {
         };
       }
       const u = findUserByEmail(email);
+      // Shield: trying emails that have no account, or no password, counts as guessing too.
+      if (!u || !u.Password) shieldWrongTry(u ? email : "");
       if (!u)
         return {
           error: 'We couldn\'t find an account with that email. Tap "Create an account".',

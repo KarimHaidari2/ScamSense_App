@@ -1375,6 +1375,7 @@ function securityHTML(s) {
   }</section>`;
   const w = s.week || { high: 0, medium: 0, total: 0 };
   return `<h1>ScamSense Shield</h1>
+  <p class="sec-actions"><a class="btn" href="shield-live.html" target="_blank" rel="noopener">Open Shield Live (the public page) ↗</a><a class="btn" href="shield-live.html?demo" target="_blank" rel="noopener">Shield Live with sample data ↗</a></p>
   <p class="muted">Shield is our own firewall. It watches every request to the server: password and code guessing, one device trying many accounts, floods, attack text, fake sign-ins, emails that try to trick the AI, and people trying to get into this Owner app. It pauses them, tells the person when it's about their account, and alerts you when it's serious.</p>
   <div class="stats">
     <div class="stat"><b>${w.high}</b><span>Serious this week</span></div>
