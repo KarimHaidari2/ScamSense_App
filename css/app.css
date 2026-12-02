@@ -5854,3 +5854,58 @@ nav.tabs [data-tab="settings"] {
   color: var(--warn, #b54708);
   font-weight: 700;
 }
+/* Settings: each section opens and closes with a tap on its title */
+details.setsec > summary.setsec-h {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  padding: 14px 16px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  min-height: 52px;
+}
+details.setsec > summary.setsec-h::-webkit-details-marker {
+  display: none;
+}
+details.setsec > summary.setsec-h .chev {
+  transition: transform 0.15s ease;
+  transform: rotate(90deg);
+  flex: 0 0 auto;
+}
+details.setsec[open] > summary.setsec-h {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-color: transparent;
+}
+details.setsec[open] > summary.setsec-h .chev {
+  transform: rotate(-90deg);
+}
+details.setsec > .group {
+  margin-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+details.setsec > summary.setsec-h:focus-visible {
+  outline: 3px solid var(--focus, #2563eb);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  details.setsec > summary.setsec-h .chev {
+    transition: none;
+  }
+}
+details.setsec > summary.setsec-h::marker {
+  content: "";
+}
+details.setsec > summary.setsec-h > span {
+  flex: 1 1 auto;
+  text-align: left;
+}
+details.setsec > summary.setsec-h::before {
+  content: none;
+}

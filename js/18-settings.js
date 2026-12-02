@@ -4,6 +4,34 @@
  */
 "use strict";
 
+/* Settings is long: each titled section opens and closes with a tap on its title. Which ones are open
+   is remembered on this device. Email starts open while no email account is connected. */
+function foldSettings() {
+  const open = S.get("setOpen", null);
+  view.querySelectorAll("section.sect").forEach(sec => {
+    const h = sec.querySelector(":scope > h2.sect-h");
+    if (!h) return;
+    const key = h.textContent.trim();
+    const d = document.createElement("details");
+    d.className = "sect setsec";
+    const startOpen = open
+      ? open.indexOf(key) >= 0
+      : key === tr("Email", "Correo") && !S.get("connected", false) && !outlookConnected();
+    if (startOpen) d.open = true;
+    const sum = document.createElement("summary");
+    sum.className = "sect-h setsec-h";
+    sum.innerHTML = `<span>${esc(key)}</span>${ic("chev", "chev")}`;
+    d.appendChild(sum);
+    h.remove();
+    while (sec.firstChild) d.appendChild(sec.firstChild);
+    sec.replaceWith(d);
+    d.addEventListener("toggle", () => {
+      const now = (S.get("setOpen", null) || []).filter(x => x !== key);
+      if (d.open) now.push(key);
+      S.set("setOpen", now);
+    });
+  });
+}
 function renderSettings() {
   const c = cfg();
   const lead = (icn, cls) => `<span class="lead-ic ${cls}">${ic(icn)}</span>`;
@@ -37,14 +65,6 @@ function renderSettings() {
       tr("Mahi's smart answers are on", "Las respuestas inteligentes de Mahi están activas"),
       "ai",
       tr("Turn on Mahi's smart answers", "Active las respuestas inteligentes de Mahi")
-    ],
-    [
-      pinOn,
-      "lock",
-      tr("The app is locked with a PIN", "La app tiene un PIN"),
-      "pin",
-      tr("Lock the app with a PIN (optional)", "Ponga un PIN a la app (opcional)"),
-      true
     ]
   ];
   const steps = allSteps.filter(x => !x[5]);
@@ -85,8 +105,12 @@ function renderSettings() {
       .map(([k, v]) => `<option value="${k}" ${(c.theme || "auto") === k ? "selected" : ""}>${v}</option>`)
       .join("")}</select></div></div></section>
 
-  <section class="sect"><h2 class="sect-h">${tr("Security", "Seguridad")}</h2><div class="group">
-    <div class="grow">${lead("lock", "l-teal")}<span class="gl"><b>${tr("Lock ScamSense with a PIN", "Bloquear ScamSense con un PIN")}</b><span>${tr("Asks for your PIN when you open the app or come back after 2 minutes.", "Pide su PIN al abrir la app o al volver después de 2 minutos.")}</span></span>${switchHTML("applock", pinOn, "")}</div>${pinOn ? `<button class="grow linkrow" id="chpin">${lead("key", "l-teal")}<span class="gl"><b>${tr("Change PIN", "Cambiar PIN")}</b><span>${tr("6 numbers. 5 wrong tries makes the app wait.", "6 números. Tras 5 intentos fallidos, la app hace esperar.")}</span></span>${ic("chev", "chev")}</button>` : ""}</div></section>
+  ${
+    pinOn
+      ? `<section class="sect"><h2 class="sect-h">${tr("App PIN", "PIN de la app")}</h2><div class="group">
+    <div class="grow">${lead("lock", "l-teal")}<span class="gl"><b>${tr("Lock ScamSense with a PIN", "Bloquear ScamSense con un PIN")}</b><span>${tr("Asks for your PIN when you open the app or come back after 2 minutes.", "Pide su PIN al abrir la app o al volver después de 2 minutos.")}</span></span>${switchHTML("applock", pinOn, "")}</div>${pinOn ? `<button class="grow linkrow" id="chpin">${lead("key", "l-teal")}<span class="gl"><b>${tr("Change PIN", "Cambiar PIN")}</b><span>${tr("6 numbers. 5 wrong tries makes the app wait.", "6 números. Tras 5 intentos fallidos, la app hace esperar.")}</span></span>${ic("chev", "chev")}</button>` : ""}</div></section>`
+      : ""
+  }
 
   <section class="sect"><h2 class="sect-h">${tr("Plan", "Plan")}</h2><div class="group">
     <button class="grow linkrow" data-go="plans">${lead("shield", "l-purple")}<span class="gl"><b>${tr("Plans and pricing", "Planes y precios")}</b><span>${tr("Personal $9.99/month · Family $15.99/month", "Personal $9.99/mes · Familia $15.99/mes")}</span></span>${ic("chev", "chev")}</button></div></section>
@@ -120,6 +144,7 @@ function renderSettings() {
     <div class="grow col"><label for="rurl" class="gl"><b>${tr("Daily report link", "Enlace del reporte diario")}</b><span>${tr("From the Daily Report script (run showAppLink). Adds the texts, calls, and payments you check here to your morning report. Only the result is sent, never the message.", "Del script del Reporte diario (ejecute showAppLink). Agrega a su reporte de la mañana los textos, llamadas y pagos que revise aquí. Solo se envía el resultado, nunca el mensaje.")}</span></label><input id="rurl" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec?key=…" value="${esc(c.reportUrl || "")}"></div></div></details>
   ${typeof whoHTML === "function" && whoHTML() ? `<button class="btn ghost block signout-bottom" id="sec-out2">${ic("user")} ${tr("Sign out", "Cerrar sesión")}</button>` : ""}
   <p class="footnote center">${t("footer")}<br><a href="privacy.html" target="_blank" rel="noopener">${tr("Privacy Policy", "Política de privacidad")}</a> · <a href="terms.html" target="_blank" rel="noopener">${tr("Terms of Use", "Términos de uso")}</a></p>`;
+  foldSettings();
   const save = () => {
     saveCfg(
       Object.assign(cfg(), {
@@ -148,19 +173,20 @@ function renderSettings() {
   document.getElementById("rurl").addEventListener("change", e => testReportLink(e.target.value));
   const chp = document.getElementById("chpin");
   if (chp) chp.onclick = () => setupPin(ok => ok && renderSettings());
-  document.getElementById("applock").onchange = e => {
-    if (e.target.checked) {
-      setupPin(ok => {
-        if (!ok) e.target.checked = false;
-        else renderSettings();
-      });
-    } else {
-      S.del("lock");
-      S.del("lockfail");
-      toast(tr("App lock is off.", "El bloqueo está apagado."));
-      renderSettings();
-    }
-  };
+  if (document.getElementById("applock"))
+    document.getElementById("applock").onchange = e => {
+      if (e.target.checked) {
+        setupPin(ok => {
+          if (!ok) e.target.checked = false;
+          else renderSettings();
+        });
+      } else {
+        S.del("lock");
+        S.del("lockfail");
+        toast(tr("App lock is off.", "El bloqueo está apagado."));
+        renderSettings();
+      }
+    };
   view.querySelectorAll("[data-fix]").forEach(
     b =>
       (b.onclick = () => {
