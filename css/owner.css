@@ -1579,3 +1579,17 @@ button.kind:focus-visible {
 .ai-out:not(:empty) { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: linear-gradient(135deg, rgba(76, 154, 255, 0.07), rgba(60, 207, 142, 0.06)); }
 .ai-out p { margin: 6px 0; }
 .ai-out ul { margin: 4px 0 8px; padding-left: 20px; }
+/* Shield page: folding sections */
+details.card.fold { padding: 0; }
+details.fold > summary.fold-h { list-style: none; display: flex; align-items: center; gap: 12px; padding: 16px 20px; cursor: pointer; border-radius: inherit; }
+details.fold > summary.fold-h::-webkit-details-marker { display: none; }
+details.fold > summary.fold-h::marker { content: ""; }
+details.fold > summary.fold-h h2 { margin: 0; flex: 1; min-width: 0; }
+details.fold > summary.fold-h:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+details.fold > summary.fold-h:hover { background: rgba(127, 140, 170, 0.07); }
+.fold-badge { font-size: 13px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.fold-chev { font-size: 24px; line-height: 1; color: var(--muted); transition: transform 0.2s; }
+details.fold[open] > summary .fold-chev { transform: rotate(90deg); }
+.fold-body { padding: 0 20px 18px; }
+@media (max-width: 600px) { .fold-badge { display: none; } details.fold > summary.fold-h { padding: 14px 16px; } .fold-body { padding: 0 16px 16px; } }
+@media (prefers-reduced-motion: reduce) { .fold-chev { transition: none; } }

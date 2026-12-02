@@ -1619,7 +1619,74 @@ function aiFormat(t) {
     .replace(/(<li>.*?<\/li>)+/g, m => `<ul>${m}</ul>`)
     .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 }
+/* The Shield page's sections fold open and closed (like Settings in the customer app). A closed section
+   still shows a short status. The page remembers which ones are open. */
+const FOLD_KEY = "ss_shield_open";
+const FOLD_DEFAULT_OPEN = { "Live attack map": true };
+function foldBadge(title, s) {
+  const t = s.test;
+  const r = s.radar;
+  switch (title) {
+    case "Live attack map": {
+      const n = new Set((s.events || []).filter(e => e.map && e.map.w).map(e => e.map.w)).size;
+      return n ? n + (n === 1 ? " place" : " places") : "Quiet";
+    }
+    case "Incidents":
+      return (s.incidents || []).length
+        ? (s.incidents || []).length +
+            ((s.incidents || []).some(i => i.status === "active") ? " · one happening now" : "")
+        : "None this week";
+    case "Scam Radar":
+      return r ? r.week + " scams caught this week" : "";
+    case "Weekly attack test":
+      return t ? `${t.passed}/${t.total} blocked` : "Not run yet";
+    case "Paused right now":
+      return (s.blocks || []).length ? (s.blocks || []).length + " paused" : "Nobody paused";
+    case "Scam campaigns":
+      return (s.campaigns || []).length ? (s.campaigns || []).length + " going around" : "None right now";
+    case "Sealed security log":
+      return s.seal ? (s.seal.ok ? "🔒 Untouched" : "⚠️ Changed") : "";
+    case "What Shield saw":
+      return (s.events || []).length ? (s.events || []).length + " events" : "Nothing yet";
+    default:
+      return "";
+  }
+}
+function foldShield() {
+  let open = {};
+  try {
+    open = JSON.parse(localStorage.getItem(FOLD_KEY) || "{}") || {};
+  } catch (e) {}
+  main.querySelectorAll("section.card").forEach(sec => {
+    const h = sec.querySelector(":scope > h2");
+    if (!h || sec.classList.contains("shield-top")) return;
+    const title = h.textContent.trim();
+    const d = document.createElement("details");
+    d.className = sec.className + " fold";
+    d.open = title in open ? !!open[title] : !!FOLD_DEFAULT_OPEN[title];
+    const badge = sec_ ? foldBadge(title, sec_) : "";
+    const sum = document.createElement("summary");
+    sum.className = "fold-h";
+    sum.innerHTML = `<h2>${esc(title)}</h2>${badge ? `<span class="fold-badge">${esc(badge)}</span>` : ""}<span class="fold-chev" aria-hidden="true">›</span>`;
+    h.remove();
+    d.appendChild(sum);
+    const body = document.createElement("div");
+    body.className = "fold-body";
+    while (sec.firstChild) body.appendChild(sec.firstChild); // moving keeps everything working
+    d.appendChild(body);
+    sec.replaceWith(d);
+    d.addEventListener("toggle", () => {
+      open[title] = d.open;
+      try {
+        localStorage.setItem(FOLD_KEY, JSON.stringify(open));
+      } catch (e) {}
+    });
+  });
+}
+let sec_ = null;
 function bindSecurityTab() {
+  sec_ = sec;
+  if (sec) foldShield();
   main.querySelectorAll("[data-explain]").forEach(
     b =>
       (b.onclick = async () => {
