@@ -1593,3 +1593,4 @@ details.fold[open] > summary .fold-chev { transform: rotate(90deg); }
 .fold-body { padding: 0 20px 18px; }
 @media (max-width: 600px) { .fold-badge { display: none; } details.fold > summary.fold-h { padding: 14px 16px; } .fold-body { padding: 0 16px 16px; } }
 @media (prefers-reduced-motion: reduce) { .fold-chev { transition: none; } }
+.cols > details.fold { align-self: start; }

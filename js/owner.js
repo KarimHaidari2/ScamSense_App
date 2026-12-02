@@ -741,6 +741,19 @@ function overview() {
   </div>`;
   bindOpen();
   main.querySelectorAll("[data-go]").forEach(b => (b.onclick = () => go(b.dataset.go)));
+  // Fold the long sections into rows with a short status (opened ones are remembered).
+  const last = data.activity[0];
+  foldCards("ss_home_open", {}, t =>
+    t === "Newest people"
+      ? fresh.length + " new this week"
+      : t === "Latest activity"
+        ? last
+          ? "last " + ago(last.Time)
+          : "Nothing yet"
+        : /checked/i.test(t)
+          ? data.activity.length + " recent"
+          : ""
+  );
 }
 function list(us, dateCol) {
   if (!us.length) return `<p class="muted">Nobody here.</p>`;
@@ -1652,19 +1665,22 @@ function foldBadge(title, s) {
       return "";
   }
 }
-function foldShield() {
+/* Folds every card with a title on the current page into a row you tap to open. Cards marked "warn"
+   (things that need you) and the Shield Score card always stay open. */
+function foldCards(storeKey, defaultsOpen, badgeOf) {
   let open = {};
   try {
-    open = JSON.parse(localStorage.getItem(FOLD_KEY) || "{}") || {};
+    open = JSON.parse(localStorage.getItem(storeKey) || "{}") || {};
   } catch (e) {}
   main.querySelectorAll("section.card").forEach(sec => {
     const h = sec.querySelector(":scope > h2");
-    if (!h || sec.classList.contains("shield-top")) return;
+    if (!h || sec.classList.contains("shield-top") || sec.classList.contains("warn")) return;
     const title = h.textContent.trim();
     const d = document.createElement("details");
     d.className = sec.className + " fold";
-    d.open = title in open ? !!open[title] : !!FOLD_DEFAULT_OPEN[title];
-    const badge = sec_ ? foldBadge(title, sec_) : "";
+    for (const at of sec.attributes) if (at.name.startsWith("data-")) d.setAttribute(at.name, at.value);
+    d.open = title in open ? !!open[title] : !!defaultsOpen[title];
+    const badge = badgeOf ? badgeOf(title) : "";
     const sum = document.createElement("summary");
     sum.className = "fold-h";
     sum.innerHTML = `<h2>${esc(title)}</h2>${badge ? `<span class="fold-badge">${esc(badge)}</span>` : ""}<span class="fold-chev" aria-hidden="true">›</span>`;
@@ -1672,16 +1688,19 @@ function foldShield() {
     d.appendChild(sum);
     const body = document.createElement("div");
     body.className = "fold-body";
-    while (sec.firstChild) body.appendChild(sec.firstChild); // moving keeps everything working
+    while (sec.firstChild) body.appendChild(sec.firstChild); // moving keeps buttons and links working
     d.appendChild(body);
     sec.replaceWith(d);
     d.addEventListener("toggle", () => {
       open[title] = d.open;
       try {
-        localStorage.setItem(FOLD_KEY, JSON.stringify(open));
+        localStorage.setItem(storeKey, JSON.stringify(open));
       } catch (e) {}
     });
   });
+}
+function foldShield() {
+  foldCards(FOLD_KEY, FOLD_DEFAULT_OPEN, t => (sec_ ? foldBadge(t, sec_) : ""));
 }
 let sec_ = null;
 function bindSecurityTab() {
