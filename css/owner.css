@@ -1546,3 +1546,32 @@ button.kind:focus-visible {
 .wmap .st { stroke-width: 0.5; }
 .wmap .badge text { font-size: 10px; }
 .usmap[hidden] { display: none; }
+/* Shield Score and Lockdown */
+.shield-top { display: grid; grid-template-columns: auto 1fr minmax(260px, 360px); gap: 18px; align-items: center; }
+@media (max-width: 860px) { .shield-top { grid-template-columns: auto 1fr; } .lockbox { grid-column: 1 / -1; } }
+.score-ring { position: relative; width: 120px; height: 120px; display: grid; place-items: center; text-align: center; }
+.score-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.score-ring circle { fill: none; stroke-width: 10; }
+.score-ring .track { stroke: var(--line); }
+.score-ring .val { stroke-linecap: round; transition: stroke-dasharray 0.8s ease; }
+.score-ring.grade-a .val { stroke: #2fa36b; } .score-ring.grade-b .val { stroke: #e0a93b; } .score-ring.grade-c .val { stroke: #e5484d; }
+.score-ring b { font: 800 34px/1 var(--display); margin-top: 18px; }
+.score-ring span { font-size: 12px; color: var(--muted); font-weight: 700; margin-top: -26px; }
+.st-text h2 { margin: 0 0 4px; }
+.lockbox { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; }
+.lockbox.on { border-color: #e5484d; background: rgba(229, 72, 77, 0.08); }
+.lockbox .lockbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn.danger { background: #b42318; color: #fff; border-color: #b42318; }
+/* Incidents */
+.incidents { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.inc { border: 1px solid var(--line); border-radius: 12px; border-left-width: 4px; }
+.inc.lv-high { border-left-color: #e5484d; } .inc.lv-medium { border-left-color: #e0a93b; } .inc.lv-low { border-left-color: #7aa2c8; }
+.inc summary { list-style: none; display: flex; gap: 12px; align-items: center; padding: 10px 12px; cursor: pointer; }
+.inc summary::-webkit-details-marker { display: none; }
+.inc-flag { font-size: 26px; line-height: 1; }
+.inc-main small { display: block; color: var(--muted); }
+.inc-steps { margin: 0 12px 12px 50px; padding: 0 0 0 16px; border-left: 2px dashed var(--line); list-style: none; display: grid; gap: 8px; }
+.inc-steps li { position: relative; }
+.inc-steps li::before { content: ""; position: absolute; left: -22px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #7aa2c8; }
+.inc-steps li.lv-high::before { background: #e5484d; } .inc-steps li.lv-medium::before { background: #e0a93b; }
+.inc-steps small { display: block; color: var(--muted); }

@@ -1272,6 +1272,56 @@ const MAP_PLACES = [
   ["tulsa", "Tulsa, Oklahoma"]
 ];
 /* ----- Scam Radar: scams caught for everyone, by kind and state (never what they said) ----- */
+/* ----- Shield Score and Lockdown (top of the Shield page) ----- */
+function shieldTopHTML(s) {
+  const sc = s.score;
+  const L = s.lockdown;
+  const canAct = s.role === "owner" || s.role === "admin";
+  const ring = sc
+    ? `<div class="score-ring grade-${sc.score >= 90 ? "a" : sc.score >= 75 ? "b" : "c"}" role="img" aria-label="Shield Score ${sc.score} out of 100"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/><circle class="val" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="${sc.score} 100"/></svg><b>${sc.score}</b><span>${esc(sc.grade)}</span></div>`
+    : "";
+  return `<section class="card shield-top">
+    ${ring}
+    <div class="st-text"><h2>Shield Score</h2><p class="muted small">${
+      sc && sc.why.length
+        ? "Points lost: " + esc(sc.why.join(" · "))
+        : "Every defense is in place and proven by the weekly attack test. The score drops if an attack gets through, a health check fails, the security log is changed, or the front door is off."
+    }</p></div>
+    <div class="lockbox ${L ? "on" : ""}">${
+      L
+        ? `<b>🔒 Lockdown is on</b><span class="small">Until ${esc(when(new Date(L.until).toISOString()))}${L.by ? " · by " + esc(L.by) : ""}${L.why ? " · " + esc(L.why) : ""}</span>${canAct ? `<button class="btn" data-lock="0">End Lockdown</button>` : ""}`
+        : `<b>Lockdown</b><span class="small">An emergency switch: pauses new accounts and password resets, asks for a code before every risky change, and makes Shield twice as strict. It also turns on by itself if ${10} serious attacks come in 10 minutes.</span>${canAct ? `<div class="lockbtns"><button class="btn danger" data-lock="60">Lock down 1 hour</button><button class="btn" data-lock="1440">24 hours</button></div>` : ""}`
+    }</div>
+  </section>`;
+}
+/* A clear check before locking down (no browser pop-up: a second tap within 5 seconds confirms). */
+let lockArmed = 0;
+function confirmLock() {
+  if (Date.now() - lockArmed < 5000) return true;
+  lockArmed = Date.now();
+  toast("Tap again to turn on Lockdown.");
+  return false;
+}
+/* ----- Incidents: each attacker's story ----- */
+function incidentsHTML(list) {
+  if (!list) return "";
+  const st = {
+    blocked: ["Blocked", "c-blocked"],
+    active: ["Happening now", "c-follow"],
+    ended: ["Stopped", "c-active"]
+  };
+  return `<section class="card"><h2>Incidents</h2><p class="muted small">Shield ties together everything one attacker did (same connection or device) into one story, like a security team would.</p>${
+    list.length
+      ? `<ul class="incidents">${list
+          .map(i => {
+            const [lab, cls] = st[i.status] || st.ended;
+            return `<li class="inc lv-${i.level}"><details><summary><span class="inc-flag" aria-hidden="true">${typeof flagOf === "function" && i.c ? flagOf(i.c) : "🌐"}</span><span class="inc-main"><b>${esc(i.where || "Unknown place")}</b> <span class="chip ${cls}">${lab}</span><small>${i.tries} ${i.tries === 1 ? "step" : "steps"}${i.accounts ? ` · ${i.accounts} ${i.accounts === 1 ? "account" : "accounts"} targeted` : ""} · ${esc(when(i.start))}${i.end !== i.start ? " to " + esc(when(i.end)) : ""}</small></span></summary>
+              <ol class="inc-steps">${i.steps.map(x => `<li class="lv-${x.level}"><b>${esc(x.what)}</b><small>${esc(when(x.t))}${x.did ? " · " + esc(x.did) : ""}</small></li>`).join("")}</ol></details></li>`;
+          })
+          .join("")}</ul>`
+      : `<p class="muted">No incidents this week.</p>`
+  }</section>`;
+}
 let radarView = "us"; // Scam Radar map: "us" or "world"
 const capFirst = t =>
   String(t || "")
@@ -1445,7 +1495,8 @@ function securityHTML(s) {
     <div class="stat"><b>${blocks.length}</b><span>Paused right now</span></div>
     <div class="stat"><b>${t ? t.passed + "/" + t.total : "—"}</b><span>Attack test</span></div>
   </div>
-  ${shieldMapHTML(s, s.role !== "viewer")}${radarHTML(s.radar)}${testCard}${blockCard}${campCard}${sealCard}${evCard}`;
+  ${shieldTopHTML(s)}
+  ${shieldMapHTML(s, s.role !== "viewer")}${incidentsHTML(s.incidents)}${radarHTML(s.radar)}${testCard}${blockCard}${campCard}${sealCard}${evCard}`;
 }
 const campLabel = k =>
   k.charAt(0) === "@"
@@ -1477,7 +1528,7 @@ function shieldReport(s) {
   <button onclick="print()" style="float:right;padding:8px 14px;border-radius:10px;border:1px solid #14213D;background:#14213D;color:#fff;font-weight:700">Print or save as PDF</button>
   <h1>🛡 ScamSense Shield report</h1>
   <p class="sub">ScamSense's own firewall, built in-house · ${esc(new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }))}</p>
-  <div class="kpi"><div><b>${t.passed}/${t.total}</b>attacks blocked</div><div><b>${w.high}</b>serious events this week</div><div><b>${(s.blocks || []).length}</b>paused right now</div><div><b>${s.seal && s.seal.ok ? "Intact" : "Check"}</b>sealed log</div></div>
+  <div class="kpi"><div><b>${s.score ? s.score.score : "–"}</b>Shield Score</div><div><b>${t.passed}/${t.total}</b>attacks blocked</div><div><b>${w.high}</b>serious events this week</div><div><b>${(s.blocks || []).length}</b>paused right now</div><div><b>${s.seal && s.seal.ok ? "Intact" : "Check"}</b>sealed log</div></div>
   <h2>How Shield protects people</h2>
   <ul>
     <li><b>Stops break-ins:</b> password and code guessing, credential stuffing, fake or old sign-ins, floods, and attack text are paused at the server.</li>
@@ -1488,6 +1539,10 @@ function shieldReport(s) {
     <li><b>AI protection:</b> emails written to fool the AI checker are caught and never marked safe.</li>
     <li><b>Sealed log:</b> every security entry is sealed; edits or deletions are detected.</li>
     <li><b>Self-attack:</b> every week Shield attacks ScamSense with sandboxed test accounts to prove every defense works.</li>
+    <li><b>Incidents:</b> every step one attacker takes is tied into one story (event correlation), with its location and outcome.</li>
+    <li><b>Lockdown:</b> an emergency switch that also turns on by itself during a burst of serious attacks.</li>
+    <li><b>Where attacks come from:</b> our own front door on Google App Engine adds a signed, unforgeable location and blocks bad connections at the edge.</li>
+    <li><b>Scam Radar and Scam Weather:</b> scams caught for everyone, by kind and place, turned into a simple local forecast. Privacy-safe: a place shows only when 3+ people there are protected.</li>
   </ul>
   <h2>Weekly attack test · last run ${esc(t.at ? when(t.at) : "not yet")}</h2>
   <table><tr><th>Attack</th><th>Technique</th><th>Result</th></tr>${t.results
@@ -1499,7 +1554,7 @@ function shieldReport(s) {
   <p class="sub" style="font-size:12px">Techniques named with MITRE ATT&amp;CK (T…), MITRE ATLAS for AI attacks (AML…), CWE for weaknesses, and MITRE D3FEND for decoys.</p>
   ${(t.health || []).length ? `<h2>Health check</h2><table>${t.health.map(h => `<tr><td>${esc(h.name)}${h.note ? " · " + esc(h.note) : ""}</td><td class="${h.passed ? "p" : "f"}">${h.passed ? "OK" : "Needs attention"}</td></tr>`).join("")}</table>` : ""}
   <h2>Known limits</h2>
-  <ul><li>The server identifies devices and accounts, not IP addresses or locations (Google Apps Script doesn't receive them). A Cloud Run front door that adds verified location is planned.</li>
+  <ul><li>Location is the city of the connection, as Google sees it. Attackers using a VPN show the VPN's location.</li>
   <li>If someone controls a person's email inbox, email codes can't stop them. Shield then relies on Family Shield and the “This wasn't me” lockdown.</li></ul>
   </body></html>`;
   const win = window.open("", "_blank");
@@ -1556,6 +1611,22 @@ function openStateCard(st, world) {
   pop.querySelector(".mpop-x").onclick = () => (pop.hidden = true);
 }
 function bindSecurityTab() {
+  main.querySelectorAll("[data-lock]").forEach(
+    b =>
+      (b.onclick = async () => {
+        const m = +b.dataset.lock;
+        if (m && !confirmLock()) return;
+        b.disabled = true;
+        try {
+          sec = await api({ action: "sec_lockdown", minutes: m, by: data && data.owner });
+          drawSecurity();
+          toast(m ? "🔒 Lockdown is on." : "Lockdown ended.");
+        } catch (e) {
+          b.disabled = false;
+          if (e.message) toast(e.message);
+        }
+      })
+  );
   main.querySelectorAll(".usmap .st.has, .usmap .badge").forEach(el => {
     const open = () => (el.dataset.c ? openStateCard(el.dataset.c, true) : openStateCard(el.dataset.st));
     el.onclick = e => {
@@ -1797,6 +1868,59 @@ function demoSecurity(d, body) {
         }
       ],
       seal: { ok: true, rows: 41, changed: [], missing: 0 },
+      score: { score: 96, grade: "Excellent", why: [] },
+      lockdown: null,
+      incidents: [
+        {
+          key: "a91f03c27b",
+          start: d(0, 26),
+          end: d(0, 12),
+          level: "high",
+          where: "Lagos, Nigeria",
+          c: "NG",
+          tries: 10,
+          accounts: 1,
+          status: "blocked",
+          steps: [
+            { t: d(0, 26), what: "Wrong password or code", did: "counted", level: "low" },
+            { t: d(0, 24), what: "Wrong password or code, again", did: "counted", level: "low" },
+            {
+              t: d(0, 20),
+              what: "Someone kept guessing passwords or codes",
+              did: "sign-in paused on that device 60 min",
+              level: "high"
+            },
+            {
+              t: d(0, 15),
+              what: "Repeated requests with a fake or old sign-in",
+              did: "device blocked 60 min",
+              level: "high"
+            },
+            {
+              t: d(0, 12),
+              what: "Trap touched: someone used a decoy admin key planted for attackers",
+              did: "device blocked 24 h",
+              level: "high"
+            }
+          ]
+        },
+        {
+          key: "77c0e1aa41",
+          start: d(5),
+          end: d(4, 50),
+          level: "medium",
+          where: "Manila, Philippines",
+          c: "PH",
+          tries: 3,
+          accounts: 0,
+          status: "ended",
+          steps: [
+            { t: d(5), what: "Attack text sent to the server", did: "refused", level: "medium" },
+            { t: d(4, 55), what: "Attack text sent to the server", did: "refused", level: "medium" },
+            { t: d(4, 50), what: "Owner app access refused", did: "refused", level: "medium" }
+          ]
+        }
+      ],
       radar: {
         week: 64,
         lastWeek: 41,
@@ -1882,6 +2006,14 @@ function demoSecurity(d, body) {
   if (body.action === "sec_unblock")
     s.blocks = s.blocks.filter(b => !(b.kind === body.kind && b.id === body.id));
   if (body.action === "sec_test") s.test.at = new Date().toISOString();
+  if (body.action === "sec_lockdown")
+    s.lockdown = +body.minutes
+      ? {
+          until: Date.now() + body.minutes * 60000,
+          by: "owner@example.com",
+          why: "turned on in the Owner app"
+        }
+      : null;
   if (body.action === "sec_simulate") {
     const pos = {
       lagos: [6.45, 3.4, "Lagos, Nigeria"],

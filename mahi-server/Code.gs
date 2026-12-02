@@ -1431,6 +1431,10 @@ function ownerApi(req) {
     const gate = { ok: false, needDevice: true, email: who, sentTo: maskEmail(dest) };
     if (!/^[a-z0-9]{16,64}$/i.test(String(req.dev || "")))
       return Object.assign(gate, { error: "Please refresh the page and sign in again." });
+    if (a === "device_check" && role !== "owner" && shieldLockdown())
+      return Object.assign(gate, {
+        error: "ScamSense is in Lockdown. New team devices can sign in when it ends."
+      });
     if (a === "device_check") {
       const ok = codeCheck(dest, "owner_device", String(req.code || "").replace(/\D/g, ""));
       if (ok.error) return Object.assign(gate, { error: ok.error });
@@ -3523,6 +3527,7 @@ function authApi(req) {
     // Create an account, step 1: email a code.
     if (a === "signup_start") {
       if (!email) return { error: "Please type a real email address." };
+      if (shieldLockdown()) return { error: lockdownMsg(), shield: true };
       shieldSeenAccount(email);
       const u = findUserByEmail(email);
       if (u && u.Password)
@@ -3675,6 +3680,7 @@ function authApi(req) {
     // Forgot password, step 1.
     if (a === "reset_start") {
       if (!email) return { error: "Please type your email address." };
+      if (shieldLockdown()) return { error: lockdownMsg(), shield: true };
       shieldSeenAccount(email);
       if (!findUserByEmail(email)) return { ok: true, sent: true }; // don't tell strangers who has an account
       return codeSend(email, "reset");
@@ -4822,10 +4828,18 @@ function shieldLog(level, what, req, info) {
     ]);
     row.push(shieldSeal(row)); // the seal: changing or deleting this row later shows up in the weekly check
     const g = info.geo || geoHere(req);
-    row.push(g && g.ll ? JSON.stringify({ w: g.where, ll: g.ll, c: g.c }) : ""); // for the live map
+    // for the live map (and the private connection code, so Incidents can tell attackers apart)
+    row.push(
+      g && g.ll
+        ? JSON.stringify({ w: g.where, ll: g.ll, c: g.c, h: g.h ? String(g.h).slice(0, 12) : "" })
+        : ""
+    );
     shieldSheet().appendRow(row);
   } catch (e) {}
-  if (level === "high") shieldAlert(what, info);
+  if (level === "high") {
+    shieldAlert(what, info);
+    if (!/^Lockdown|^Weekly attack test/.test(what)) shieldAutoLockdown();
+  }
 }
 function shieldAlert(what, info) {
   if (SHIELD_TESTING) return;
@@ -4959,13 +4973,14 @@ function shieldWrongTry(account) {
   const dev = shieldDevice(req);
   const nd = shieldCount("guessdev", dev, 15);
   // Every wrong try shows on the Owner map right away (as "Noted"), until it becomes a real attack.
-  if (nd < SHIELD.GUESS_DEVICE)
+  const limit = shieldLockdown() ? Math.ceil(SHIELD.GUESS_DEVICE / 2) : SHIELD.GUESS_DEVICE;
+  if (nd < limit)
     shieldLog("low", nd === 1 ? "Wrong password or code" : "Wrong password or code, again", req, {
       account,
-      details: "try " + nd + " of " + SHIELD.GUESS_DEVICE + " before this device is paused",
+      details: "try " + nd + " of " + limit + " before this device is paused",
       action: "counted"
     });
-  if (nd >= SHIELD.GUESS_DEVICE) {
+  if (nd >= limit) {
     shieldBlock("dev", dev, SHIELD.BLOCK_SHORT_MIN, "guessing", "signin");
     shieldLog("high", "Someone kept guessing passwords or codes", req, {
       account,
@@ -5065,7 +5080,7 @@ function shieldNewDevice(u, device) {
 }
 /* Returns null when it's fine to go ahead, or the answer to send back (a code was emailed). */
 function shieldStepUp(u, req, what) {
-  if (!u || !u.Email || !(shieldNewDevice(u, req.uid) || geoNewCountry(u))) return null;
+  if (!u || !u.Email || !(shieldNewDevice(u, req.uid) || geoNewCountry(u) || shieldLockdown())) return null;
   const email = String(u.Email).toLowerCase();
   if (req.stepCode) {
     const ok = codeCheck(email, "stepup", req.stepCode);
@@ -5192,7 +5207,10 @@ function shieldOwner(role, req) {
         })),
       seal: shieldVerifyLog(),
       radar: radarOwner(),
-      live: shieldLiveData(true)
+      live: shieldLiveData(true),
+      lockdown: shieldLockdown(),
+      incidents: shieldIncidents(events),
+      score: shieldScore(JSON.parse(shieldProps().getProperty("SHIELD_TEST") || "null"), shieldVerifyLog())
     };
   }
   if (role === "viewer") return { error: "Viewers can look, but can't make changes." };
@@ -5203,6 +5221,12 @@ function shieldOwner(role, req) {
       details: req.kind + " " + req.id,
       action: "unblocked"
     });
+    return shieldOwner(role, { action: "security" });
+  }
+  if (a === "sec_lockdown") {
+    if (role !== "owner" && role !== "admin") return { error: "Only the owner or an admin can do this." };
+    const m = Math.max(0, Math.min(1440, +req.minutes || 0));
+    shieldLockdownSet(m, req.by || "the team", m ? "turned on in the Owner app" : "");
     return shieldOwner(role, { action: "security" });
   }
   if (a === "sec_simulate") {
@@ -5581,6 +5605,74 @@ function shieldSelfTest() {
         (pub.countries || []).every(x => (pc[x.c] || 0) >= RADAR.MIN_PEOPLE)
       );
     });
+    // ----- Lockdown and Incidents -----
+    run("Lockdown pauses new accounts and password resets", () => {
+      const prev = shieldProps().getProperty("SHIELD_LOCKDOWN");
+      shieldProps().setProperty(
+        "SHIELD_LOCKDOWN",
+        JSON.stringify({ until: Date.now() + 5 * 60000, by: "test" })
+      );
+      const a = post({ mode: "auth", action: "signup_start", uid: rnd(), email: "new-" + testEmail });
+      const b = post({ mode: "auth", action: "reset_start", uid: rnd(), email: testEmail });
+      if (prev) shieldProps().setProperty("SHIELD_LOCKDOWN", prev);
+      else shieldProps().deleteProperty("SHIELD_LOCKDOWN");
+      return !!a.shield && !!b.shield && !a.ok && !b.ok;
+    });
+    run("Lockdown makes Shield twice as strict", () => {
+      const prev = shieldProps().getProperty("SHIELD_LOCKDOWN");
+      shieldProps().setProperty(
+        "SHIELD_LOCKDOWN",
+        JSON.stringify({ until: Date.now() + 5 * 60000, by: "test" })
+      );
+      const d = rnd();
+      for (let i = 0; i < Math.ceil(SHIELD.GUESS_DEVICE / 2); i++)
+        post({
+          mode: "auth",
+          action: "login",
+          uid: d,
+          email: "nobody-" + i + "@scamsense.invalid",
+          password: "x"
+        });
+      if (prev) shieldProps().setProperty("SHIELD_LOCKDOWN", prev);
+      else shieldProps().deleteProperty("SHIELD_LOCKDOWN");
+      return !!shieldBlocked("dev", d);
+    });
+    run("An attacker's steps are tied into one incident", () => {
+      const t = m => new Date(Date.now() - m * 60000).toISOString();
+      const ev = [
+        {
+          t: t(30),
+          level: "low",
+          what: "Wrong password or code",
+          device: "shieldtest-x",
+          map: { h: "abc", w: "Lagos, Nigeria", c: "NG" }
+        },
+        {
+          t: t(25),
+          level: "high",
+          what: "Someone kept guessing passwords or codes",
+          device: "shieldtest-y",
+          map: { h: "abc", w: "Lagos, Nigeria", c: "NG" }
+        },
+        {
+          t: t(20),
+          level: "high",
+          what: "Trap touched",
+          device: "shieldtest-z",
+          map: { h: "abc", w: "Lagos, Nigeria", c: "NG" }
+        },
+        {
+          t: t(10),
+          level: "medium",
+          what: "Attack text sent to the server",
+          device: "shieldtest-q",
+          map: { h: "zzz", w: "Manila", c: "PH" }
+        }
+      ];
+      const inc = shieldIncidents(ev);
+      const lagos = inc.find(i => i.where === "Lagos, Nigeria");
+      return inc.length === 2 && lagos && lagos.tries === 3 && lagos.level === "high";
+    });
     run("A changed security log row is detected", () => {
       const row = [new Date(0), "high", "Test", "dev", "", "", "details", "blocked"];
       const make = r => shieldSign(sealText(1, sealSec(r[0]), r.slice(1)));
@@ -5664,6 +5756,9 @@ const SHIELD_ATTACK = {
   "A scam reaching several people becomes a campaign": "T1566 Phishing",
   "One person's scam alone isn't called a campaign": "T1566 Phishing (no false alarm)",
   "A changed security log row is detected": "T1070 Indicator Removal",
+  "Lockdown pauses new accounts and password resets": "Response: emergency Lockdown",
+  "Lockdown makes Shield twice as strict": "Response: emergency Lockdown",
+  "An attacker's steps are tied into one incident": "Detection: event correlation",
   "Scam Radar never shows who was targeted": "CWE-359 Exposure of Private Personal Information",
   "A state or country with fewer than 3 people is never shown publicly":
     "CWE-359 Exposure of Private Personal Information",
@@ -6982,6 +7077,152 @@ function radarPublic() {
     })),
     us: scamWeather("", "US"),
     world: scamWeather("", "")
+  };
+}
+
+/* ========================================================================
+   20d. SHIELD, PART 4: Lockdown, Incidents, Shield Score
+   Lockdown: an emergency switch in the Owner app (and automatic when many serious attacks come at
+     once). While it's on: no new accounts or password resets, every risky change needs an email code,
+     no new Owner-app devices for team members, and Shield is twice as strict. Signed-in people keep
+     being protected as usual.
+   Incidents: everything one attacker did (same connection or device), told as one story.
+   Shield Score: one number (0 to 100) from the attack test, the health check, the sealed log and the door.
+   ======================================================================== */
+const LOCKDOWN = { AUTO_SERIOUS: 10, AUTO_WINDOW_MIN: 10, AUTO_MIN: 60 };
+function shieldLockdown() {
+  let l = null;
+  try {
+    l = JSON.parse(shieldProps().getProperty("SHIELD_LOCKDOWN") || "null");
+  } catch (e) {}
+  return l && l.until > Date.now() ? l : null;
+}
+function shieldLockdownSet(minutes, by, why) {
+  if (!minutes) {
+    shieldProps().deleteProperty("SHIELD_LOCKDOWN");
+    shieldLog("info", "Lockdown ended", SH_REQ, {
+      details: "by " + (by || "the team"),
+      action: "back to normal"
+    });
+    if (!SHIELD_TESTING) ownerPush("🛡 Lockdown ended", "ScamSense is back to normal.", "owner.html#security");
+    return null;
+  }
+  const l = { until: Date.now() + minutes * 60000, by: by || "", why: why || "", at: Date.now() };
+  shieldProps().setProperty("SHIELD_LOCKDOWN", JSON.stringify(l));
+  shieldLog("high", "Lockdown turned on", SH_REQ, {
+    details: (why ? why + " · " : "") + "by " + (by || "the team") + " for " + minutes + " min",
+    action: "new accounts and resets paused, codes for every risky change, Shield twice as strict"
+  });
+  return l;
+}
+const lockdownMsg = () =>
+  "For everyone's safety, ScamSense is in safety mode for a little while, so new accounts and password resets are paused. Please try again later. You can still use ScamSense as usual.";
+/* Many serious attacks at once: lock down by itself and tell the team. */
+function shieldAutoLockdown() {
+  if (SHIELD_TESTING || shieldLockdown()) return;
+  const n = shieldCount("serious-burst", "all", LOCKDOWN.AUTO_WINDOW_MIN);
+  if (n >= LOCKDOWN.AUTO_SERIOUS)
+    shieldLockdownSet(
+      LOCKDOWN.AUTO_MIN,
+      "Shield (automatic)",
+      n + " serious attacks in " + LOCKDOWN.AUTO_WINDOW_MIN + " minutes"
+    );
+}
+
+/* Incidents: Security rows grouped by attacker (connection code, or device), with gaps under 2 hours. */
+function shieldIncidents(rows) {
+  const by = {};
+  const out = [];
+  rows
+    .slice()
+    .sort((a, b) => Date.parse(a.t) - Date.parse(b.t))
+    .forEach(e => {
+      if (!/^(low|medium|high)$/.test(e.level) || /^Lockdown|^Weekly attack test|Family Shield/.test(e.what))
+        return;
+      const key = (e.map && e.map.h) || e.device || "";
+      if (!key || key === "none" || /^shield/.test(key)) return;
+      let inc = by[key];
+      if (!inc || Date.parse(e.t) - Date.parse(inc.end) > 2 * 36e5) {
+        inc = by[key] = {
+          key: key.slice(0, 10),
+          start: e.t,
+          end: e.t,
+          steps: [],
+          level: "low",
+          where: "",
+          c: "",
+          accounts: {}
+        };
+        out.push(inc);
+      }
+      inc.end = e.t;
+      inc.steps.push({ t: e.t, what: e.what, did: e.did, level: e.level });
+      if (e.level === "high" || (e.level === "medium" && inc.level === "low")) inc.level = e.level;
+      if (e.map && e.map.w) {
+        inc.where = e.map.w;
+        inc.c = e.map.c || inc.c;
+      }
+      if (e.account) inc.accounts[e.account] = 1;
+      inc.dev = e.device;
+      inc.h = e.map && e.map.h;
+    });
+  return out
+    .filter(i => i.steps.length > 1 || i.level !== "low")
+    .map(i => {
+      const blocked = (i.h && shieldBlocked("ip", i.h)) || (i.dev && shieldBlocked("dev", i.dev));
+      return {
+        key: i.key,
+        start: i.start,
+        end: i.end,
+        level: i.level,
+        where: i.where,
+        c: i.c,
+        tries: i.steps.length,
+        accounts: Object.keys(i.accounts).length,
+        status: blocked ? "blocked" : Date.now() - Date.parse(i.end) < 15 * 60000 ? "active" : "ended",
+        steps: i.steps.slice(-12)
+      };
+    })
+    .sort((a, b) => Date.parse(b.end) - Date.parse(a.end))
+    .slice(0, 12);
+}
+
+/* Shield Score: 100 when every defense is proven to work. */
+function shieldScore(test, seal) {
+  let score = 100;
+  const why = [];
+  if (!test) {
+    score -= 15;
+    why.push("the weekly attack test hasn't run yet");
+  } else {
+    const failed = test.total - test.passed;
+    if (failed) {
+      score -= Math.min(45, failed * 15);
+      why.push(failed + " attack(s) got through the last test");
+    }
+    if (Date.now() - Date.parse(test.at) > 8 * 864e5) {
+      score -= 10;
+      why.push("the attack test is more than a week old");
+    }
+    const bad = (test.health || []).filter(h => !h.passed);
+    if (bad.length) {
+      score -= Math.min(30, bad.length * 8);
+      why.push(bad.map(h => h.name).join("; "));
+    }
+  }
+  if (seal && !seal.ok) {
+    score -= 25;
+    why.push("the security log was changed");
+  }
+  if (!doorSecret()) {
+    score -= 10;
+    why.push("the front door (location and IP blocking) isn't connected");
+  }
+  score = Math.max(0, score);
+  return {
+    score,
+    grade: score >= 90 ? "Excellent" : score >= 75 ? "Good" : score >= 50 ? "Needs work" : "At risk",
+    why
   };
 }
 
