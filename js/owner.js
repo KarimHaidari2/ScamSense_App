@@ -1316,7 +1316,7 @@ function incidentsHTML(list) {
           .map(i => {
             const [lab, cls] = st[i.status] || st.ended;
             return `<li class="inc lv-${i.level}"><details><summary><span class="inc-flag" aria-hidden="true">${typeof flagOf === "function" && i.c ? flagOf(i.c) : "🌐"}</span><span class="inc-main"><b>${esc(i.where || "Unknown place")}</b> <span class="chip ${cls}">${lab}</span><small>${i.tries} ${i.tries === 1 ? "step" : "steps"}${i.accounts ? ` · ${i.accounts} ${i.accounts === 1 ? "account" : "accounts"} targeted` : ""} · ${esc(when(i.start))}${i.end !== i.start ? " to " + esc(when(i.end)) : ""}</small></span></summary>
-              <ol class="inc-steps">${i.steps.map(x => `<li class="lv-${x.level}"><b>${esc(x.what)}</b><small>${esc(when(x.t))}${x.did ? " · " + esc(x.did) : ""}</small></li>`).join("")}</ol></details></li>`;
+              <ol class="inc-steps">${i.steps.map(x => `<li class="lv-${x.level}"><b>${esc(x.what)}</b><small>${esc(when(x.t))}${x.did ? " · " + esc(x.did) : ""}</small></li>`).join("")}</ol><div class="inc-ai"><button class="btn" data-explain="${esc(i.key)}">✨ Explain this incident</button><div class="ai-out" id="ai-${esc(i.key)}"></div></div></details></li>`;
           })
           .join("")}</ul>`
       : `<p class="muted">No incidents this week.</p>`
@@ -1610,7 +1610,34 @@ function openStateCard(st, world) {
   pop.hidden = false;
   pop.querySelector(".mpop-x").onclick = () => (pop.hidden = true);
 }
+/* Light formatting for the AI analyst's answer: **bold** and "- " bullets only (all text is escaped first). */
+function aiFormat(t) {
+  return esc(t)
+    .split(/\n+/)
+    .map(l => (/^\s*[-•]\s+/.test(l) ? `<li>${l.replace(/^\s*[-•]\s+/, "")}</li>` : `<p>${l}</p>`))
+    .join("")
+    .replace(/(<li>.*?<\/li>)+/g, m => `<ul>${m}</ul>`)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+}
 function bindSecurityTab() {
+  main.querySelectorAll("[data-explain]").forEach(
+    b =>
+      (b.onclick = async () => {
+        const out = $("ai-" + b.dataset.explain);
+        b.disabled = true;
+        b.textContent = "✨ Shield's analyst is reading the log…";
+        try {
+          const j = await api({ action: "sec_explain", key: b.dataset.explain });
+          if (j.error) throw new Error(j.error);
+          out.innerHTML = aiFormat(j.text);
+          b.hidden = true;
+        } catch (e) {
+          b.disabled = false;
+          b.textContent = "✨ Explain this incident";
+          out.textContent = e.message || "Couldn't explain it right now.";
+        }
+      })
+  );
   main.querySelectorAll("[data-lock]").forEach(
     b =>
       (b.onclick = async () => {
@@ -2006,6 +2033,11 @@ function demoSecurity(d, body) {
   if (body.action === "sec_unblock")
     s.blocks = s.blocks.filter(b => !(b.kind === body.kind && b.id === body.id));
   if (body.action === "sec_test") s.test.at = new Date().toISOString();
+  if (body.action === "sec_explain")
+    return {
+      ok: true,
+      text: "**What happened**\nSomeone in Lagos, Nigeria tried to get into one ScamSense account. They guessed passwords, then switched to a fake sign-in, and finally tried a decoy admin key that only an attacker would have.\n**How serious**\nHigh. It was a targeted, multi-step attempt, and the trap shows they were digging for admin access.\n**What Shield did**\n- Counted each wrong try and paused sign-in on that device at the 8th\n- Blocked the device after the fake sign-ins\n- Caught the decoy key and blocked the whole connection for 24 hours\n**What to do now**\n- Nothing, Shield handled it. The account owner was emailed.\n**Techniques:** T1110.001 Password Guessing · T1550 Use Alternate Authentication Material · D3FEND Decoy User Credential"
+    };
   if (body.action === "sec_lockdown")
     s.lockdown = +body.minutes
       ? {
