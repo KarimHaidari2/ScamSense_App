@@ -1354,6 +1354,15 @@ function deviceTrusted(who, dev) {
   const until = +PropertiesService.getScriptProperties().getProperty(devKey(who, dev)) || 0;
   return until > Date.now();
 }
+/* Is this device trusted for anyone on the team? (Their sign-in may have expired, so we don't know who.) */
+function ownerDeviceKnown(dev) {
+  if (!/^[a-z0-9]{16,64}$/i.test(String(dev || ""))) return false;
+  let emails = ownerEmails();
+  try {
+    emails = emails.concat(teamList().map(m => m.email));
+  } catch (e) {}
+  return emails.filter(Boolean).some(e => deviceTrusted(String(e).toLowerCase(), dev));
+}
 function trustDevice(who, dev) {
   if (!/^[a-z0-9]{16,64}$/i.test(String(dev || ""))) return;
   PropertiesService.getScriptProperties().setProperty(
@@ -1369,7 +1378,8 @@ function maskEmail(e) {
 function ownerApi(req) {
   const who = ownerWho(req);
   if (!who) {
-    shieldOwnerDenied("", "no valid Google sign-in");
+    // A trusted team device whose Google sign-in simply ran out (it lasts about an hour) isn't an attack.
+    if (!ownerDeviceKnown(req.dev)) shieldOwnerDenied("", "no valid Google sign-in");
     return { error: "Please sign in again.", signin: true };
   }
   const a = String(req.action || "overview");
