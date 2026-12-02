@@ -171,6 +171,7 @@ function securityHTML() {
     <div class="grow">${lead("lock", "l-green")}<span class="gl"><b>${esc(acct.email || "")}</b><span>${esc(until)}</span></span></div>
     ${row("sec-pw", "lock", "l-blue", acct.hasPassword === false ? tr("Make a password", "Crear una contraseña") : tr("Change password", "Cambiar contraseña"), tr("At least 10 characters, a capital letter, and a number", "Al menos 10 caracteres, una mayúscula y un número"))}
     ${row("sec-email", "mail", "l-blue", tr("Change email", "Cambiar correo"), tr("We'll send a code to the new email", "Enviaremos un código al nuevo correo"))}
+    ${typeof shieldActivityRowHTML === "function" ? shieldActivityRowHTML() : ""}
     ${row("sec-out", "user", "l-amber", tr("Sign out", "Cerrar sesión"), tr("Removes your information from this device", "Quita su información de este dispositivo"))}
     ${row("sec-outall", "shield", "l-amber", tr("Sign out of all devices", "Cerrar sesión en todos los dispositivos"), tr("For a lost or shared phone", "Para un teléfono perdido o compartido"))}
     ${row("sec-delete", "alert", "l-red", tr("Delete my account", "Eliminar mi cuenta"), tr("Deletes your account and your information", "Elimina su cuenta y su información"))}
@@ -200,6 +201,7 @@ function bindSecurity() {
   on("sec-out", () => confirmSignOut(false));
   on("sec-outall", () => confirmSignOut(true));
   on("sec-delete", deleteAccountFlow);
+  on("sec-activity", () => showShieldActivity());
 }
 
 /* A small dialog in the same style as "About you". */

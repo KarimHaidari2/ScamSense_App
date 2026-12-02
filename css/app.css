@@ -5909,3 +5909,14 @@ details.setsec > summary.setsec-h > span {
 details.setsec > summary.setsec-h::before {
   content: none;
 }
+
+/* Shield: safety code and recent activity */
+.stepup { z-index: 9999; }
+.stepup .su-badge { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 8px; background: var(--safe-bg); color: var(--safe); }
+.stepup .su-badge svg { width: 28px; height: 28px; }
+.sa-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 16px; max-height: 52vh; overflow: auto; text-align: left; }
+.sa-item { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.sa-item .gl { display: flex; flex-direction: column; min-width: 0; }
+.sa-item .gl span { font-size: 14px; color: var(--muted); }
+.sa-item.sa-stop { border-color: var(--scam); background: var(--scam-bg); }
+.sa-foot { margin-top: 6px; }

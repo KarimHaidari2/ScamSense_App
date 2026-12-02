@@ -550,6 +550,7 @@ function route() {
       case: casePage,
       costs: costsTab,
       log: logTab,
+      security: securityTab,
       team: teamTab
     })[tab] || overview
   )(decodeURIComponent(arg || ""));
@@ -1134,6 +1135,260 @@ function logTab() {
       : `<p class="muted">Nothing yet.</p>`
   }</section>
   <p><a class="linkbtn" href="${esc(data.sheetUrl)}" target="_blank" rel="noopener noreferrer">Open the spreadsheet</a></p>`;
+}
+
+/* ----- Security: ScamSense Shield, our own firewall -----
+   Every attack Shield stopped, who is paused right now (with Unblock), and the weekly attack test. */
+let sec = null;
+const SEC_LEVEL = {
+  high: ["Serious", "c-blocked"],
+  medium: ["Watch", "c-follow"],
+  low: ["Noted", "c-quiet"],
+  info: ["Info", "c-active"]
+};
+const SEC_WHY = {
+  guessing: "Kept guessing passwords or codes",
+  "many accounts": "Tried many different accounts",
+  flood: "Flooded the server with requests",
+  "attack text": "Sent attack text",
+  "forged sign-ins": "Kept using an old or fake sign-in",
+  "owner access": "Kept trying to get into this Owner app",
+  test: "Test"
+};
+const SEC_SCOPE = { signin: "Signing in paused", app: "App paused (can still sign in)", "": "Fully paused" };
+async function securityTab() {
+  main.innerHTML = sec ? securityHTML(sec) : `<h1>ScamSense Shield</h1><p class="muted">Loading…</p>`;
+  bindSecurityTab();
+  try {
+    sec = await api({ action: "security" });
+    if ((location.hash.slice(1) || "") === "security") {
+      main.innerHTML = securityHTML(sec);
+      bindSecurityTab();
+    }
+    setSecBadge(sec);
+  } catch (e) {
+    if (e.message) main.innerHTML = `<h1>Security</h1><p class="err">${esc(e.message)}</p>`;
+  }
+}
+function setSecBadge(s) {
+  const b = $("secbadge");
+  if (!b || !s) return;
+  const n = (s.week && s.week.high) || 0;
+  const failed = s.test && s.test.passed < s.test.total;
+  b.hidden = !n && !failed;
+  b.textContent = failed ? "!" : n;
+}
+function securityHTML(s) {
+  const t = s.test;
+  const failed = t ? t.results.filter(r => !r.passed) : [];
+  const testCard = t
+    ? `<section class="card ${failed.length ? "warn" : "ok"}"><h2>Weekly attack test</h2>
+      <p class="big">${t.passed} of ${t.total} attacks blocked</p>
+      <p class="muted small">Every Sunday night Shield attacks ScamSense on purpose, with made-up test accounts and devices, to prove every defense still works. Last run ${when(t.at)}.</p>
+      ${failed.length ? `<p><b>Got through:</b></p><ul>${failed.map(f => `<li>${esc(f.name)}${f.note ? ` <small>(${esc(f.note)})</small>` : ""}</li>`).join("")}</ul>` : ""}
+      <details class="sec-tests"><summary>See all ${t.total} attacks</summary><ul class="sec-list">${t.results
+        .map(r => `<li><span aria-hidden="true">${r.passed ? "✅" : "❌"}</span> ${esc(r.name)}</li>`)
+        .join("")}</ul></details>
+      ${s.role !== "viewer" ? `<button class="btn" id="sectest">Run the attack test now</button>` : ""}</section>`
+    : `<section class="card"><h2>Weekly attack test</h2><p class="muted">It hasn't run yet. It runs every Sunday night.</p>${s.role !== "viewer" ? `<button class="btn" id="sectest">Run the attack test now</button>` : ""}</section>`;
+  const blocks = s.blocks || [];
+  const blockCard = `<section class="card"><h2>Paused right now</h2>${
+    blocks.length
+      ? `<ul class="feed">${blocks
+          .map(
+            b =>
+              `<li><span class="fi" aria-hidden="true">${b.kind === "acct" ? "👤" : "📵"}</span><span class="fl"><b>${b.kind === "acct" ? "Account " + esc(b.id) : "Device " + esc(String(b.id).slice(0, 14)) + "…"}</b> ${esc(SEC_WHY[b.why] || b.why || "")}<small>${b.kind === "acct" ? "Signing in paused" : esc(SEC_SCOPE[b.scope || ""])} · until ${when(b.until)}</small></span>${
+                s.role !== "viewer"
+                  ? `<button class="btn sm" data-unblock="${esc(b.kind)}|${esc(b.id)}">Unblock</button>`
+                  : ""
+              }</li>`
+          )
+          .join(
+            ""
+          )}</ul><p class="muted small">Pauses end by themselves. Unblock only if you know it's a real person (for example, someone who called you after mistyping their password).</p>`
+      : `<p class="muted">Nobody is paused. 👍</p>`
+  }</section>`;
+  const ev = s.events || [];
+  const evCard = `<section class="card"><h2>What Shield saw</h2>${
+    ev.length
+      ? `<ul class="feed">${ev
+          .slice(0, 80)
+          .map(e => {
+            const [lv, cls] = SEC_LEVEL[e.level] || ["", "c-quiet"];
+            const who = e.person && data.users ? data.users.find(u => u["User ID"] === e.person) : null;
+            return `<li><span class="fi" aria-hidden="true">${e.level === "high" ? "🛑" : e.level === "medium" ? "⚠️" : "🛡️"}</span><span class="fl"><b>${esc(e.what)}</b><span class="sec-meta"><span class="chip ${cls}">${lv}</span>${
+              who
+                ? `<a href="#person/${encodeURIComponent(who["User ID"])}">${esc(name(who))}</a>`
+                : e.account
+                  ? esc(e.account)
+                  : ""
+            }</span><small>${when(e.t)}${e.did ? " · " + esc(e.did) : ""}${e.details ? " · " + esc(e.details) : ""}</small></span></li>`;
+          })
+          .join("")}</ul>`
+      : `<p class="muted">Nothing yet. Quiet is good.</p>`
+  }</section>`;
+  const w = s.week || { high: 0, medium: 0, total: 0 };
+  return `<h1>ScamSense Shield</h1>
+  <p class="muted">Shield is our own firewall. It watches every request to the server: password and code guessing, one device trying many accounts, floods, attack text, fake sign-ins, emails that try to trick the AI, and people trying to get into this Owner app. It pauses them, tells the person when it's about their account, and alerts you when it's serious.</p>
+  <div class="stats">
+    <div class="stat"><b>${w.high}</b><span>Serious this week</span></div>
+    <div class="stat"><b>${w.medium}</b><span>To watch this week</span></div>
+    <div class="stat"><b>${blocks.length}</b><span>Paused right now</span></div>
+    <div class="stat"><b>${t ? t.passed + "/" + t.total : "—"}</b><span>Attack test</span></div>
+  </div>
+  ${testCard}${blockCard}${evCard}`;
+}
+function bindSecurityTab() {
+  const t = $("sectest");
+  if (t)
+    t.onclick = async () => {
+      t.disabled = true;
+      t.textContent = "Attacking ScamSense… (about a minute)";
+      try {
+        sec = await api({ action: "sec_test" });
+        main.innerHTML = securityHTML(sec);
+        bindSecurityTab();
+        setSecBadge(sec);
+        toast(
+          sec.test && sec.test.passed === sec.test.total
+            ? "Every attack was blocked."
+            : "Some attacks got through. See the list."
+        );
+      } catch (e) {
+        t.disabled = false;
+        t.textContent = "Run the attack test now";
+        if (e.message) toast(e.message);
+      }
+    };
+  main.querySelectorAll("[data-unblock]").forEach(
+    b =>
+      (b.onclick = async () => {
+        const [kind, ...rest] = b.dataset.unblock.split("|");
+        b.disabled = true;
+        b.textContent = "Unblocking…";
+        try {
+          sec = await api({ action: "sec_unblock", kind, id: rest.join("|") });
+          main.innerHTML = securityHTML(sec);
+          bindSecurityTab();
+          setSecBadge(sec);
+          toast("Unblocked.");
+        } catch (e) {
+          b.disabled = false;
+          b.textContent = "Unblock";
+          if (e.message) toast(e.message);
+        }
+      })
+  );
+}
+function demoSecurity(d, body) {
+  if (!demoSecurity.s) {
+    const names = [
+      "Password guessing gets the device blocked",
+      "A device paused for guessing can't keep signing in",
+      "A blocked device is refused",
+      "Guessing one account from many devices pauses that account",
+      "A paused account can't sign in even with the right steps",
+      "Sign-in code guessing is limited",
+      "One device trying many accounts gets blocked",
+      "A made-up device can't read someone's account",
+      "A made-up device can't get Gmail keys",
+      "Owner app refuses requests without a real sign-in",
+      "Owner app refuses a non-owner Google account",
+      "Repeated use of a signed-out device gets it blocked",
+      "Script injection in a name is refused",
+      "Spreadsheet formula injection is refused",
+      "A formula that slips through is stored as plain text",
+      "SQL injection text is refused",
+      "Oversized requests are refused",
+      "A flood of requests gets the device blocked",
+      "An email that tries to trick the AI is caught",
+      "AI-trick emails are marked dangerous by the rules",
+      "Risky changes from a new device need a code",
+      "A wrong step-up code doesn't go through",
+      "Someone else's support case can't be read"
+    ];
+    demoSecurity.s = {
+      ok: true,
+      role: "owner",
+      week: { high: 2, medium: 3, total: 9 },
+      blocks: [
+        {
+          kind: "dev",
+          id: "k3J9xq2LmP0aZr7Tb1",
+          why: "guessing",
+          scope: "signin",
+          until: new Date(Date.now() + 40 * 60e3).toISOString()
+        },
+        {
+          kind: "acct",
+          id: "maria@example.com",
+          why: "guessing",
+          scope: "",
+          until: new Date(Date.now() + 18 * 60e3).toISOString()
+        }
+      ],
+      events: [
+        {
+          t: d(0, 12),
+          level: "high",
+          what: "Someone kept trying to get into an account",
+          account: "maria@example.com",
+          details: "12 wrong tries in 30 min",
+          did: "sign-in paused 30 min, person emailed"
+        },
+        {
+          t: d(0, 14),
+          level: "high",
+          what: "Someone kept guessing passwords or codes",
+          details: "8 wrong tries from one device in 15 min",
+          did: "sign-in paused on that device 60 min"
+        },
+        {
+          t: d(5),
+          level: "low",
+          what: "An email tried to trick the AI checker",
+          person: "demoA0000000000001",
+          details: "caught in automatic protection",
+          did: "marked warn"
+        },
+        {
+          t: d(20),
+          level: "medium",
+          what: "Attack text sent to the server",
+          details: "spreadsheet formula injection",
+          did: "refused"
+        },
+        {
+          t: d(31),
+          level: "medium",
+          what: "Owner app access refused",
+          account: "stranger@example.com",
+          details: "not on the ScamSense team",
+          did: "refused"
+        },
+        {
+          t: d(40),
+          level: "low",
+          what: "Risky change from a new device, code asked",
+          person: "demoB0000000000002",
+          details: "asked to change the account email",
+          did: "asked for a code"
+        },
+        { t: d(60), level: "info", what: "Weekly attack test: all 23 attacks blocked", did: "all good" }
+      ],
+      test: {
+        at: d(60),
+        passed: names.length,
+        total: names.length,
+        results: names.map(name => ({ name, passed: true }))
+      }
+    };
+  }
+  const s = demoSecurity.s;
+  if (body.action === "sec_unblock")
+    s.blocks = s.blocks.filter(b => !(b.kind === body.kind && b.id === body.id));
+  if (body.action === "sec_test") s.test.at = new Date().toISOString();
+  return s;
 }
 
 /* ----- Cases: live help with people (chat, photos, shared emails, team notes) ----- */
@@ -2234,6 +2489,7 @@ function demoApi(body) {
           support: { open: 2, unread: 2, urgent: 1 }
         });
       if (body.action === "person") return res(person(body.uid));
+      if (body.action === "security" || /^sec_/.test(body.action)) return res(demoSecurity(d, body));
       const cs = demoCases(d);
       const counts = () => {
         const o = cs.list.filter(c => c.Status !== "closed");

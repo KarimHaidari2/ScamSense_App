@@ -25,6 +25,12 @@ async function serverPost(body) {
     body: JSON.stringify(Object.assign({ uid: myUid() }, body))
   });
   const j = await r.json();
+  // Shield: a risky change from a recently signed-in device needs the code we just emailed.
+  if (j && j.stepUp && typeof shieldStepUpAsk === "function") {
+    const code = await shieldStepUpAsk(Object.assign({ stepCodeTried: !!body.stepCode }, j));
+    if (!code) return { error: tr("Nothing was changed.", "No se cambió nada."), cancelled: true };
+    return serverPost(Object.assign({}, body, { stepCode: code }));
+  }
   // This device was signed out (or its 60 days ran out): back to the welcome screen.
   if (j && j.signin && body.mode !== "auth" && S.get("acct", null) && typeof signOutLocal === "function")
     signOutLocal("expired");

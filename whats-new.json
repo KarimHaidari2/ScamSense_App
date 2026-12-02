@@ -2,6 +2,19 @@
   "note": "What's new in ScamSense. Newest first. Each item: date, kind (new | better | fixed), icon, en, es. The app shows a 'New' badge for items newer than the last time the person opened this page.",
   "items": [
     {
+      "date": "2026-12-01",
+      "kind": "new",
+      "icon": "shield",
+      "en": {
+        "title": "ScamSense Shield guards your account",
+        "text": "If someone tries to guess your password or take over your account, ScamSense stops them and emails you. Important changes from a phone that just signed in need a code from your email. See everything in Settings → Sign-in and security → Recent activity."
+      },
+      "es": {
+        "title": "ScamSense Shield protege su cuenta",
+        "text": "Si alguien intenta adivinar su contraseña o apoderarse de su cuenta, ScamSense lo detiene y le envía un correo. Los cambios importantes desde un teléfono que acaba de iniciar sesión necesitan un código de su correo. Vea todo en Ajustes → Inicio de sesión y seguridad → Actividad reciente."
+      }
+    },
+    {
       "date": "2026-11-30",
       "kind": "new",
       "icon": "shield",

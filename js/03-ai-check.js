@@ -157,5 +157,7 @@ function finalLevel(item) {
   // A verified official sender (real company domain + Gmail's sender checks pass) is at most "suspicious"
   // unless there's hard proof.
   if (v === "scam" && item.local.trusted && !hardEvidence(item.local, item.auth)) return "warn";
+  // Shield: an email that tries to fool the AI never ends up "safe", whatever the AI said.
+  if (v === "safe" && item.local.aiTrick) return "warn";
   return v;
 }

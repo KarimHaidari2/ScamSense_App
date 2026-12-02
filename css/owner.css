@@ -1429,3 +1429,10 @@ button.kind:focus-visible {
 .caseclosed p {
   margin: 0;
 }
+
+/* Shield page */
+.feed li [data-unblock] { align-self: center; flex: none; }
+.sec-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 2px; }
+.sec-meta .chip { margin: 0; }
+.sec-tests { margin: 10px 0; }
+.sec-list { list-style: none; padding: 0; margin: 8px 0; line-height: 1.7; }
