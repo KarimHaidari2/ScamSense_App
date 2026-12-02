@@ -6,6 +6,19 @@
       "kind": "new",
       "icon": "shield",
       "en": {
+        "title": "Scam Weather: your local scam forecast",
+        "text": "Home now shows today's Scam Weather for your state: ☀️ Clear, 🌤 Watch, or ⛈ Stormy, with one simple tip about the scam going around. It's made from the scams ScamSense caught for everyone, never from anyone's messages. Add your state in Settings → About you."
+      },
+      "es": {
+        "title": "Clima de estafas: su pronóstico local",
+        "text": "Inicio ahora muestra el Clima de estafas de hoy para su estado: ☀️ Despejado, 🌤 Atención o ⛈ Tormenta, con un consejo sencillo sobre la estafa que circula. Se basa en las estafas que ScamSense detectó para todos, nunca en los mensajes de nadie. Agregue su estado en Ajustes → Sobre usted."
+      }
+    },
+    {
+      "date": "2026-12-02",
+      "kind": "new",
+      "icon": "shield",
+      "en": {
         "title": "Shield knows where attacks come from",
         "text": "If someone signs in to your account from a country you've never used, ScamSense emails you right away with a \"This wasn't me\" button. Attackers are now stopped at our front door, even when they switch phones."
       },

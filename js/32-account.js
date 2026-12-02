@@ -170,14 +170,19 @@ function serverScanEvent(items, source) {
       (typeof mainBoxEmail === "function" && mainBoxEmail(i.source)) ||
       "";
     const key = (i.source || source) + "|" + box;
-    const g = groups[key] || (groups[key] = { src: i.source || source, bx: box, n: 0, s: 0, w: 0 });
+    const g = groups[key] || (groups[key] = { src: i.source || source, bx: box, n: 0, s: 0, w: 0, ks: {} });
     g.n++;
-    if (i.level === "scam") g.s++;
+    if (i.level === "scam") {
+      g.s++;
+      // Scam Radar / Scam Weather: only the kind of scam (like "toll"), never anything about the email.
+      const k = i.local && i.local.kindKey;
+      if (k) g.ks[k] = (g.ks[k] || 0) + 1;
+    }
     if (i.level === "warn") g.w++;
   });
   Object.keys(groups).forEach(k => {
     const g = groups[k];
-    serverEvent({ t: "scan", src: g.src, bx: g.bx, n: g.n, s: g.s, w: g.w });
+    serverEvent({ t: "scan", src: g.src, bx: g.bx, n: g.n, s: g.s, w: g.w, ks: g.ks });
   });
 }
 

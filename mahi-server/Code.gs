@@ -68,6 +68,7 @@ function doPost(e) {
     if (isBlocked(req.uid)) return json(BLOCKED);
     if (req.mode === "auth") return json(authApi(req));
     if (req.mode === "live") return json(shieldLive()); // the public Shield Live page
+    if (req.mode === "weather") return json(scamWeather(cleanText(req.state, 4))); // Scam Weather (public)
     // A device that signed out (or whose 60 days ran out) must sign in again before using the account.
     if (/^(events|support|email_me)$/.test(req.mode) && okUid(req.uid) && sessionState(req.uid) === false) {
       shieldForged(req.mode);
@@ -831,6 +832,14 @@ function cleanEv(x) {
     s: Math.max(0, Math.min(5000, +x.s || 0)),
     w: Math.max(0, Math.min(5000, +x.w || 0)),
     src: cleanText(x.src, 12),
+    // scans: how many scams of each kind (for Scam Radar), never anything else about the emails
+    ks:
+      x.ks && typeof x.ks === "object"
+        ? Object.keys(x.ks)
+            .filter(k => SCAM_KINDS[k])
+            .slice(0, 16)
+            .reduce((o, k) => ((o[k] = Math.max(0, Math.min(500, +x.ks[k] || 0))), o), {})
+        : null,
     // scans: which of the person's own email accounts was checked (shown in their daily report)
     bx: /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(String(x.bx || ""))
       ? String(x.bx).toLowerCase().slice(0, 80)
@@ -889,6 +898,13 @@ function saveEvents(req) {
     ]);
     const sh = sheet("Activity");
     sh.getRange(sh.getLastRow() + 1, 1, rows.length, ACT_COLS.length).setValues(safeRows(rows));
+    // Scam Radar: the kind of each scam caught (never what it said).
+    const radar = [];
+    evs.forEach(e => {
+      if (e.t === "check" && e.l === "scam") radar.push({ c: e.c || "text", k: e.k, n: 1 });
+      if (e.t === "scan" && e.ks) Object.keys(e.ks).forEach(k => radar.push({ c: "email", k, n: e.ks[k] }));
+    });
+    if (radar.length) radarAdd(u, radar, "app");
     const when = d => Utilities.formatDate(new Date(d), Session.getScriptTimeZone(), "MMM d, h:mm a");
     evs.forEach(e => {
       if (e.t === "account" && ACCOUNT[e.o]) {
@@ -1976,6 +1992,7 @@ function userReportHTML(u, rows) {
     `<div style="padding:22px">
       <div style="font-size:15px;color:#5F6673">Good morning${u["First name"] ? ", " + esc(u["First name"]) : ""}</div>
       <div style="font-size:24px;font-weight:800;color:#111827;margin-top:4px">${head}</div>
+      ${scamWeatherHTML(u)}
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:14px;table-layout:fixed"><tr>${tile("Emails checked", emails)}${tile("Scams caught", scams)}${tile("Payments paused", pauses.length)}</tr></table>
       ${boxRows ? `<div style="font-size:13px;font-weight:800;color:#5F6673;margin-top:18px">BY EMAIL ACCOUNT</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0">${boxRows}</table>` : ""}
       ${scams ? `<div style="background:#FDECEA;border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px;color:#7A1A12">Open ScamSense to see which emails and messages were scams, and what to do.</div>` : ""}
@@ -4566,6 +4583,7 @@ function checkLink(l, budget) {
   const aiBudget = { n: Math.min(ALWAYS.MAX_AI_PER_RUN, budget.ai) };
   const found = [];
   const camps = fresh.length ? campaignActive() : [];
+  const radarFound = []; // for the Scam Radar (kind of scam only)
   let n = 0,
     s = 0,
     w = 0;
@@ -4589,6 +4607,7 @@ function checkLink(l, budget) {
       }
       if (it.level === "scam") campaignSeen(l.u, it);
     } catch (e) {}
+    if (it.level === "scam") radarFound.push({ c: "email", k: (it.local && it.local.kindKey) || "", n: 1 });
     n++;
     if (it.level === "scam") s++;
     if (it.level === "warn") w++;
@@ -4635,6 +4654,7 @@ function checkLink(l, budget) {
       u["Emails scanned"] = (+u["Emails scanned"] || 0) + n;
       u["Scams caught"] = (+u["Scams caught"] || 0) + s;
       writeUser(u);
+      radarAdd(u, radarFound, "automatic");
       if (found.length) scamAlert(u, l, found);
     }
   }
@@ -4868,6 +4888,7 @@ function shieldGate(req, raw) {
   if (
     req.mode !== "push_peek" &&
     req.mode !== "live" && // the public live page is cached; many viewers share no device
+    req.mode !== "weather" &&
     shieldCount(fast ? "floodc" : "flood", dev, 1) >
       (fast ? SHIELD.FLOOD_CHECKS_PER_MIN : SHIELD.FLOOD_PER_MIN)
   ) {
@@ -5160,7 +5181,8 @@ function shieldOwner(role, req) {
           first: new Date(c.first).toISOString(),
           last: new Date(c.last).toISOString()
         })),
-      seal: shieldVerifyLog()
+      seal: shieldVerifyLog(),
+      radar: radarOwner()
     };
   }
   if (role === "viewer") return { error: "Viewers can look, but can't make changes." };
@@ -5534,6 +5556,16 @@ function shieldSelfTest() {
         return away && !home;
       });
     }
+    // ----- privacy of the public views -----
+    run("Scam Radar never shows who was targeted", () => {
+      const pub = JSON.stringify(radarPublic());
+      const live = JSON.stringify(shieldLive());
+      return !/"p":|@|User ID|uid/i.test(pub) && !/"p":|@|"person"|"account"|"device"/i.test(live);
+    });
+    run("A state with fewer than 3 people is never shown publicly", () => {
+      const people = radarStateUsers();
+      return radarPublic().states.every(x => (people[x.st] || 0) >= RADAR.MIN_PEOPLE);
+    });
     run("A changed security log row is detected", () => {
       const row = [new Date(0), "high", "Test", "dev", "", "", "details", "blocked"];
       const make = r => shieldSign(sealText(1, sealSec(r[0]), r.slice(1)));
@@ -5617,6 +5649,9 @@ const SHIELD_ATTACK = {
   "A scam reaching several people becomes a campaign": "T1566 Phishing",
   "One person's scam alone isn't called a campaign": "T1566 Phishing (no false alarm)",
   "A changed security log row is detected": "T1070 Indicator Removal",
+  "Scam Radar never shows who was targeted": "CWE-359 Exposure of Private Personal Information",
+  "A state with fewer than 3 people is never shown publicly":
+    "CWE-359 Exposure of Private Personal Information",
   "A faked location note is refused": "T1036 Masquerading",
   "An old location note can't be reused": "T1036 Masquerading (replay)",
   "A blocked connection stays blocked on a new device": "T1110 Brute Force (device switching)",
@@ -6317,8 +6352,319 @@ function shieldLive() {
   const t = JSON.parse(shieldProps().getProperty("SHIELD_TEST") || "null");
   if (t) out.test = { at: t.at, passed: t.passed, total: t.total };
   out.campaigns = campaignActive().length;
+  try {
+    out.radar = radarPublic();
+  } catch (e) {}
   c.put("shlive", JSON.stringify(out), 20);
   return out;
+}
+
+/* ========================================================================
+   21. SCAM RADAR and SCAM WEATHER
+   Every scam ScamSense catches (automatic protection, app scans, and "Check something" for emails,
+   texts, calls and links) adds one line to the "Scam Radar" tab: the time, the person's state and
+   country (from "About you"), the channel, the kind of scam, and a scrambled person code (to count
+   people, not to know them). Never the message, sender, phone number, name or email.
+   From it come:
+     - Scam Weather: a simple local forecast (☀️ Clear, 🌤 Watch, ⛈ Stormy) with one tip,
+     - the Owner app's Scam Radar, and the public "Scams caught" view on Shield Live.
+   Privacy: anything shown to others uses a state only when 3 or more people there are protected
+   (otherwise it uses the whole US), and public times are rounded.
+   ======================================================================== */
+const RADAR = {
+  COLS: ["Time", "State", "Country", "Channel", "Scam type", "Source", "Person code"],
+  MIN_PEOPLE: 3,
+  DAYS: 14
+};
+const SCAM_KINDS = {
+  payment: "payment scam",
+  account: "account takeover scam",
+  pressure: "pressure scam",
+  threat: "fake police or government scam",
+  family: "family emergency scam",
+  prize: "fake prize scam",
+  callback: "fake refund or support scam",
+  tech: "tech support scam",
+  toll: "fake toll or delivery scam",
+  sender: "fake sender (impersonation)",
+  link: "fake link (phishing)",
+  crypto: "crypto investment scam",
+  storage: "fake storage-full scam",
+  job: "fake job offer",
+  romance: "romance scam",
+  loan: "fake credit or loan offer"
+};
+const SCAM_TIPS = {
+  payment:
+    "Nobody real asks you to pay with gift cards, crypto, or a wire. Stop and call someone you trust first.",
+  account:
+    "Never share a code that was texted or emailed to you, even with someone who says they're from the company.",
+  pressure: "Real companies give you time. If a message says “right now or else”, slow down and check first.",
+  threat:
+    "Police and government agencies don't call or text to demand money. Hang up and call the agency's real number.",
+  family:
+    "If a grandchild or relative says they're in trouble, hang up and call them back on the number you already have.",
+  prize: "If you have to pay to get a prize, it's not a prize. Don't send money or your details.",
+  callback:
+    "Don't call the number in a “refund” or “order problem” message. Use the number on the company's real website.",
+  tech: "Microsoft and Apple never call or pop up asking to fix your computer. Close it and don't let anyone connect.",
+  toll: "Toll and delivery companies don't text payment links. Don't tap the link; check on the real website instead.",
+  sender: "The name on a message can be faked. Check the real email address or call the company yourself.",
+  link: "Don't sign in from a link in a message. Open the website or app yourself instead.",
+  crypto:
+    "Anyone promising big, sure returns on crypto is a scammer. Don't invest through someone you met online.",
+  storage:
+    "“Your storage is full” emails with payment links are fake. Check your account in the real app instead.",
+  job: "Real jobs don't pay you before you start or ask you to buy equipment. Don't send money or your ID.",
+  romance: "Never send money or gift cards to someone you've only met online, however kind they seem.",
+  loan: "Real lenders don't ask for a fee before giving you a loan. Don't pay upfront."
+};
+const radarCode = uid => sha("radar|" + uid).slice(0, 10);
+function radarSheet() {
+  const db = getDb();
+  let sh = db.getSheetByName("Scam Radar");
+  if (!sh) {
+    sh = db.insertSheet("Scam Radar");
+    sh.appendRow(RADAR.COLS);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+/* Records caught scams: list of { c: channel, k: kind, n: how many }. */
+function radarAdd(u, list, source) {
+  if (SHIELD_TESTING || !u || !list || !list.length) return;
+  try {
+    const state = cleanText(u.State, 30).toUpperCase();
+    const country = cleanText(u.Country, 40);
+    const code = radarCode(u["User ID"]);
+    const now = new Date();
+    const rows = [];
+    list.forEach(x => {
+      const n = Math.max(1, Math.min(20, +x.n || 1));
+      const k = SCAM_KINDS[x.k] ? x.k : "";
+      for (let i = 0; i < n; i++)
+        rows.push([now, state, country, cleanText(x.c || "email", 10), k, source, code]);
+    });
+    if (!rows.length) return;
+    const sh = radarSheet();
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, RADAR.COLS.length).setValues(safeRows(rows));
+  } catch (e) {}
+}
+/* The last two weeks of the radar (cached for 5 minutes). */
+function radarRows() {
+  const c = CacheService.getScriptCache();
+  const hit = c.get("radar:rows");
+  if (hit) return JSON.parse(hit);
+  const sh = getDb().getSheetByName("Scam Radar");
+  let rows = [];
+  if (sh && sh.getLastRow() > 1) {
+    const n = Math.min(6000, sh.getLastRow() - 1);
+    const since = Date.now() - RADAR.DAYS * 864e5;
+    rows = sh
+      .getRange(sh.getLastRow() - n + 1, 1, n, RADAR.COLS.length)
+      .getValues()
+      .map(r => ({
+        t: new Date(r[0]).getTime(),
+        st: String(r[1] || ""),
+        co: String(r[2] || ""),
+        ch: String(r[3] || ""),
+        k: String(r[4] || ""),
+        src: String(r[5] || ""),
+        p: String(r[6] || "")
+      }))
+      .filter(r => r.t > since);
+  }
+  try {
+    c.put("radar:rows", JSON.stringify(rows), 300);
+  } catch (e) {} // too big to cache: fine, read again next time
+  return rows;
+}
+const isUSA = c => /^(united states|usa|us|u\.s\.a?\.?)$/i.test(String(c || "").trim()) || !c;
+const statePeople = (rows, st) => new Set(rows.filter(r => r.st === st).map(r => r.p)).size;
+/* People protected per state (anyone who has a radar line, plus everyone in that state with an account). */
+function radarStateUsers() {
+  const c = CacheService.getScriptCache();
+  const hit = c.get("radar:people");
+  if (hit) return JSON.parse(hit);
+  const out = {};
+  try {
+    const sh = sheet("Users");
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+    const iS = head.indexOf("State"),
+      iC = head.indexOf("Country");
+    if (iS >= 0 && sh.getLastRow() > 1)
+      sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn())
+        .getValues()
+        .forEach(r => {
+          const st = String(r[iS] || "").toUpperCase();
+          if (st && isUSA(r[iC])) out[st] = (out[st] || 0) + 1;
+        });
+  } catch (e) {}
+  c.put("radar:people", JSON.stringify(out), 600);
+  return out;
+}
+/* Scam Weather for a US state (or the whole US). */
+function scamWeather(state) {
+  state = String(state || "")
+    .toUpperCase()
+    .slice(0, 4);
+  const c = CacheService.getScriptCache();
+  const ck = "wx:" + (state || "US");
+  const hit = c.get(ck);
+  if (hit) return JSON.parse(hit);
+  const rows = radarRows();
+  const week = Date.now() - 7 * 864e5;
+  const people = radarStateUsers();
+  const local = !!state && (people[state] || 0) >= RADAR.MIN_PEOPLE; // enough people there to be private
+  const pick = local ? rows.filter(r => r.st === state) : rows.filter(r => isUSA(r.co));
+  const thisWeek = pick.filter(r => r.t > week);
+  const lastWeek = pick.filter(r => r.t <= week);
+  const count = list => {
+    const m = {};
+    list.forEach(r => r.k && (m[r.k] = (m[r.k] || 0) + 1));
+    return m;
+  };
+  const now = count(thisWeek),
+    before = count(lastWeek);
+  const top = Object.keys(now).sort((a, b) => now[b] - now[a])[0] || "";
+  const rising = top && now[top] >= 3 && now[top] >= 2 * (before[top] || 0);
+  const n = thisWeek.length;
+  const peopleHit = new Set(thisWeek.map(r => r.p)).size;
+  // Thresholds grow with how many people the area has, so a big state isn't always "stormy".
+  const base = local
+    ? Math.max(people[state], 3)
+    : Math.max(
+        Object.keys(people).reduce((a, k) => a + people[k], 0),
+        3
+      );
+  const perPerson = n / base;
+  const camp = campaignActive().length > 0;
+  const level = n >= 6 && (perPerson >= 1.5 || rising) ? "storm" : n >= 2 || camp ? "watch" : "clear";
+  const out = {
+    ok: true,
+    level,
+    area: local ? US_STATES[state.toLowerCase()] || state : "the US",
+    local,
+    n,
+    people: peopleHit,
+    kind: top,
+    kindName: SCAM_KINDS[top] || "",
+    kindCount: now[top] || 0,
+    rising: !!rising,
+    tip:
+      SCAM_TIPS[top] ||
+      "If a message rushes you to pay, click, or share a code, stop and check with ScamSense first.",
+    at: new Date().toISOString()
+  };
+  c.put(ck, JSON.stringify(out), 600);
+  return out;
+}
+const WX_LOOK = {
+  clear: ["☀️", "Clear", "#1F7A3E", "#E9F7EF"],
+  watch: ["🌤", "Watch", "#8A5300", "#FFF4E5"],
+  storm: ["⛈", "Stormy", "#B42318", "#FDECEA"]
+};
+/* The daily report's Scam Weather box. */
+function scamWeatherHTML(u) {
+  try {
+    const w = scamWeather(isUSA(u.Country) ? u.State : "");
+    const [icon, word, ink, bg] = WX_LOOK[w.level];
+    const line =
+      w.level === "clear"
+        ? "No scam waves right now. Stay alert as usual."
+        : `${w.kindName ? w.kindName.charAt(0).toUpperCase() + w.kindName.slice(1) + "s are" : "Scams are"} ${w.rising ? "rising" : "going around"} in ${esc(w.area)} (${w.kindCount || w.n} caught this week).`;
+    return `<div style="background:${bg};border-radius:12px;padding:12px 14px;margin-top:14px;color:${ink}"><div style="font-size:16px;font-weight:800">${icon} Scam Weather for ${esc(w.area)}: ${word}</div><div style="font-size:15px;margin-top:4px;color:#111827">${line}</div>${w.level !== "clear" ? `<div style="font-size:14px;margin-top:6px;color:#111827">👉 ${esc(w.tip)}</div>` : ""}</div>`;
+  } catch (e) {
+    return "";
+  }
+}
+/* Owner app: everything, with states. */
+function radarOwner() {
+  const rows = radarRows();
+  const week = Date.now() - 7 * 864e5;
+  const wk = rows.filter(r => r.t > week);
+  const prev = rows.filter(r => r.t <= week);
+  const tally = (list, f) => {
+    const m = {};
+    list.forEach(r => {
+      const k = f(r);
+      if (k) m[k] = (m[k] || 0) + 1;
+    });
+    return m;
+  };
+  const kinds = tally(wk, r => r.k),
+    kindsBefore = tally(prev, r => r.k);
+  const states = tally(wk, r => (isUSA(r.co) ? r.st : ""));
+  const chans = tally(wk, r => r.ch);
+  return {
+    week: wk.length,
+    lastWeek: prev.length,
+    people: new Set(wk.map(r => r.p)).size,
+    kinds: Object.keys(kinds)
+      .sort((a, b) => kinds[b] - kinds[a])
+      .slice(0, 8)
+      .map(k => ({ k, name: SCAM_KINDS[k], n: kinds[k], before: kindsBefore[k] || 0 })),
+    states: Object.keys(states)
+      .sort((a, b) => states[b] - states[a])
+      .map(st => ({
+        st,
+        name: US_STATES[st.toLowerCase()] || st,
+        n: states[st],
+        weather: scamWeather(st).level
+      })),
+    channels: chans,
+    feed: wk
+      .slice(-40)
+      .reverse()
+      .map(r => ({
+        t: new Date(r.t).toISOString(),
+        st: r.st,
+        name: US_STATES[r.st.toLowerCase()] || r.st || r.co,
+        ch: r.ch,
+        k: r.k,
+        kindName: SCAM_KINDS[r.k] || "scam",
+        src: r.src
+      })),
+    us: scamWeather("")
+  };
+}
+/* Public (Shield Live): only states with 3+ people, times rounded to the hour, no person codes. */
+function radarPublic() {
+  const rows = radarRows();
+  const week = Date.now() - 7 * 864e5;
+  const people = radarStateUsers();
+  const okState = st => !!st && (people[st] || 0) >= RADAR.MIN_PEOPLE;
+  const wk = rows.filter(r => r.t > week);
+  const kinds = {};
+  wk.forEach(r => r.k && (kinds[r.k] = (kinds[r.k] || 0) + 1));
+  const states = {};
+  wk.forEach(r => isUSA(r.co) && okState(r.st) && (states[r.st] = (states[r.st] || 0) + 1));
+  return {
+    week: wk.length,
+    kinds: Object.keys(kinds)
+      .sort((a, b) => kinds[b] - kinds[a])
+      .slice(0, 6)
+      .map(k => ({ k, name: SCAM_KINDS[k], n: kinds[k] })),
+    states: Object.keys(states).map(st => ({
+      st,
+      name: US_STATES[st.toLowerCase()] || st,
+      n: states[st],
+      weather: scamWeather(st).level
+    })),
+    feed: wk
+      .slice(-60)
+      .reverse()
+      .filter(r => Date.now() - r.t > 30 * 60000) // at least 30 minutes old
+      .slice(0, 20)
+      .map(r => ({
+        t: new Date(Math.floor(r.t / 36e5) * 36e5).toISOString(), // rounded to the hour
+        where: isUSA(r.co) && okState(r.st) ? US_STATES[r.st.toLowerCase()] || r.st : "United States",
+        st: isUSA(r.co) && okState(r.st) ? r.st : "",
+        ch: r.ch,
+        kindName: SCAM_KINDS[r.k] || "scam"
+      })),
+    us: scamWeather("")
+  };
 }
 
 /* ===== 19. SCAM RULES (generated by mahi-server/sync-rules.py from js/02-scam-rules.js; don't edit here) ===== */

@@ -1208,6 +1208,56 @@ const MAP_PLACES = [
   ["kingston", "Kingston, Jamaica"],
   ["tulsa", "Tulsa, Oklahoma"]
 ];
+/* ----- Scam Radar: scams caught for everyone, by kind and state (never what they said) ----- */
+const capFirst = t =>
+  String(t || "")
+    .charAt(0)
+    .toUpperCase() + String(t || "").slice(1);
+const WX = { clear: ["☀️", "Clear"], watch: ["🌤", "Watch"], storm: ["⛈", "Stormy"] };
+const CH_ICON = { email: "📧", text: "💬", call: "📞", web: "🌐", link: "🌐" };
+function radarHTML(r) {
+  if (!r) return "";
+  const max = Math.max(1, ...r.states.map(x => x.n));
+  const dots = r.states
+    .filter(x => typeof US_STATE_LL !== "undefined" && US_STATE_LL[x.st])
+    .map(x => {
+      const [cx, cy] = usXY(US_STATE_LL[x.st]);
+      const rad = (1.6 + 3.2 * Math.sqrt(x.n / max)).toFixed(2);
+      return `<g class="rdot wx-${x.weather}"><title>${esc(x.name)}: ${x.n} scams this week · ${esc(WX[x.weather][1])}</title><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad}"/><text x="${cx.toFixed(1)}" y="${(cy + 0.9).toFixed(1)}">${esc(x.st)}</text></g>`;
+    })
+    .join("");
+  const change = (n, b) =>
+    b ? (n > b ? `↑ from ${b}` : n < b ? `↓ from ${b}` : "same as last week") : "new this week";
+  const us = r.us || { level: "clear" };
+  return `<section class="card radar-card"><h2>Scam Radar</h2>
+    <p class="muted small">Every scam ScamSense caught this week for everyone (automatic protection, app scans, and “Check something” for emails, texts, calls and links), by the person's state. Only the kind of scam is kept, never the message, sender or number.</p>
+    <div class="stats radar-stats">
+      <div class="stat"><b>${r.week}</b><span>Scams caught this week</span><small>${r.lastWeek ? change(r.week, r.lastWeek) : ""}</small></div>
+      <div class="stat"><b>${r.people}</b><span>People it protected</span></div>
+      <div class="stat"><b>${WX[us.level][0]} ${esc(WX[us.level][1])}</b><span>Scam Weather, whole US</span></div>
+    </div>
+    <div class="usmap"><svg viewBox="${US_VIEW.x} ${US_VIEW.y} ${US_VIEW.w} ${US_VIEW.h}" role="img" aria-label="Scams caught by state this week"><image href="img/world-land.svg" x="0" y="0" width="1000" height="500"/>${dots}</svg></div>
+    <p class="muted small shmap-key"><span class="k wx-k-storm"></span>Stormy <span class="k wx-k-watch"></span>Watch <span class="k wx-k-clear"></span>Clear · bigger dot = more scams</p>
+    <div class="radar-cols">
+      <div><h3 class="sec-h3">Top scams this week</h3>${
+        r.kinds.length
+          ? `<ol class="radar-kinds">${r.kinds.map(k => `<li><b>${esc(capFirst(k.name || k.k))}</b> <span>${k.n}</span><small>${change(k.n, k.before)}</small></li>`).join("")}</ol>`
+          : `<p class="muted">None caught yet this week.</p>`
+      }</div>
+      <div><h3 class="sec-h3">Latest</h3>${
+        r.feed.length
+          ? `<ul class="feed radar-feed">${r.feed
+              .slice(0, 12)
+              .map(
+                f =>
+                  `<li><span class="fi" aria-hidden="true">${CH_ICON[f.ch] || "⚠️"}</span><span class="fl"><b>${esc(capFirst(f.kindName))}</b><small>${esc(f.name || "Unknown state")} · ${esc(when(f.t))} · ${f.src === "automatic" ? "automatic protection" : "in the app"}</small></span></li>`
+              )
+              .join("")}</ul>`
+          : `<p class="muted">Nothing yet.</p>`
+      }</div>
+    </div>
+  </section>`;
+}
 let mapGroups = []; // the events behind each dot, for the card that opens on click
 function shieldMapHTML(s, canAct) {
   const since = Date.now() - 7 * 864e5;
@@ -1333,7 +1383,7 @@ function securityHTML(s) {
     <div class="stat"><b>${blocks.length}</b><span>Paused right now</span></div>
     <div class="stat"><b>${t ? t.passed + "/" + t.total : "—"}</b><span>Attack test</span></div>
   </div>
-  ${shieldMapHTML(s, s.role !== "viewer")}${testCard}${blockCard}${campCard}${sealCard}${evCard}`;
+  ${shieldMapHTML(s, s.role !== "viewer")}${radarHTML(s.radar)}${testCard}${blockCard}${campCard}${sealCard}${evCard}`;
 }
 const campLabel = k =>
   k.charAt(0) === "@"
@@ -1641,7 +1691,42 @@ function demoSecurity(d, body) {
           last: d(2)
         }
       ],
-      seal: { ok: true, rows: 41, changed: [], missing: 0 }
+      seal: { ok: true, rows: 41, changed: [], missing: 0 },
+      radar: {
+        week: 64,
+        lastWeek: 41,
+        people: 23,
+        us: { level: "watch" },
+        kinds: [
+          { k: "toll", name: "fake toll or delivery scam", n: 21, before: 9 },
+          { k: "tech", name: "tech support scam", n: 12, before: 11 },
+          { k: "family", name: "family emergency scam", n: 9, before: 10 },
+          { k: "prize", name: "fake prize scam", n: 7, before: 4 },
+          { k: "link", name: "fake link (phishing)", n: 6, before: 0 }
+        ],
+        states: [
+          { st: "OK", name: "Oklahoma", n: 19, weather: "storm" },
+          { st: "TX", name: "Texas", n: 14, weather: "watch" },
+          { st: "IL", name: "Illinois", n: 11, weather: "watch" },
+          { st: "FL", name: "Florida", n: 8, weather: "watch" },
+          { st: "CA", name: "California", n: 6, weather: "clear" },
+          { st: "NY", name: "New York", n: 4, weather: "clear" },
+          { st: "WI", name: "Wisconsin", n: 2, weather: "clear" }
+        ],
+        feed: [
+          { t: d(0, 20), name: "Oklahoma", ch: "text", kindName: "fake toll or delivery scam", src: "app" },
+          { t: d(1), name: "Texas", ch: "call", kindName: "tech support scam", src: "app" },
+          { t: d(2), name: "Illinois", ch: "email", kindName: "fake prize scam", src: "automatic" },
+          {
+            t: d(3),
+            name: "Oklahoma",
+            ch: "email",
+            kindName: "fake toll or delivery scam",
+            src: "automatic"
+          },
+          { t: d(5), name: "Florida", ch: "call", kindName: "family emergency scam", src: "app" }
+        ]
+      }
     };
   }
   const s = demoSecurity.s;

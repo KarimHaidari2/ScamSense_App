@@ -31,7 +31,36 @@
       week: { stopped: 41, serious: 9, tests: 2 },
       places: 7,
       campaigns: 1,
-      test: { passed: 37, total: 37, at: d(900) },
+      test: { passed: 39, total: 39, at: d(900) },
+      radar: {
+        week: 64,
+        us: {
+          level: "watch",
+          kindName: "fake toll or delivery scam",
+          kindCount: 21,
+          rising: true,
+          tip: "Toll and delivery companies don't text payment links. Don't tap the link; check on the real website instead."
+        },
+        kinds: [
+          { k: "toll", name: "fake toll or delivery scam", n: 21 },
+          { k: "tech", name: "tech support scam", n: 12 },
+          { k: "family", name: "family emergency scam", n: 9 },
+          { k: "prize", name: "fake prize scam", n: 7 }
+        ],
+        states: [
+          { st: "OK", name: "Oklahoma", n: 19, weather: "storm" },
+          { st: "TX", name: "Texas", n: 14, weather: "watch" },
+          { st: "IL", name: "Illinois", n: 11, weather: "watch" },
+          { st: "FL", name: "Florida", n: 8, weather: "watch" },
+          { st: "CA", name: "California", n: 6, weather: "clear" }
+        ],
+        feed: [
+          { t: d(60), where: "Oklahoma", ch: "text", kindName: "fake toll or delivery scam" },
+          { t: d(120), where: "Texas", ch: "call", kindName: "tech support scam" },
+          { t: d(180), where: "Illinois", ch: "email", kindName: "fake prize scam" },
+          { t: d(240), where: "United States", ch: "call", kindName: "family emergency scam" }
+        ]
+      },
       events: [
         {
           t: d(1),
@@ -133,9 +162,71 @@
           .join("")
       : `<li class="muted">Quiet right now. Shield is watching.</li>`;
   }
+  const cap = t =>
+    String(t || "")
+      .charAt(0)
+      .toUpperCase() + String(t || "").slice(1);
+  const WX = { clear: ["☀️", "Clear"], watch: ["🌤", "Watch"], storm: ["⛈", "Stormy"] };
+  const CH = { email: "📧", text: "💬", call: "📞", web: "🌐", link: "🌐" };
+  function drawScams(r) {
+    if (!r) return;
+    const w = r.us || { level: "clear" };
+    const [icon, word] = WX[w.level] || WX.clear;
+    $("uswx").className = "wxcard wx-" + w.level;
+    $("uswx").innerHTML =
+      `<span class="wx-ic" aria-hidden="true">${icon}</span><span><small>Scam Weather for the US this week</small><b>${esc(word)}${
+        w.level !== "clear" && w.kindName
+          ? ": " + esc(cap(w.kindName)) + (w.rising ? " is rising" : " is going around")
+          : ": no scam waves right now"
+      }</b>${w.level !== "clear" && w.tip ? `<span class="tip">👉 ${esc(w.tip)}</span>` : ""}</span>`;
+    $("s-week").textContent = r.week || 0;
+    $("s-top").textContent = r.kinds && r.kinds[0] ? cap(r.kinds[0].name) : "–";
+    $("s-states").textContent = (r.states || []).length;
+    const max = Math.max(1, ...(r.states || []).map(x => x.n));
+    const svg = $("usdots");
+    svg.querySelectorAll("g").forEach(g => g.remove());
+    svg.insertAdjacentHTML(
+      "beforeend",
+      (r.states || [])
+        .filter(x => US_STATE_LL[x.st])
+        .map(x => {
+          const [cx, cy] = usXY(US_STATE_LL[x.st]);
+          const rad = (1.6 + 3.2 * Math.sqrt(x.n / max)).toFixed(2);
+          return `<g class="rdot wx-${x.weather}"><title>${esc(x.name)}: ${x.n} scams caught this week · Scam Weather ${esc((WX[x.weather] || WX.clear)[1])}</title><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad}"/><text x="${cx.toFixed(1)}" y="${(cy + 0.9).toFixed(1)}">${esc(x.st)}</text></g>`;
+        })
+        .join("")
+    );
+    $("s-kinds").innerHTML = (r.kinds || []).length
+      ? r.kinds.map(k => `<li><b>${esc(cap(k.name))}</b><span>${k.n}</span></li>`).join("")
+      : `<li class="muted">None caught yet this week.</li>`;
+    $("s-feed").innerHTML = (r.feed || []).length
+      ? r.feed
+          .slice(0, 10)
+          .map(
+            f =>
+              `<li><span class="ic" aria-hidden="true">${CH[f.ch] || "⚠️"}</span><span class="tx"><b>${esc(cap(f.kindName))}</b><span>${esc(f.where)} · ${esc(ago(f.t))}</span></span></li>`
+          )
+          .join("")
+      : `<li class="muted">Quiet right now. ScamSense is watching.</li>`;
+  }
+  // Tabs
+  const tabs = [
+    ["tab-scams", "view-scams"],
+    ["tab-attacks", "view-attacks"]
+  ];
+  tabs.forEach(([t, v]) => {
+    $(t).onclick = () =>
+      tabs.forEach(([t2, v2]) => {
+        $(t2).setAttribute("aria-selected", String(t2 === t));
+        $(v2).hidden = v2 !== v;
+      });
+  });
+  if (/#attacks/.test(location.hash)) $("tab-attacks").click();
   async function tick() {
     try {
-      draw(await load());
+      const j = await load();
+      draw(j);
+      drawScams(j.radar);
     } catch (e) {
       if (!$("feed").children.length || /Loading/.test($("feed").textContent))
         $("feed").innerHTML = `<li class="muted">Couldn't reach Shield right now. Trying again soon.</li>`;

@@ -167,6 +167,7 @@ function homeHTML(rep) {
     <p class="nw-greet">${esc(greeting() + (cfg().name ? ", " + cfg().name : ""))}</p>
     <h1>${esc(homeHeadline(rep))}</h1>
     ${homeStatus(rep)}
+    ${typeof scamWeatherHTML === "function" ? scamWeatherHTML() : ""}
     ${typeof newsStripHTML === "function" ? newsStripHTML() : ""}
   </section>
 
@@ -197,6 +198,7 @@ function homeHTML(rep) {
 
 function bindHome() {
   useHero(true);
+  if (typeof bindScamWeather === "function") bindScamWeather();
   bindGo();
   if (typeof bindWaitingBoxes === "function") bindWaitingBoxes(view);
   const box = document.getElementById("hbox");
