@@ -1460,3 +1460,20 @@ button.kind:focus-visible {
 .k-high { background: #E5484D; } .k-med { background: #F5A524; } .k-test { background: #3E8BFF; }
 .sim-pick { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
 .sim-pick select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, #D7DAE0); background: inherit; color: inherit; }
+.mdot { cursor: pointer; outline: none; }
+.mdot .hit { fill: transparent; stroke: none; }
+.mdot:hover circle:not(.hit):not(.ring), .mdot:focus-visible circle:not(.hit):not(.ring) { r: 8; }
+.mdot:focus-visible .hit { stroke: #fff; stroke-width: 2; }
+.mdot text { font: 700 13px var(--display); fill: #fff; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: rgba(0, 0, 0, 0.35); stroke-width: 3px; }
+.mpop { position: absolute; transform: translate(-50%, calc(-100% - 14px)); width: min(340px, 90%); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); z-index: 5; text-align: left; }
+.mpop.below { transform: translate(-50%, 14px); }
+.mpop-place { display: block; font-size: 16px; padding-right: 22px; }
+.mpop ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.mpop li { font-size: 14px; line-height: 1.35; }
+.mpop li small { display: block; color: var(--muted); margin-top: 2px; }
+.mpop .chip { margin: 0 2px 0 0; }
+.mpop-x { position: absolute; top: 6px; right: 8px; border: 0; background: none; color: inherit; font-size: 22px; line-height: 1; cursor: pointer; padding: 4px; }
+.shmap-wrap { position: relative; }
+@media (max-width: 700px) {
+  .mpop, .mpop.below { position: relative; left: auto !important; top: auto !important; transform: none; width: auto; margin-top: 10px; box-shadow: none; }
+}

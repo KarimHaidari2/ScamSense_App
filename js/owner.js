@@ -1208,30 +1208,35 @@ const MAP_PLACES = [
   ["kingston", "Kingston, Jamaica"],
   ["tulsa", "Tulsa, Oklahoma"]
 ];
+let mapGroups = []; // the events behind each dot, for the card that opens on click
 function shieldMapHTML(s, canAct) {
   const since = Date.now() - 7 * 864e5;
   const seen = {};
-  const dots = (s.events || [])
+  mapGroups = [];
+  (s.events || [])
     .filter(e => e.map && e.map.ll && Date.parse(e.t) > since)
-    .filter(e => {
-      const k = e.map.w + "|" + e.level;
-      if (seen[k]) return false;
-      return (seen[k] = true);
+    .forEach(e => {
+      const k = e.map.w + "|" + (e.level === "test" ? "test" : "real");
+      if (!(k in seen)) seen[k] = mapGroups.push({ place: e.map.w, ll: e.map.ll, events: [] }) - 1;
+      mapGroups[seen[k]].events.push(e);
+    });
+  const lvl = g =>
+    g.events.some(e => e.level === "high") ? "high" : g.events[0].level === "test" ? "test" : "med";
+  const dots = mapGroups
+    .map((g, i) => {
+      const x = (((g.ll[1] + 180) / 360) * 1000).toFixed(1);
+      const y = (((90 - g.ll[0]) / 180) * 500).toFixed(1);
+      const cls = "d-" + lvl(g);
+      const fresh = Date.now() - Date.parse(g.events[0].t) < 10 * 60000;
+      const label = `${g.place}: ${g.events.length} ${g.events.length === 1 ? "event" : "events"}. Open details.`;
+      return `<g class="mdot ${cls}" data-g="${i}" tabindex="0" role="button" aria-label="${esc(label)}">${fresh ? `<circle class="ring" cx="${x}" cy="${y}" r="7"/>` : ""}<circle class="hit" cx="${x}" cy="${y}" r="16"/><circle cx="${x}" cy="${y}" r="6"/>${g.events.length > 1 ? `<text x="${x}" y="${(+y - 11).toFixed(1)}">${g.events.length}</text>` : ""}</g>`;
     })
-    .slice(0, 120)
     .reverse()
-    .map(e => {
-      const x = ((e.map.ll[1] + 180) / 360) * 1000;
-      const y = ((90 - e.map.ll[0]) / 180) * 500;
-      const cls = e.level === "test" ? "d-test" : e.level === "high" ? "d-high" : "d-med";
-      const fresh = Date.now() - Date.parse(e.t) < 10 * 60000;
-      return `<g class="mdot ${cls}${fresh ? " d-new" : ""}"><title>${esc(e.what)} · ${esc(e.map.w)} · ${esc(when(e.t))}</title>${fresh ? `<circle class="ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/>` : ""}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6"/></g>`;
-    })
     .join("");
-  const places = Object.keys(seen).length;
+  const places = mapGroups.length;
   return `<section class="card shmap-card"><h2>Live attack map</h2>
-    <div class="shmap"><img src="img/world-land.svg" alt=""><svg viewBox="0 0 1000 500" role="img" aria-label="${places} places attacks came from in the last 7 days">${dots}</svg></div>
-    <p class="muted small shmap-key"><span class="k k-high"></span>Serious <span class="k k-med"></span>To watch <span class="k k-test"></span>Test${places ? "" : " · No attacks with a location yet. Locations appear once the front door is set up."}</p>
+    <div class="shmap-wrap"><div class="shmap"><img src="img/world-land.svg" alt=""><svg viewBox="0 0 1000 500" aria-label="${places} places attacks came from in the last 7 days">${dots}</svg></div><div class="mpop" id="mpop" hidden role="dialog" aria-label="Attack details"></div></div>
+    <p class="muted small shmap-key"><span class="k k-high"></span>Serious <span class="k k-med"></span>To watch <span class="k k-test"></span>Test${places ? " · Click a dot to see what happened there" : " · No attacks with a location yet."}</p>
     ${
       canAct
         ? `<div class="sec-actions"><label class="sim-pick">Simulate from <select id="simplace">${MAP_PLACES.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select></label><button class="btn" id="secsim">Simulate an attack</button></div><p class="muted small">A simulation is marked TEST everywhere and never counts as a real attack.</p>`
@@ -1390,7 +1395,47 @@ function shieldReport(s) {
   win.document.write(html);
   win.document.close();
 }
+/* The card that opens when you click a dot on the map. */
+function openMapCard(i) {
+  const g = mapGroups[i];
+  const pop = $("mpop");
+  if (!g || !pop) return;
+  const x = ((g.ll[1] + 180) / 360) * 100;
+  const y = ((90 - g.ll[0]) / 180) * 100;
+  pop.style.left = Math.min(Math.max(x, 18), 82) + "%";
+  pop.style.top = y + "%";
+  pop.classList.toggle("below", y < 45);
+  pop.innerHTML = `<button class="mpop-x" aria-label="Close">×</button>
+    <b class="mpop-place">📍 ${esc(g.place)}</b>
+    <small class="muted">${g.events.length} ${g.events.length === 1 ? "event" : "events"} in the last 7 days</small>
+    <ul>${g.events
+      .slice(0, 4)
+      .map(e => {
+        const [lv, cls] = SEC_LEVEL[e.level] || ["", "c-quiet"];
+        const who = e.person && data.users ? data.users.find(u => u["User ID"] === e.person) : null;
+        return `<li><span class="chip ${cls}">${lv}</span> <b>${esc(e.what)}</b><small>${esc(when(e.t))}${e.did ? " · " + esc(e.did) : ""}${who ? ` · <a href="#person/${encodeURIComponent(who["User ID"])}">${esc(name(who))}</a>` : e.account ? " · " + esc(e.account) : ""}</small></li>`;
+      })
+      .join(
+        ""
+      )}</ul>${g.events.length > 4 ? `<small class="muted">and ${g.events.length - 4} more in the list below</small>` : ""}`;
+  pop.hidden = false;
+  pop.querySelector(".mpop-x").onclick = () => (pop.hidden = true);
+}
 function bindSecurityTab() {
+  main.querySelectorAll(".mdot").forEach(d => {
+    d.onclick = e => {
+      e.stopPropagation();
+      openMapCard(+d.dataset.g);
+    };
+    d.onkeydown = e =>
+      (e.key === "Enter" || e.key === " ") && (e.preventDefault(), openMapCard(+d.dataset.g));
+  });
+  const mapBox = main.querySelector(".shmap-wrap");
+  if (mapBox)
+    mapBox.onclick = e => {
+      const pop = $("mpop");
+      if (pop && !pop.contains(e.target)) pop.hidden = true;
+    };
   const sim = $("secsim");
   if (sim)
     sim.onclick = async () => {
