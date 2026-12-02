@@ -3470,8 +3470,17 @@ function linkGoogle(u, req) {
   }
   const uid = u["User ID"];
   const old = linksOf(uid).find(x => x.k === "gmail" && x.e === email);
-  if (!j.refresh_token && !(old && old.rt))
-    return { error: "Google didn't give a lasting sign-in. Please try again.", retryConsent: true };
+  if (!j.refresh_token && !(old && old.rt)) {
+    // Google skips the lasting sign-in when this Gmail already allowed ScamSense the older, one-hour way.
+    // Clear that old permission, so the next approval gives the lasting one.
+    try {
+      UrlFetchApp.fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(j.access_token), {
+        method: "post",
+        muteHttpExceptions: true
+      });
+    } catch (e) {}
+    return { error: "Google needs you to approve once more.", retryConsent: true };
+  }
   const l = Object.assign(old || { u: uid, k: "gmail", e: email, since: Date.now() - ALWAYS.FIRST_LOOK_HOURS * 36e5 }, {
     rt: j.refresh_token || old.rt,
     broken: "",

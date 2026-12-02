@@ -130,6 +130,7 @@ function linkGmail(want, main) {
           )
         )
       );
+    let retried = false;
     const cc = google.accounts.oauth2.initCodeClient({
       client_id: cfg().clientId,
       scope: ALWAYS_SCOPE,
@@ -146,6 +147,18 @@ function linkGmail(want, main) {
             code: r.code,
             spam: !!S.get("autoSpam", false)
           });
+          if (j && j.retryConsent && !retried) {
+            // Google needed the older permission cleared first (the server just did). One more approval.
+            retried = true;
+            return googleHeadsUp(
+              () => cc.requestCode(),
+              () => reject(new Error(tr("Not connected.", "No se conectó."))),
+              tr(
+                "Almost done. Google needs you to approve one more time, so ScamSense can keep checking this Gmail by itself.",
+                "Casi listo. Google necesita que apruebe una vez más, para que ScamSense pueda seguir revisando este Gmail por sí solo."
+              )
+            );
+          }
           if (!j || !j.ok) {
             const err = new Error(
               (j && j.error) ||
@@ -210,12 +223,13 @@ function linkGmail(want, main) {
 }
 /* Until Google approves ScamSense, Google shows "Google hasn't verified this app". A short note first,
    so nobody gets scared off. Google's window must open from a tap, so it opens from this note's button. */
-function googleHeadsUp(go, cancel) {
+function googleHeadsUp(go, cancel, note) {
   const m = document.createElement("div");
   m.className = "onb onb-gate onb-about";
   m.id = "gheadsup";
   m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="gh-h"><section class="gate-body">
     <h1 id="gh-h">${tr("Before Google opens", "Antes de que se abra Google")}</h1>
+    ${note ? `<p class="about-lead"><b>${esc(note)}</b></p>` : ""}
     <p class="about-lead">${tr(
       "Google will show a screen that says <b>“Google hasn’t verified this app”</b>. That’s normal for new apps like ScamSense while Google reviews them. Nothing is wrong.",
       "Google mostrará una pantalla que dice <b>“Google no verificó esta app”</b>. Es normal en apps nuevas como ScamSense mientras Google las revisa. No pasa nada malo."
