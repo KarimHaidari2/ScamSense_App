@@ -329,8 +329,13 @@ function alwaysOnStatusHTML() {
   )}</small></span>${ic("chev", "chev")}</button>`;
 }
 /* Settings: one line saying it's on (or what's missing). */
+let linksFetchedAt = 0;
 function alwaysOnRowHTML() {
   if (!serverOn() || !S.get("acct", null)) return "";
+  if (Date.now() - linksFetchedAt > 5 * 60000) {
+    linksFetchedAt = Date.now();
+    refreshLinks(); // the times shown next time are fresh
+  }
   const all = myMailboxes();
   if (!all.length) return "";
   const off = all.filter(b => !b.linked);
@@ -345,22 +350,34 @@ function alwaysOnRowHTML() {
     : `<div class="grow"><span class="lead-ic l-green">${ic("shield")}</span><span class="gl"><b>${tr(
         "Automatic protection is on",
         "La protección automática está activa"
-      )}</b><span>${
-        ago
-          ? ago < 90
+      )}</b><span>${tr(
+        "Every hour, even with the app closed, for:",
+        "Cada hora, aunque la app esté cerrada, para:"
+      )}</span>${protectedListHTML()}</span></div>`;
+}
+/* Every email account the server checks for this person (from any of their devices), with its last check. */
+function protectedListHTML() {
+  const name = l => (typeof boxNameRaw === "function" ? boxNameRaw(l.e) : l.e);
+  const when = t => {
+    if (!t) return tr("first check within the hour", "primera revisión en menos de una hora");
+    const m = Math.max(1, Math.round((Date.now() - t) / 60000));
+    return m < 90
+      ? tr(`checked ${m} min ago`, `revisado hace ${m} min`)
+      : tr(`checked ${Math.round(m / 60)} h ago`, `revisado hace ${Math.round(m / 60)} h`);
+  };
+  return `<ul class="ao-list">${serverLinks()
+    .map(
+      l =>
+        `<li class="${l.broken ? "ao-broken" : ""}"><b>${esc(name(l))}</b> <small>${esc(l.k === "gmail" ? "Gmail" : "Outlook")} · ${
+          l.broken
             ? tr(
-                `Checked ${ago} min ago. Every hour, even with the app closed.`,
-                `Revisado hace ${ago} min. Cada hora, aunque la app esté cerrada.`
+                "needs one tap on the device that has it",
+                "necesita un toque en el dispositivo que la tiene"
               )
-            : tr(
-                `Checked ${Math.round(ago / 60)} h ago. Every hour, even with the app closed.`,
-                `Revisado hace ${Math.round(ago / 60)} h. Cada hora, aunque la app esté cerrada.`
-              )
-          : tr(
-              "Checks every hour, even with the app closed.",
-              "Revisa cada hora, aunque la app esté cerrada."
-            )
-      }</span></span></div>`;
+            : when(l.last)
+        }</small></li>`
+    )
+    .join("")}</ul>`;
 }
 /* The one-tap list: each mailbox that isn't checked automatically yet. */
 function showAlwaysOn() {

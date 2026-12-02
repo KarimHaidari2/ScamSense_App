@@ -5837,3 +5837,20 @@ nav.tabs [data-tab="settings"] {
     flex: 1 1 0;
   }
 }
+/* Settings: which email accounts automatic protection covers */
+.ao-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.ao-list li {
+  margin: 4px 0;
+  line-height: 1.35;
+}
+.ao-list li small {
+  color: var(--muted);
+}
+.ao-list li.ao-broken small {
+  color: var(--warn, #b54708);
+  font-weight: 700;
+}
