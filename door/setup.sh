@@ -13,8 +13,15 @@ curl -fsSL "$RAW/package.json" -o package.json
 [ -s .secret ] || openssl rand -hex 24 > .secret
 chmod 600 .secret
 SECRET=$(cat .secret)
+gcloud config set project $PROJECT --quiet
+gcloud services enable appengine.googleapis.com cloudbuild.googleapis.com --quiet
+gcloud app describe >/dev/null 2>&1 || gcloud app create --region=us-central --quiet
+# The newest Node.js that Google currently fully supports on App Engine (falls back to nodejs22).
+RUNTIME=$(gcloud app runtimes list --environment=standard 2>/dev/null | awk '$1 ~ /^nodejs[0-9]+$/ && $2 == "GA" {print $1}' | sort -V | tail -1)
+RUNTIME=${RUNTIME:-nodejs22}
+echo "Using $RUNTIME"
 cat > app.yaml <<YAML
-runtime: nodejs20
+runtime: $RUNTIME
 instance_class: F1
 automatic_scaling:
   min_instances: 0
@@ -23,14 +30,12 @@ env_variables:
   MAHI_URL: "$MAHI"
   DOOR_SECRET: "$SECRET"
 YAML
-gcloud config set project $PROJECT --quiet
-gcloud services enable appengine.googleapis.com cloudbuild.googleapis.com --quiet
-gcloud app describe >/dev/null 2>&1 || gcloud app create --region=us-central --quiet
 gcloud app deploy app.yaml --quiet
 URL=$(gcloud app describe --format='value(defaultHostname)')
 echo
 echo "Checking the door..."
 curl -fsS "https://$URL" && echo
+curl -fsS "https://$PROJECT.appspot.com" >/dev/null && echo "Short address works too: https://$PROJECT.appspot.com"
 echo
 echo "=============================================================="
 echo " Done. The front door is at: https://$URL"
