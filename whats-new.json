@@ -6,6 +6,19 @@
       "kind": "new",
       "icon": "shield",
       "en": {
+        "title": "Shield knows where attacks come from",
+        "text": "If someone signs in to your account from a country you've never used, ScamSense emails you right away with a \"This wasn't me\" button. Attackers are now stopped at our front door, even when they switch phones."
+      },
+      "es": {
+        "title": "Shield sabe de dónde vienen los ataques",
+        "text": "Si alguien inicia sesión en su cuenta desde un país que usted nunca ha usado, ScamSense le envía un correo de inmediato con un botón \"Esto no fui yo\". Ahora los atacantes se detienen en nuestra puerta de entrada, aunque cambien de teléfono."
+      }
+    },
+    {
+      "date": "2026-12-02",
+      "kind": "new",
+      "icon": "shield",
+      "en": {
         "title": "Shield now protects your family too",
         "text": "If someone tries to get into your account, your trusted people are told as well. Every Shield email has a \"This wasn't me\" button that locks your account in one tap. And when a scam reaches several ScamSense users, it's moved to Spam for everyone before they open it."
       },

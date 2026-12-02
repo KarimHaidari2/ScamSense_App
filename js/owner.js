@@ -1141,6 +1141,7 @@ function logTab() {
    Every attack Shield stopped, who is paused right now (with Unblock), and the weekly attack test. */
 let sec = null;
 const SEC_LEVEL = {
+  test: ["Test", "c-quiet"],
   high: ["Serious", "c-blocked"],
   medium: ["Watch", "c-follow"],
   low: ["Noted", "c-quiet"],
@@ -1156,19 +1157,87 @@ const SEC_WHY = {
   test: "Test"
 };
 const SEC_SCOPE = { signin: "Signing in paused", app: "App paused (can still sign in)", "": "Fully paused" };
+let secTimer = 0;
+const onShield = () => (location.hash.slice(1) || "") === "security";
+/* Draws the page again, keeping what's open and where you are on it. */
+function drawSecurity() {
+  const open = !!document.querySelector(".sec-tests[open]");
+  const y = scrollY;
+  main.innerHTML = securityHTML(sec);
+  if (open) {
+    const d = document.querySelector(".sec-tests");
+    if (d) d.open = true;
+  }
+  bindSecurityTab();
+  scrollTo(0, y);
+}
 async function securityTab() {
   main.innerHTML = sec ? securityHTML(sec) : `<h1>ScamSense Shield</h1><p class="muted">Loading…</p>`;
   bindSecurityTab();
   try {
     sec = await api({ action: "security" });
-    if ((location.hash.slice(1) || "") === "security") {
-      main.innerHTML = securityHTML(sec);
-      bindSecurityTab();
-    }
+    if (onShield()) drawSecurity();
     setSecBadge(sec);
   } catch (e) {
-    if (e.message) main.innerHTML = `<h1>Security</h1><p class="err">${esc(e.message)}</p>`;
+    if (e.message) main.innerHTML = `<h1>ScamSense Shield</h1><p class="err">${esc(e.message)}</p>`;
   }
+  // Live: check again every 15 seconds while this page is open.
+  clearInterval(secTimer);
+  secTimer = setInterval(async () => {
+    if (!onShield()) return clearInterval(secTimer);
+    if (document.hidden || document.querySelector("#sectest[disabled], #secsim[disabled]")) return;
+    try {
+      const fresh = await api({ action: "security" });
+      const changed =
+        JSON.stringify(fresh.events.slice(0, 5)) !== JSON.stringify((sec.events || []).slice(0, 5));
+      sec = fresh;
+      setSecBadge(sec);
+      if (changed && onShield()) drawSecurity();
+    } catch (e) {}
+  }, 15000);
+}
+/* The live map: every attack with a location in the last 7 days. Red = serious, amber = to watch,
+   blue = a TEST you simulated. Dots from the last 10 minutes pulse. */
+const MAP_PLACES = [
+  ["lagos", "Lagos, Nigeria"],
+  ["moscow", "Moscow, Russia"],
+  ["saopaulo", "São Paulo, Brazil"],
+  ["mumbai", "Mumbai, India"],
+  ["bucharest", "Bucharest, Romania"],
+  ["manila", "Manila, Philippines"],
+  ["kingston", "Kingston, Jamaica"],
+  ["tulsa", "Tulsa, Oklahoma"]
+];
+function shieldMapHTML(s, canAct) {
+  const since = Date.now() - 7 * 864e5;
+  const seen = {};
+  const dots = (s.events || [])
+    .filter(e => e.map && e.map.ll && Date.parse(e.t) > since)
+    .filter(e => {
+      const k = e.map.w + "|" + e.level;
+      if (seen[k]) return false;
+      return (seen[k] = true);
+    })
+    .slice(0, 120)
+    .reverse()
+    .map(e => {
+      const x = ((e.map.ll[1] + 180) / 360) * 1000;
+      const y = ((90 - e.map.ll[0]) / 180) * 500;
+      const cls = e.level === "test" ? "d-test" : e.level === "high" ? "d-high" : "d-med";
+      const fresh = Date.now() - Date.parse(e.t) < 10 * 60000;
+      return `<g class="mdot ${cls}${fresh ? " d-new" : ""}"><title>${esc(e.what)} · ${esc(e.map.w)} · ${esc(when(e.t))}</title>${fresh ? `<circle class="ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/>` : ""}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6"/></g>`;
+    })
+    .join("");
+  const places = Object.keys(seen).length;
+  return `<section class="card shmap-card"><h2>Live attack map</h2>
+    <div class="shmap"><img src="img/world-land.svg" alt=""><svg viewBox="0 0 1000 500" role="img" aria-label="${places} places attacks came from in the last 7 days">${dots}</svg></div>
+    <p class="muted small shmap-key"><span class="k k-high"></span>Serious <span class="k k-med"></span>To watch <span class="k k-test"></span>Test${places ? "" : " · No attacks with a location yet. Locations appear once the front door is set up."}</p>
+    ${
+      canAct
+        ? `<div class="sec-actions"><label class="sim-pick">Simulate from <select id="simplace">${MAP_PLACES.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select></label><button class="btn" id="secsim">Simulate an attack</button></div><p class="muted small">A simulation is marked TEST everywhere and never counts as a real attack.</p>`
+        : ""
+    }
+  </section>`;
 }
 function setSecBadge(s) {
   const b = $("secbadge");
@@ -1201,7 +1270,7 @@ function securityHTML(s) {
       ? `<ul class="feed">${blocks
           .map(
             b =>
-              `<li><span class="fi" aria-hidden="true">${b.kind === "acct" ? "👤" : "📵"}</span><span class="fl"><b>${b.kind === "acct" ? "Account " + esc(b.id) : "Device " + esc(String(b.id).slice(0, 14)) + "…"}</b> ${esc(SEC_WHY[b.why] || b.why || "")}<small>${b.kind === "acct" ? "Signing in paused" : esc(SEC_SCOPE[b.scope || ""])} · until ${when(b.until)}</small></span>${
+              `<li><span class="fi" aria-hidden="true">${b.kind === "acct" ? "👤" : b.kind === "ip" ? "🌐" : "📵"}</span><span class="fl"><b>${b.kind === "acct" ? "Account " + esc(b.id) : (b.kind === "ip" ? "Connection " : "Device ") + esc(String(b.id).slice(0, 14)) + "…"}</b> ${esc(SEC_WHY[b.why] || b.why || "")}<small>${b.kind === "acct" ? "Signing in paused" : esc(SEC_SCOPE[b.scope || ""])} · until ${when(b.until)}</small></span>${
                 s.role !== "viewer"
                   ? `<button class="btn sm" data-unblock="${esc(b.kind)}|${esc(b.id)}">Unblock</button>`
                   : ""
@@ -1259,7 +1328,7 @@ function securityHTML(s) {
     <div class="stat"><b>${blocks.length}</b><span>Paused right now</span></div>
     <div class="stat"><b>${t ? t.passed + "/" + t.total : "—"}</b><span>Attack test</span></div>
   </div>
-  ${testCard}${blockCard}${campCard}${sealCard}${evCard}`;
+  ${shieldMapHTML(s, s.role !== "viewer")}${testCard}${blockCard}${campCard}${sealCard}${evCard}`;
 }
 const campLabel = k =>
   k.charAt(0) === "@"
@@ -1322,6 +1391,21 @@ function shieldReport(s) {
   win.document.close();
 }
 function bindSecurityTab() {
+  const sim = $("secsim");
+  if (sim)
+    sim.onclick = async () => {
+      sim.disabled = true;
+      sim.textContent = "Simulating…";
+      try {
+        sec = await api({ action: "sec_simulate", place: $("simplace").value });
+        drawSecurity();
+        toast("Simulated attack added. Watch the map.");
+      } catch (e) {
+        sim.disabled = false;
+        sim.textContent = "Simulate an attack";
+        if (e.message) toast(e.message);
+      }
+    };
   const rp = $("secreport");
   if (rp) rp.onclick = () => sec && shieldReport(sec);
   const t = $("sectest");
@@ -1516,9 +1600,48 @@ function demoSecurity(d, body) {
     };
   }
   const s = demoSecurity.s;
+  if (!s.mapped) {
+    s.mapped = true;
+    const spots = [
+      { w: "Lagos, Nigeria", ll: [6.45, 3.4] },
+      { w: "Bucharest, Romania", ll: [44.43, 26.1] },
+      null,
+      { w: "Moscow, Russia", ll: [55.76, 37.62] },
+      { w: "Manila, Philippines", ll: [14.6, 120.98] },
+      { w: "Dallas, Texas", ll: [32.78, -96.8] }
+    ];
+    s.events.forEach((e, i) => spots[i] && (e.map = spots[i]));
+    s.blocks.push({
+      kind: "ip",
+      id: "a91f03c27b5e44d0",
+      why: "trap",
+      scope: "",
+      until: new Date(Date.now() + 20 * 3600e3).toISOString()
+    });
+  }
   if (body.action === "sec_unblock")
     s.blocks = s.blocks.filter(b => !(b.kind === body.kind && b.id === body.id));
   if (body.action === "sec_test") s.test.at = new Date().toISOString();
+  if (body.action === "sec_simulate") {
+    const pos = {
+      lagos: [6.45, 3.4, "Lagos, Nigeria"],
+      moscow: [55.76, 37.62, "Moscow, Russia"],
+      saopaulo: [-23.55, -46.63, "Sao Paulo, Brazil"],
+      mumbai: [19.08, 72.88, "Mumbai, India"],
+      bucharest: [44.43, 26.1, "Bucharest, Romania"],
+      manila: [14.6, 120.98, "Manila, Philippines"],
+      kingston: [18.02, -76.8, "Kingston, Jamaica"],
+      tulsa: [36.15, -95.99, "Tulsa, Oklahoma"]
+    }[body.place] || [6.45, 3.4, "Lagos, Nigeria"];
+    s.events.unshift({
+      t: new Date().toISOString(),
+      level: "test",
+      what: "TEST: Someone kept guessing passwords or codes",
+      details: "simulated attack from " + pos[2] + " (for a demo)",
+      did: "simulated, not real",
+      map: { w: pos[2], ll: [pos[0], pos[1]] }
+    });
+  }
   return s;
 }
 

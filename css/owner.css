@@ -1442,3 +1442,21 @@ button.kind:focus-visible {
 .attack-id { display: inline-block; font-size: 12px; color: var(--muted); border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; margin-left: 4px; }
 .sec-h3 { font-size: 15px; margin: 14px 0 4px; }
 .sec-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+/* Shield live map */
+.shmap { position: relative; width: 100%; aspect-ratio: 2 / 1; border-radius: 14px; overflow: hidden; background: radial-gradient(ellipse at center, rgba(70, 110, 180, 0.16), rgba(20, 33, 61, 0.05)); border: 1px solid var(--line, #E3E5EA); }
+.shmap img, .shmap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mdot circle { stroke: #fff; stroke-width: 1.5; }
+.d-high circle { fill: #E5484D; }
+.d-med circle { fill: #F5A524; }
+.d-test circle { fill: #3E8BFF; }
+.mdot .ring { fill: none; stroke-width: 3; animation: shpulse 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.d-high .ring { stroke: #E5484D; }
+.d-med .ring { stroke: #F5A524; }
+.d-test .ring { stroke: #3E8BFF; }
+@keyframes shpulse { from { transform: scale(1); opacity: 0.9; } to { transform: scale(3.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mdot .ring { animation: none; } }
+.shmap-key .k { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: -1px; }
+.shmap-key .k:first-child { margin-left: 0; }
+.k-high { background: #E5484D; } .k-med { background: #F5A524; } .k-test { background: #3E8BFF; }
+.sim-pick { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.sim-pick select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, #D7DAE0); background: inherit; color: inherit; }
