@@ -34,8 +34,14 @@
     try {
       r = await original(DOOR, opts);
     } catch (e) {
-      markDown(); // the door isn't reachable: go straight to the server
-      return original(url, opts);
+      // One quick retry first: a short network hiccup shouldn't send anyone around the door.
+      try {
+        await new Promise(ok => setTimeout(ok, 900));
+        r = await original(DOOR, opts);
+      } catch (e2) {
+        markDown(); // the door really isn't reachable: go straight to the server
+        return original(url, opts);
+      }
     }
     // Not set up (404/503) or switched off: go straight to the server. Shield's answers (403, 429) stay.
     if (r.status === 404 || r.status === 503 || r.status === 500) {

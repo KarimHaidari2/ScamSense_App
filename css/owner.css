@@ -1594,3 +1594,8 @@ details.fold[open] > summary .fold-chev { transform: rotate(90deg); }
 @media (max-width: 600px) { .fold-badge { display: none; } details.fold > summary.fold-h { padding: 14px 16px; } .fold-body { padding: 0 16px 16px; } }
 @media (prefers-reduced-motion: reduce) { .fold-chev { transition: none; } }
 .cols > details.fold { align-self: start; }
+.doorline { margin: 2px 0 6px; font-size: 14px; font-weight: 700; }
+.doorline.on { color: #1f7a3e; }
+.doorline.off { color: #b42318; }
+.doorline .muted { font-weight: 400; display: block; }
+@media (prefers-color-scheme: dark) { .doorline.on { color: #46c98d; } .doorline.off { color: #ff8a7e; } }

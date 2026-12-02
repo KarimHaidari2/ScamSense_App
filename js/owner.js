@@ -1285,6 +1285,15 @@ const MAP_PLACES = [
   ["tulsa", "Tulsa, Oklahoma"]
 ];
 /* ----- Scam Radar: scams caught for everyone, by kind and state (never what they said) ----- */
+/* The front-door line: every request must come through our front door (so every request has a location). */
+function doorLineHTML(s, canAct) {
+  const d = s.door;
+  if (!d) return "";
+  if (!d.connected) return `<p class="doorline off">Front door: not connected yet</p>`;
+  return d.required
+    ? `<p class="doorline on">🛡 Front door: required for every request ✓ <span class="muted small">Every request has a location. Anything that skips it is refused.</span>${canAct ? ` <button class="linkbtn" data-door="0">Switch off</button>` : ""}</p>`
+    : `<p class="doorline off">Front door: not required. Requests that skip it have no location.${canAct ? ` <button class="btn" data-door="1">Require it</button>` : ""}</p>`;
+}
 /* ----- Shield Score and Lockdown (top of the Shield page) ----- */
 function shieldTopHTML(s) {
   const sc = s.score;
@@ -1295,7 +1304,7 @@ function shieldTopHTML(s) {
     : "";
   return `<section class="card shield-top">
     ${ring}
-    <div class="st-text"><h2>Shield Score</h2><p class="muted small">${
+    <div class="st-text"><h2>Shield Score</h2>${doorLineHTML(s, canAct)}<p class="muted small">${
       sc && sc.why.length
         ? "Points lost: " + esc(sc.why.join(" · "))
         : "Every defense is in place and proven by the weekly attack test. The score drops if an attack gets through, a health check fails, the security log is changed, or the front door is off."
@@ -1705,6 +1714,20 @@ function foldShield() {
 let sec_ = null;
 function bindSecurityTab() {
   sec_ = sec;
+  main.querySelectorAll("[data-door]").forEach(
+    b =>
+      (b.onclick = async () => {
+        b.disabled = true;
+        try {
+          sec = await api({ action: "sec_door", on: b.dataset.door === "1", by: data && data.owner });
+          drawSecurity();
+          toast(b.dataset.door === "1" ? "Front door is required again." : "Front door requirement is off.");
+        } catch (e) {
+          b.disabled = false;
+          if (e.message) toast(e.message);
+        }
+      })
+  );
   if (sec) foldShield();
   main.querySelectorAll("[data-explain]").forEach(
     b =>
@@ -1982,6 +2005,7 @@ function demoSecurity(d, body) {
       ],
       seal: { ok: true, rows: 41, changed: [], missing: 0 },
       score: { score: 96, grade: "Excellent", why: [] },
+      door: { connected: true, required: true },
       lockdown: null,
       incidents: [
         {
@@ -2119,6 +2143,7 @@ function demoSecurity(d, body) {
   if (body.action === "sec_unblock")
     s.blocks = s.blocks.filter(b => !(b.kind === body.kind && b.id === body.id));
   if (body.action === "sec_test") s.test.at = new Date().toISOString();
+  if (body.action === "sec_door") s.door.required = !!body.on;
   if (body.action === "sec_explain")
     return {
       ok: true,

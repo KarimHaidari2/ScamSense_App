@@ -63,6 +63,8 @@ function doPost(e) {
     if (!req || typeof req !== "object" || Array.isArray(req)) return json({ error: "Bad request." });
     SH_DOORBLOCK = null;
     shieldDoor(req); // 20c. Where the visitor is, from our front door (signed), if they came through it
+    const skipped = shieldDoorRequired(req); // no skipping the front door
+    if (skipped) return json(skipped);
     const stop = shieldGate(req, raw); // 20. Shield: ScamSense's own firewall
     if (stop) return json(stop);
     if (isBlocked(req.uid)) return json(BLOCKED);
@@ -5209,6 +5211,7 @@ function shieldOwner(role, req) {
       radar: radarOwner(),
       live: shieldLiveData(true),
       lockdown: shieldLockdown(),
+      door: { connected: !!doorSecret(), required: doorRequiredOn() },
       incidents: shieldIncidents(events),
       score: shieldScore(JSON.parse(shieldProps().getProperty("SHIELD_TEST") || "null"), shieldVerifyLog())
     };
@@ -5247,6 +5250,22 @@ function shieldOwner(role, req) {
           })
       : [];
     return shieldExplain(shieldIncidents(evs).find(x => x.key === String(req.key || "")));
+  }
+  if (a === "sec_door") {
+    if (role !== "owner" && role !== "admin") return { error: "Only the owner or an admin can do this." };
+    shieldProps().setProperty("DOOR_REQUIRED", req.on ? "on" : "off");
+    shieldLog(
+      req.on ? "info" : "medium",
+      req.on ? "Front door required again" : "Front door requirement switched off",
+      SH_REQ,
+      {
+        details: "by " + (req.by || "the team"),
+        action: req.on
+          ? "every request needs the front door"
+          : "direct requests allowed (no location for them)"
+      }
+    );
+    return shieldOwner(role, { action: "security" });
   }
   if (a === "sec_lockdown") {
     if (role !== "owner" && role !== "admin") return { error: "Only the owner or an admin can do this." };
@@ -5698,6 +5717,16 @@ function shieldSelfTest() {
       const lagos = inc.find(i => i.where === "Lagos, Nigeria");
       return inc.length === 2 && lagos && lagos.tries === 3 && lagos.level === "high";
     });
+    run("Requests that skip the front door are refused", () => {
+      if (!doorRequiredOn()) return { passed: true, note: "front door not required right now" };
+      SH_TEST_DOOR = true;
+      try {
+        const r = post({ mode: "register", uid: rnd(), name: "x" });
+        return !!r.door && !r.ok;
+      } finally {
+        SH_TEST_DOOR = false;
+      }
+    });
     run("A changed security log row is detected", () => {
       const row = [new Date(0), "high", "Test", "dev", "", "", "details", "blocked"];
       const make = r => shieldSign(sealText(1, sealSec(r[0]), r.slice(1)));
@@ -5781,6 +5810,7 @@ const SHIELD_ATTACK = {
   "A scam reaching several people becomes a campaign": "T1566 Phishing",
   "One person's scam alone isn't called a campaign": "T1566 Phishing (no false alarm)",
   "A changed security log row is detected": "T1070 Indicator Removal",
+  "Requests that skip the front door are refused": "T1090 Proxy (bypassing the front door)",
   "Lockdown pauses new accounts and password resets": "Response: emergency Lockdown",
   "Lockdown makes Shield twice as strict": "Response: emergency Lockdown",
   "An attacker's steps are tied into one incident": "Detection: event correlation",
@@ -7242,6 +7272,9 @@ function shieldScore(test, seal) {
   if (!doorSecret()) {
     score -= 10;
     why.push("the front door (location and IP blocking) isn't connected");
+  } else if (!doorRequiredOn()) {
+    score -= 6;
+    why.push("requests can skip the front door (no location for them)");
   }
   score = Math.max(0, score);
   return {
@@ -7290,6 +7323,61 @@ function shieldExplain(incident) {
     .slice(0, 2500);
   c.put(ck, text, 6 * 3600);
   return { ok: true, text };
+}
+
+/* ----- Front door required: no blind spots -----
+   Once the front door is connected (DOOR_SECRET), every request must come through it, so every request
+   has a location and can be blocked by connection. A request that skips it is refused and logged, and a
+   device that keeps doing it is blocked. Safety valve: if the door itself is down, the server checks it
+   right away (cached 2 minutes), lets the apps through so ScamSense keeps working, and alerts the owner.
+   The owner can switch the requirement off on the Shield page (Script Property DOOR_REQUIRED = "off"). */
+const DOOR_URL = "https://scamsense-514006.appspot.com/";
+let SH_TEST_DOOR = false; // the weekly test checks this rule on purpose
+const doorRequiredOn = () => !!doorSecret() && shieldProps().getProperty("DOOR_REQUIRED") !== "off";
+function doorHealthy() {
+  const c = CacheService.getScriptCache();
+  const hit = c.get("door:health");
+  if (hit) return hit === "up";
+  let up = false;
+  try {
+    const r = UrlFetchApp.fetch(DOOR_URL, { muteHttpExceptions: true, followRedirects: true });
+    up = r.getResponseCode() === 200 && /"ready":\s*true/.test(r.getContentText());
+  } catch (e) {}
+  c.put("door:health", up ? "up" : "down", 120);
+  if (!up && !c.get("door:downalert")) {
+    c.put("door:downalert", "1", 3600);
+    shieldLog("high", "The front door is down", SH_REQ, {
+      details:
+        DOOR_URL + " didn't answer, so the apps are talking to the server directly (no location for now)",
+      action: "let the apps through, owner alerted"
+    });
+  }
+  return up;
+}
+function shieldDoorRequired(req) {
+  if (SH_GEO || !doorRequiredOn()) return null; // came through the door, or not required
+  if (SHIELD_TESTING && !SH_TEST_DOOR) return null; // the weekly test's other attacks run without the door
+  if (!SH_TEST_DOOR && !doorHealthy()) return null; // safety valve: the door is down, keep ScamSense working
+  SH_REQ = req;
+  const dev = shieldDevice(req);
+  const n = shieldCount("nodoor", dev, 60);
+  if (n === 1)
+    shieldLog("medium", "Request skipped the front door", req, {
+      details: "mode " + cleanText(req.mode, 20) + ", sent straight to the server",
+      action: "refused"
+    });
+  if (n === SHIELD.FORGED) {
+    shieldBlock("dev", dev, SHIELD.BLOCK_LONG_MIN, "skipped the front door");
+    shieldLog("high", "One device kept skipping the front door", req, {
+      details: n + " times in an hour",
+      action: "device blocked 24 h"
+    });
+  }
+  return {
+    error: "Please close ScamSense and open it again to get the newest version.",
+    shield: true,
+    door: true
+  };
 }
 
 /* ===== 19. SCAM RULES (generated by mahi-server/sync-rules.py from js/02-scam-rules.js; don't edit here) ===== */
