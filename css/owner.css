@@ -1490,3 +1490,26 @@ button.kind:focus-visible {
 .radar-kinds { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 6px; }
 .radar-kinds span { font-weight: 800; margin-left: 4px; }
 .radar-kinds small { display: block; color: var(--muted); }
+/* Attack map, dotted (shared drawing in js/shield-map.js) */
+.shmap { aspect-ratio: 1000 / 392; background: radial-gradient(ellipse at 50% 45%, #1b2a4f 0%, #0d1529 80%); border-color: #22304f; }
+.shmap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shmap .arc { fill: none; stroke-width: 1.6; stroke-opacity: 0.5; stroke-dasharray: 100; }
+.shmap .arc.lv-high { stroke: #ff5a5f; } .shmap .arc.lv-med { stroke: #f5a524; } .shmap .arc.lv-test { stroke: #4c9aff; stroke-dasharray: 3 3; }
+.shmap .arc.arc-new { stroke-opacity: 0.95; stroke-width: 2.2; animation: shdraw 2.4s ease-out infinite; }
+@keyframes shdraw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.shmap .shot { display: none; }
+.shmap .pt { cursor: pointer; outline: none; }
+.shmap .pt .hit { fill: transparent; }
+.shmap .pt .core { r: 5.5; stroke: #0b1222; stroke-width: 1.5; }
+.shmap .pt.lv-high .core { fill: #ff5a5f; } .shmap .pt.lv-med .core { fill: #f5a524; } .shmap .pt.lv-test .core { fill: #4c9aff; }
+.shmap .pt:hover .core, .shmap .pt:focus-visible .core { r: 8; }
+.shmap .pt:focus-visible .hit { stroke: #fff; stroke-width: 2; }
+.shmap .pt .ring { fill: none; stroke-width: 2.5; animation: shpulse 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.shmap .pt.lv-high .ring { stroke: #ff5a5f; } .shmap .pt.lv-med .ring { stroke: #f5a524; } .shmap .pt.lv-test .ring { stroke: #4c9aff; }
+.shmap .pt text, .shmap .home-pt text { font: 700 15px var(--body); fill: #eef2fa; paint-order: stroke; stroke: #0b1222; stroke-width: 3px; pointer-events: none; }
+.shmap .home-pt .core { fill: #3ccf8e; stroke: #0b1222; stroke-width: 1.5; }
+.shmap .home-pt .ring { fill: none; stroke: #3ccf8e; stroke-width: 2; animation: shpulse 2.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.shmap .home-pt text { fill: #3ccf8e; font-size: 16px; }
+@media (max-width: 700px) { .shmap .pt text, .shmap .home-pt text { font-size: 24px; } .shmap .pt .core { r: 8; } }
+@media (prefers-reduced-motion: reduce) { .shmap .arc.arc-new, .shmap .pt .ring, .shmap .home-pt .ring { animation: none; } }
+.shmap image, .amap image, .usmap image { pointer-events: none; }

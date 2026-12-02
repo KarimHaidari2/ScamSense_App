@@ -6312,42 +6312,68 @@ function shieldLive() {
     at: new Date().toISOString(),
     events: [],
     week: { stopped: 0, serious: 0, tests: 0 },
-    places: 0
+    places: 0,
+    today: 0,
+    days: [0, 0, 0, 0, 0, 0, 0], // attacks stopped per day, oldest first; the last one is today
+    countries: [],
+    kinds: []
   };
   if (sh && sh.getLastRow() > 1) {
-    const n = Math.min(600, sh.getLastRow() - 1);
+    const n = Math.min(800, sh.getLastRow() - 1);
     const since = Date.now() - 7 * 864e5;
+    const dayStart = new Date();
+    dayStart.setHours(0, 0, 0, 0);
     const rows = sh
       .getRange(sh.getLastRow() - n + 1, 1, n, SHIELD.SEC_COLS.length)
       .getValues()
       .reverse();
-    const places = {};
+    const places = {},
+      countries = {},
+      kinds = {};
     rows.forEach(r => {
       const t = new Date(r[0]).getTime();
       if (!(t > since)) return;
       const lv = String(r[1]);
-      if (lv === "high" || lv === "medium") out.week.stopped++;
-      if (lv === "high") out.week.serious++;
-      if (lv === "test") out.week.tests++;
+      const real = lv === "high" || lv === "medium";
       let m = null;
       try {
         m = r[9] ? JSON.parse(r[9]) : null;
       } catch (e) {}
+      const kind = String(r[2]).replace(/:.*$/, "").slice(0, 80); // the kind of attack only
+      if (real) {
+        out.week.stopped++;
+        if (lv === "high") out.week.serious++;
+        if (t >= dayStart.getTime()) out.today++;
+        const ago = Math.floor((dayStart.getTime() + 864e5 - 1 - t) / 864e5);
+        if (ago >= 0 && ago < 7) out.days[6 - ago]++;
+        kinds[kind] = (kinds[kind] || 0) + 1;
+        if (m && m.c) countries[m.c] = (countries[m.c] || 0) + 1;
+      }
+      if (lv === "test") out.week.tests++;
       if (m && m.w) places[m.w] = 1;
-      if (out.events.length < 40 && (lv === "high" || lv === "medium" || lv === "test"))
+      if (out.events.length < 40 && (real || lv === "test"))
         out.events.push({
           t: new Date(t).toISOString(),
-          what: String(r[2]).replace(/:.*$/, "").slice(0, 80), // the kind of attack only
+          what: kind,
           did: String(r[7])
             .replace(/[^\w\s,.()·-]/g, "")
             .slice(0, 80),
           where: m ? m.w : "",
           ll: m && m.ll ? [Math.round(m.ll[0] * 10) / 10, Math.round(m.ll[1] * 10) / 10] : null,
+          c: m && m.c ? String(m.c).slice(0, 2) : "",
           test: lv === "test",
           level: lv
         });
     });
     out.places = Object.keys(places).length;
+    out.countries = Object.keys(countries)
+      .sort((a, b) => countries[b] - countries[a])
+      .slice(0, 6)
+      .map(k => ({ c: k, name: COUNTRY[k] || k, n: countries[k] }));
+    out.kinds = Object.keys(kinds)
+      .sort((a, b) => kinds[b] - kinds[a])
+      .slice(0, 5)
+      .map(k => ({ name: k, n: kinds[k] }));
   }
   const t = JSON.parse(shieldProps().getProperty("SHIELD_TEST") || "null");
   if (t) out.test = { at: t.at, passed: t.passed, total: t.total };

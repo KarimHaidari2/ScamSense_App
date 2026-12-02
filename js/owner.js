@@ -1272,20 +1272,19 @@ function shieldMapHTML(s, canAct) {
     });
   const lvl = g =>
     g.events.some(e => e.level === "high") ? "high" : g.events[0].level === "test" ? "test" : "med";
-  const dots = mapGroups
-    .map((g, i) => {
-      const x = (((g.ll[1] + 180) / 360) * 1000).toFixed(1);
-      const y = (((90 - g.ll[0]) / 180) * 500).toFixed(1);
-      const cls = "d-" + lvl(g);
-      const fresh = Date.now() - Date.parse(g.events[0].t) < 10 * 60000;
-      const label = `${g.place}: ${g.events.length} ${g.events.length === 1 ? "event" : "events"}. Open details.`;
-      return `<g class="mdot ${cls}" data-g="${i}" tabindex="0" role="button" aria-label="${esc(label)}">${fresh ? `<circle class="ring" cx="${x}" cy="${y}" r="7"/>` : ""}<circle class="hit" cx="${x}" cy="${y}" r="16"/><circle cx="${x}" cy="${y}" r="6"/>${g.events.length > 1 ? `<text x="${x}" y="${(+y - 11).toFixed(1)}">${g.events.length}</text>` : ""}</g>`;
-    })
-    .reverse()
-    .join("");
+  const inner = attackMapInner(
+    mapGroups.map(g => ({
+      place: g.place,
+      ll: g.ll,
+      level: lvl(g),
+      n: g.events.length,
+      fresh: Date.now() - Date.parse(g.events[0].t) < 10 * 60000
+    })),
+    { clickable: true, labels: 12 }
+  );
   const places = mapGroups.length;
   return `<section class="card shmap-card"><h2>Live attack map</h2>
-    <div class="shmap-wrap"><div class="shmap"><img src="img/world-land.svg" alt=""><svg viewBox="0 0 1000 500" aria-label="${places} places attacks came from in the last 7 days">${dots}</svg></div><div class="mpop" id="mpop" hidden role="dialog" aria-label="Attack details"></div></div>
+    <div class="shmap-wrap"><div class="shmap"><svg viewBox="0 22 1000 392" aria-label="${places} places attacks came from in the last 7 days"><image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>${inner}</svg></div><div class="mpop" id="mpop" hidden role="dialog" aria-label="Attack details"></div></div>
     <p class="muted small shmap-key"><span class="k k-high"></span>Serious <span class="k k-med"></span>To watch <span class="k k-test"></span>Test${places ? " · Click a dot to see what happened there" : " · No attacks with a location yet."}</p>
     ${
       canAct
@@ -1451,7 +1450,7 @@ function openMapCard(i) {
   const pop = $("mpop");
   if (!g || !pop) return;
   const x = ((g.ll[1] + 180) / 360) * 100;
-  const y = ((90 - g.ll[0]) / 180) * 100;
+  const y = ((((90 - g.ll[0]) / 180) * 500 - 22) / 392) * 100; // the map shows y 22 to 414 of 500
   pop.style.left = Math.min(Math.max(x, 18), 82) + "%";
   pop.style.top = y + "%";
   pop.classList.toggle("below", y < 45);
@@ -1472,7 +1471,7 @@ function openMapCard(i) {
   pop.querySelector(".mpop-x").onclick = () => (pop.hidden = true);
 }
 function bindSecurityTab() {
-  main.querySelectorAll(".mdot").forEach(d => {
+  main.querySelectorAll(".shmap .pt").forEach(d => {
     d.onclick = e => {
       e.stopPropagation();
       openMapCard(+d.dataset.g);
