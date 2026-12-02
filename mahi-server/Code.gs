@@ -6638,6 +6638,16 @@ function radarOwner() {
   const kinds = tally(wk, r => r.k),
     kindsBefore = tally(prev, r => r.k);
   const states = tally(wk, r => (isUSA(r.co) ? r.st : ""));
+  const topKinds = st => {
+    const m = tally(
+      wk.filter(r => r.st === st),
+      r => r.k
+    );
+    return Object.keys(m)
+      .sort((a, b) => m[b] - m[a])
+      .slice(0, 3)
+      .map(k => ({ name: SCAM_KINDS[k], n: m[k] }));
+  };
   const chans = tally(wk, r => r.ch);
   return {
     week: wk.length,
@@ -6653,7 +6663,9 @@ function radarOwner() {
         st,
         name: US_STATES[st.toLowerCase()] || st,
         n: states[st],
-        weather: scamWeather(st).level
+        weather: scamWeather(st).level,
+        people: new Set(wk.filter(r => r.st === st).map(r => r.p)).size,
+        kinds: topKinds(st)
       })),
     channels: chans,
     feed: wk

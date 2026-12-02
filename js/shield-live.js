@@ -357,20 +357,7 @@
     $("s-week").textContent = r.week || 0;
     $("s-top").textContent = r.kinds && r.kinds[0] ? cap(r.kinds[0].name) : "–";
     $("s-states").textContent = (r.states || []).length;
-    const max = Math.max(1, ...(r.states || []).map(x => x.n));
-    const svg = $("usdots");
-    svg.querySelectorAll("g").forEach(g => g.remove());
-    svg.insertAdjacentHTML(
-      "beforeend",
-      (r.states || [])
-        .filter(x => US_STATE_LL[x.st])
-        .map(x => {
-          const [cx, cy] = usXY(US_STATE_LL[x.st]);
-          const rad = (1.6 + 3.2 * Math.sqrt(x.n / max)).toFixed(2);
-          return `<g class="rdot wx-${x.weather}"><title>${esc(x.name)}: ${x.n} scams caught this week · Scam Weather ${esc((WX[x.weather] || WX.clear)[1])}</title><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad}"/><text x="${cx.toFixed(1)}" y="${(cy + 0.9).toFixed(1)}">${esc(x.st)}</text></g>`;
-        })
-        .join("")
-    );
+    $("usdots").innerHTML = usMapInner(r.states || []);
     $("s-kinds").innerHTML = (r.kinds || []).length
       ? r.kinds.map(k => `<li><b>${esc(cap(k.name))}</b><span>${k.n}</span></li>`).join("")
       : `<li class="muted">None caught yet this week.</li>`;

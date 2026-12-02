@@ -154,3 +154,12 @@ body { max-width: 1440px; }
 .embed-only { display: none; }
 .embed .embed-only { display: inline; }
 .k-low { background: #7aa2c8; }
+/* Scams caught: real US map */
+.usmap { aspect-ratio: 975 / 610; padding: 10px; box-sizing: border-box; }
+.usmap svg { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); }
+.usmap .st { fill: #1d2944; stroke: var(--bg); stroke-width: 1; }
+.usmap .st.wx-clear { fill: #1f6b4a; } .usmap .st.wx-watch { fill: #8a6520; } .usmap .st.wx-storm { fill: #9e2f33; }
+.usmap .badge circle { stroke: var(--bg); stroke-width: 2; }
+.usmap .badge.wx-clear circle { fill: var(--ok); } .usmap .badge.wx-watch circle { fill: var(--med); } .usmap .badge.wx-storm circle { fill: var(--high); }
+.usmap .badge text { font: 800 13px "Plus Jakarta Sans", sans-serif; fill: var(--bg); text-anchor: middle; }
+.grat { fill: none; stroke: #7c8baa; stroke-opacity: 0.08; stroke-width: 1; }

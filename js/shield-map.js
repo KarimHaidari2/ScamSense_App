@@ -64,7 +64,11 @@ function attackMapInner(groups, opts) {
     })
     .join("");
   const homeMark = `<g class="home-pt"><circle class="ring" cx="${home[0].toFixed(1)}" cy="${home[1].toFixed(1)}" r="7"/><circle class="core" cx="${home[0].toFixed(1)}" cy="${home[1].toFixed(1)}" r="5.5"/><text x="${(home[0] - 9).toFixed(1)}" y="${(home[1] - 9).toFixed(1)}" text-anchor="end">🛡 ${SHIELD_HOME.name}</text></g>`;
-  return `<g class="arcs">${arcs}</g>${homeMark}<g class="pts">${dots}</g><path class="shot" d="" pathLength="100"/>`;
+  let grid = "";
+  for (let lon = -150; lon <= 180; lon += 30) grid += `M${((lon + 180) / 360) * 1000} 0V500`;
+  for (let lat = -60; lat <= 60; lat += 30) grid += `M0 ${((90 - lat) / 180) * 500}H1000`;
+  const defs = `<defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  return `${defs}<path class="grat" d="${grid}"/><g class="arcs" filter="url(#glow)">${arcs}</g>${homeMark}<g class="pts" filter="url(#glow)">${dots}</g><path class="shot" d="" pathLength="100" filter="url(#glow)"/>`;
 }
 /* Plays one "shot" along an arc (for the live replay). */
 function playShot(svg, ll, level) {
@@ -74,4 +78,34 @@ function playShot(svg, ll, level) {
   shot.setAttribute("class", "shot lv-" + level);
   void shot.getBoundingClientRect(); // restart the animation
   shot.classList.add("fly");
+}
+
+/* ----- The US map for Scam Radar: real state outlines (js/us-map.js), shaded by Scam Weather ----- */
+const US_WX_NAME = { storm: "Stormy", watch: "Watch", clear: "Clear" };
+/* states: [{ st, name, n, weather }]. Returns the SVG's inner markup (viewBox 0 0 975 610). */
+function usMapInner(states, opts) {
+  opts = opts || {};
+  if (typeof US_MAP === "undefined") return "";
+  const by = {};
+  (states || []).forEach(x => (by[x.st] = x));
+  const max = Math.max(1, ...(states || []).map(x => x.n));
+  const shapes = Object.keys(US_MAP)
+    .map(k => {
+      const s = by[k];
+      const cls = s ? "st has wx-" + (s.weather || "clear") : "st";
+      const label = s
+        ? `${US_MAP[k].n}: ${s.n} ${s.n === 1 ? "scam" : "scams"} this week, Scam Weather ${US_WX_NAME[s.weather] || "Clear"}`
+        : US_MAP[k].n;
+      return `<path class="${cls}" d="${US_MAP[k].d}" data-st="${k}"${s && opts.clickable ? ` tabindex="0" role="button" aria-label="${mapEsc(label)}"` : ""}><title>${mapEsc(label)}</title></path>`;
+    })
+    .join("");
+  const badges = (states || [])
+    .filter(s => US_MAP[s.st])
+    .map(s => {
+      const [x, y] = US_MAP[s.st].c;
+      const r = 9 + 9 * Math.sqrt(s.n / max);
+      return `<g class="badge wx-${s.weather || "clear"}" data-st="${s.st}"><circle cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text x="${x}" y="${y + 4}">${s.n}</text></g>`;
+    })
+    .join("");
+  return `<g class="states">${shapes}</g><g class="badges">${badges}</g>`;
 }

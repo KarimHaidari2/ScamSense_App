@@ -1280,15 +1280,6 @@ const WX = { clear: ["☀️", "Clear"], watch: ["🌤", "Watch"], storm: ["⛈"
 const CH_ICON = { email: "📧", text: "💬", call: "📞", web: "🌐", link: "🌐" };
 function radarHTML(r) {
   if (!r) return "";
-  const max = Math.max(1, ...r.states.map(x => x.n));
-  const dots = r.states
-    .filter(x => typeof US_STATE_LL !== "undefined" && US_STATE_LL[x.st])
-    .map(x => {
-      const [cx, cy] = usXY(US_STATE_LL[x.st]);
-      const rad = (1.6 + 3.2 * Math.sqrt(x.n / max)).toFixed(2);
-      return `<g class="rdot wx-${x.weather}"><title>${esc(x.name)}: ${x.n} scams this week · ${esc(WX[x.weather][1])}</title><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad}"/><text x="${cx.toFixed(1)}" y="${(cy + 0.9).toFixed(1)}">${esc(x.st)}</text></g>`;
-    })
-    .join("");
   const change = (n, b) =>
     b ? (n > b ? `↑ from ${b}` : n < b ? `↓ from ${b}` : "same as last week") : "new this week";
   const us = r.us || { level: "clear" };
@@ -1299,8 +1290,8 @@ function radarHTML(r) {
       <div class="stat"><b>${r.people}</b><span>People it protected</span></div>
       <div class="stat"><b>${WX[us.level][0]} ${esc(WX[us.level][1])}</b><span>Scam Weather, whole US</span></div>
     </div>
-    <div class="usmap"><svg viewBox="${US_VIEW.x} ${US_VIEW.y} ${US_VIEW.w} ${US_VIEW.h}" role="img" aria-label="Scams caught by state this week"><image href="img/world-land.svg" x="0" y="0" width="1000" height="500"/>${dots}</svg></div>
-    <p class="muted small shmap-key"><span class="k wx-k-storm"></span>Stormy <span class="k wx-k-watch"></span>Watch <span class="k wx-k-clear"></span>Clear · bigger dot = more scams</p>
+    <div class="usmap-wrap"><div class="usmap"><svg viewBox="0 0 975 610" aria-label="Scams caught by state this week">${usMapInner(r.states, { clickable: true })}</svg></div><div class="mpop" id="uspop" hidden role="dialog" aria-label="State details"></div></div>
+    <p class="muted small shmap-key"><span class="k wx-k-storm"></span>Stormy <span class="k wx-k-watch"></span>Watch <span class="k wx-k-clear"></span>Clear <span class="k wx-k-none"></span>No scams caught · the number = scams caught this week · click a state</p>
     <div class="radar-cols">
       <div><h3 class="sec-h3">Top scams this week</h3>${
         r.kinds.length
@@ -1354,7 +1345,7 @@ function shieldMapHTML(s, canAct) {
   const places = mapGroups.length;
   return `<section class="card shmap-card"><h2>Live attack map</h2>
     <div class="shmap-wrap"><div class="shmap"><svg viewBox="0 22 1000 392" aria-label="${places} places attacks came from in the last 7 days"><image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>${inner}</svg></div><div class="mpop" id="mpop" hidden role="dialog" aria-label="Attack details"></div></div>
-    <p class="muted small shmap-key"><span class="k k-high"></span>Serious <span class="k k-med"></span>To watch <span class="k k-test"></span>Test${places ? " · Click a dot to see what happened there" : " · No attacks with a location yet."}</p>
+    <p class="muted small shmap-key"><span class="k k-high"></span>Serious <span class="k k-med"></span>To watch <span class="k k-test"></span>Test <span class="k k-low"></span>Noted (a wrong sign-in try)${places ? " · Click a dot to see what happened there" : " · No attacks with a location yet."}</p>
     ${
       canAct
         ? `<div class="sec-actions"><label class="sim-pick">Simulate from <select id="simplace">${MAP_PLACES.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select></label><button class="btn" id="secsim">Simulate an attack</button></div><p class="muted small">A simulation is marked TEST everywhere and never counts as a real attack.</p>`
@@ -1540,7 +1531,40 @@ function openMapCard(i) {
   pop.hidden = false;
   pop.querySelector(".mpop-x").onclick = () => (pop.hidden = true);
 }
+/* The card that opens when you click a state on the Scam Radar map. */
+function openStateCard(st) {
+  const r = sec && sec.radar;
+  const x = r && r.states.find(s => s.st === st);
+  const pop = $("uspop");
+  if (!pop || typeof US_MAP === "undefined" || !US_MAP[st]) return;
+  const [cx, cy] = US_MAP[st].c;
+  pop.style.left = Math.min(Math.max((cx / 975) * 100, 18), 82) + "%";
+  pop.style.top = (cy / 610) * 100 + "%";
+  pop.classList.toggle("below", cy < 280);
+  const w = x ? WX[x.weather] || WX.clear : null;
+  pop.innerHTML = `<button class="mpop-x" aria-label="Close">×</button><b class="mpop-place">📍 ${esc(US_MAP[st].n)}</b>${
+    x
+      ? `<small class="muted">${x.n} ${x.n === 1 ? "scam" : "scams"} caught this week · ${x.people || "?"} ${x.people === 1 ? "person" : "people"} protected · Scam Weather ${w[0]} ${esc(w[1])}</small><ul>${(x.kinds || []).map(k => `<li><b>${esc(capFirst(k.name || "scam"))}</b> <small>${k.n} this week</small></li>`).join("")}</ul>`
+      : `<small class="muted">No scams caught here this week.</small>`
+  }`;
+  pop.hidden = false;
+  pop.querySelector(".mpop-x").onclick = () => (pop.hidden = true);
+}
 function bindSecurityTab() {
+  main.querySelectorAll(".usmap .st, .usmap .badge").forEach(el => {
+    el.onclick = e => {
+      e.stopPropagation();
+      openStateCard(el.dataset.st);
+    };
+    el.onkeydown = e =>
+      (e.key === "Enter" || e.key === " ") && (e.preventDefault(), openStateCard(el.dataset.st));
+  });
+  const usBox = main.querySelector(".usmap-wrap");
+  if (usBox)
+    usBox.onclick = e => {
+      const pop = $("uspop");
+      if (pop && !pop.contains(e.target)) pop.hidden = true;
+    };
   main.querySelectorAll(".shmap .pt").forEach(d => {
     d.onclick = e => {
       e.stopPropagation();
@@ -1774,7 +1798,18 @@ function demoSecurity(d, body) {
           { k: "link", name: "fake link (phishing)", n: 6, before: 0 }
         ],
         states: [
-          { st: "OK", name: "Oklahoma", n: 19, weather: "storm" },
+          {
+            st: "OK",
+            name: "Oklahoma",
+            n: 19,
+            weather: "storm",
+            people: 6,
+            kinds: [
+              { name: "fake toll or delivery scam", n: 11 },
+              { name: "tech support scam", n: 5 },
+              { name: "family emergency scam", n: 3 }
+            ]
+          },
           { st: "TX", name: "Texas", n: 14, weather: "watch" },
           { st: "IL", name: "Illinois", n: 11, weather: "watch" },
           { st: "FL", name: "Florida", n: 8, weather: "watch" },

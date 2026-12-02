@@ -1522,3 +1522,20 @@ button.kind:focus-visible {
 .live-top .btn { margin-left: auto; }
 .liveframe { width: 100%; height: calc(100vh - 170px); min-height: 640px; border: 1px solid var(--line); border-radius: 16px; background: #0b1222; display: block; }
 .liveframe:fullscreen { border: 0; border-radius: 0; height: 100vh; }
+/* Scam Radar: real US map */
+.usmap-wrap { position: relative; }
+.usmap { aspect-ratio: 975 / 610; background: radial-gradient(ellipse at 50% 40%, #1b2a4f 0%, #0d1529 85%); border-color: #22304f; padding: 10px; box-sizing: border-box; }
+.usmap svg { width: 100%; height: 100%; display: block; }
+.usmap .st { fill: #24324f; stroke: #0d1529; stroke-width: 1; transition: fill 0.2s, filter 0.2s; }
+.usmap .st.has { cursor: pointer; outline: none; }
+.usmap .st.wx-clear { fill: #1f6b4a; } .usmap .st.wx-watch { fill: #8a6520; } .usmap .st.wx-storm { fill: #9e2f33; }
+.usmap .st.has:hover, .usmap .st.has:focus-visible { filter: brightness(1.35); stroke: #fff; stroke-width: 1.5; }
+.usmap .badge { cursor: pointer; }
+.usmap .badge circle { stroke: #0d1529; stroke-width: 2; }
+.usmap .badge.wx-clear circle { fill: #3ccf8e; } .usmap .badge.wx-watch circle { fill: #f5a524; } .usmap .badge.wx-storm circle { fill: #ff5a5f; }
+.usmap .badge text { font: 800 13px var(--display); fill: #0b1222; text-anchor: middle; pointer-events: none; }
+.wx-k-none { background: #24324f; }
+.wx-k-clear { background: #3ccf8e; } .wx-k-watch { background: #f5a524; } .wx-k-storm { background: #ff5a5f; }
+/* attack map polish */
+.shmap .grat { fill: none; stroke: #7c8baa; stroke-opacity: 0.08; stroke-width: 1; }
+.k-low { background: #7aa2c8; }
