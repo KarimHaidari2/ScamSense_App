@@ -551,6 +551,7 @@ function route() {
       costs: costsTab,
       log: logTab,
       security: securityTab,
+      live: liveTab,
       team: teamTab
     })[tab] || overview
   )(decodeURIComponent(arg || ""));
@@ -1141,6 +1142,7 @@ function logTab() {
    Every attack Shield stopped, who is paused right now (with Unblock), and the weekly attack test. */
 let sec = null;
 const SEC_LEVEL = {
+  low: ["Noted", "c-quiet"],
   test: ["Test", "c-quiet"],
   high: ["Serious", "c-blocked"],
   medium: ["Watch", "c-follow"],
@@ -1181,10 +1183,29 @@ async function securityTab() {
   } catch (e) {
     if (e.message) main.innerHTML = `<h1>ScamSense Shield</h1><p class="err">${esc(e.message)}</p>`;
   }
-  // Live: check again every 15 seconds while this page is open.
+  startSecPoll();
+}
+/* ----- Live updates (Shield page and the Live view): every 5 seconds, with a notice for anything new ----- */
+let secLastT = 0;
+const onLive = () => (location.hash.slice(1) || "") === "live";
+function noteNewEvents(fresh) {
+  const ev = (fresh && fresh.events) || [];
+  const newest = ev[0] ? Date.parse(ev[0].t) : 0;
+  if (secLastT && newest > secLastT) {
+    const e = ev[0];
+    const icon = e.level === "high" ? "🛑" : e.level === "test" ? "🧪" : e.level === "low" ? "🔑" : "⚠️";
+    const where = e.map && e.map.w ? " · " + e.map.w : "";
+    toast(`${icon} ${String(e.what).replace(/^TEST: /, "Test: ")}${where}`);
+    const nb = ev.filter(x => Date.parse(x.t) > secLastT).length;
+    if (nb > 1) setTimeout(() => toast(`${nb} new Shield events`), 3700);
+  }
+  if (newest) secLastT = Math.max(secLastT, newest);
+}
+function startSecPoll() {
+  if (sec) noteNewEvents(sec);
   clearInterval(secTimer);
   secTimer = setInterval(async () => {
-    if (!onShield()) return clearInterval(secTimer);
+    if (!onShield() && !onLive()) return clearInterval(secTimer);
     if (document.hidden || document.querySelector("#sectest[disabled], #secsim[disabled]")) return;
     try {
       const fresh = await api({ action: "security" });
@@ -1192,9 +1213,51 @@ async function securityTab() {
         JSON.stringify(fresh.events.slice(0, 5)) !== JSON.stringify((sec.events || []).slice(0, 5));
       sec = fresh;
       setSecBadge(sec);
+      noteNewEvents(sec);
       if (changed && onShield()) drawSecurity();
+      if (onLive()) postLive();
     } catch (e) {}
-  }, 15000);
+  }, 5000);
+}
+/* ----- Live: the Shield Live screen inside the Owner app (full screen for a big display) ----- */
+function liveData() {
+  if (!sec || !sec.live) return null;
+  const r = sec.radar;
+  return Object.assign({}, sec.live, {
+    radar: r && {
+      week: r.week,
+      us: r.us,
+      kinds: r.kinds,
+      states: r.states,
+      feed: (r.feed || []).map(f => ({
+        t: f.t,
+        where: f.name || "United States",
+        ch: f.ch,
+        kindName: f.kindName
+      }))
+    }
+  });
+}
+function postLive() {
+  const f = $("liveframe");
+  const d = liveData();
+  if (f && f.contentWindow && d)
+    f.contentWindow.postMessage({ type: "shield-live", data: d }, location.origin);
+}
+async function liveTab() {
+  main.innerHTML = `<div class="live-top"><h1>Live</h1><span class="muted small">Updates every 5 seconds. Wrong sign-in tries show as “Noted”.</span><button class="btn" id="livefull">Full screen</button></div>
+    <iframe id="liveframe" class="liveframe" src="shield-live.html?embed=1${DEMO ? "&demo" : ""}" title="Shield Live"></iframe>`;
+  $("liveframe").onload = postLive;
+  $("livefull").onclick = () => {
+    const f = $("liveframe");
+    (f.requestFullscreen || f.webkitRequestFullscreen || (() => {})).call(f);
+  };
+  try {
+    if (!sec) sec = await api({ action: "security" });
+    setSecBadge(sec);
+    postLive();
+  } catch (e) {}
+  startSecPoll();
 }
 /* The live map: every attack with a location in the last 7 days. Red = serious, amber = to watch,
    blue = a TEST you simulated. Dots from the last 10 minutes pulse. */
@@ -1271,7 +1334,13 @@ function shieldMapHTML(s, canAct) {
       mapGroups[seen[k]].events.push(e);
     });
   const lvl = g =>
-    g.events.some(e => e.level === "high") ? "high" : g.events[0].level === "test" ? "test" : "med";
+    g.events.some(e => e.level === "high")
+      ? "high"
+      : g.events[0].level === "test"
+        ? "test"
+        : g.events.some(e => e.level === "medium")
+          ? "med"
+          : "low";
   const inner = attackMapInner(
     mapGroups.map(g => ({
       place: g.place,

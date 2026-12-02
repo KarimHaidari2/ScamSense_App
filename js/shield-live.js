@@ -9,6 +9,9 @@
   const SERVER =
     "https://script.google.com/macros/s/AKfycbz_Lw2GX89fmcu1Dq2T_ueiPwPD8-JkvKHiCmqDqlkY01GmiR7Cw9wE5iV1GIgUWnZg/exec";
   const DEMO = /[?&]demo\b/.test(location.search);
+  // Inside the Owner app (owner.html → Live): the Owner app sends the data, including every "Noted" try.
+  const EMBED = /[?&]embed=1\b/.test(location.search) && window.parent !== window;
+  if (EMBED) document.documentElement.classList.add("embed");
   const $ = id => document.getElementById(id);
   const esc = s =>
     String(s == null ? "" : s).replace(
@@ -260,13 +263,15 @@
       )
       .join("");
     // (heights are set here, not inline: the page's security policy blocks inline styles)
-    $("a-days").querySelectorAll("i[data-h]").forEach(el => (el.style.height = el.dataset.h + "%"));
+    $("a-days")
+      .querySelectorAll("i[data-h]")
+      .forEach(el => (el.style.height = el.dataset.h + "%"));
     // Map: one place per city (newest first)
     const ev = j.events || [];
     const seen = {};
     const groups = [];
     ev.filter(e => e.ll).forEach(e => {
-      const lv = e.test ? "test" : e.level === "high" ? "high" : "med";
+      const lv = e.test ? "test" : e.level === "high" ? "high" : e.level === "low" ? "low" : "med";
       const k = e.where + "|" + (lv === "test" ? "t" : "r");
       if (k in seen) {
         const g = groups[seen[k]];
@@ -283,14 +288,16 @@
           fresh: Date.now() - Date.parse(e.t) < 10 * 60000
         }) - 1;
     });
-    $("dots").innerHTML = `<image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>` + attackMapInner(groups, { labels: 12 });
+    $("dots").innerHTML =
+      `<image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>` +
+      attackMapInner(groups, { labels: 12 });
     // Feed
     $("feed").innerHTML = ev.length
       ? ev
           .slice(0, 14)
           .map(
             (e, i) =>
-              `<li data-i="${i}" class="${e.test ? "is-test" : e.level === "high" ? "is-high" : ""}"><span class="ic lv-${e.test ? "test" : e.level === "high" ? "high" : "med"}" aria-hidden="true"></span><span class="tx"><b>${esc(e.test ? "Test attack (a demo, not real)" : e.what)}</b><span>${new Date(e.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${e.c ? flagOf(e.c) + " " : ""}${esc(e.where || "Unknown place")} → ScamSense${e.did ? " · " + esc(e.did) : ""}</span></span></li>`
+              `<li data-i="${i}" class="${e.test ? "is-test" : e.level === "high" ? "is-high" : ""}"><span class="ic lv-${e.test ? "test" : e.level === "high" ? "high" : e.level === "low" ? "low" : "med"}" aria-hidden="true"></span><span class="tx"><b>${esc(e.test ? "Test attack (a demo, not real)" : e.what)}</b><span>${new Date(e.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${e.c ? flagOf(e.c) + " " : ""}${esc(e.where || "Unknown place")} → ScamSense${e.did ? " · " + esc(e.did) : ""}</span></span></li>`
           )
           .join("")
       : `<li class="muted">Quiet right now. Shield is watching.</li>`;
@@ -318,7 +325,11 @@
     if (document.hidden || !replayList.length || $("view-attacks").hidden) return;
     const i = replayAt++ % replayList.length;
     const e = replayList[i];
-    playShot($("dots"), e.ll, e.test ? "test" : e.level === "high" ? "high" : "med");
+    playShot(
+      $("dots"),
+      e.ll,
+      e.test ? "test" : e.level === "high" ? "high" : e.level === "low" ? "low" : "med"
+    );
     const items = $("feed").querySelectorAll("li[data-i]");
     items.forEach(li => li.classList.remove("flash"));
     const idx = (window.__ev || []).indexOf(e);
@@ -396,6 +407,19 @@
       if (!$("feed").children.length || /Loading/.test($("feed").textContent))
         $("feed").innerHTML = `<li class="muted">Couldn't reach Shield right now. Trying again soon.</li>`;
     }
+  }
+  if (EMBED) {
+    // Live data from the Owner app. Only messages from this same site are accepted.
+    addEventListener("message", m => {
+      if (m.origin !== location.origin || !m.data || m.data.type !== "shield-live") return;
+      try {
+        window.__ev = m.data.data.events || [];
+        draw(m.data.data);
+        drawScams(m.data.data.radar);
+      } catch (e) {}
+    });
+    if (DEMO) tick();
+    return;
   }
   tick();
   setInterval(() => !document.hidden && tick(), 15000);

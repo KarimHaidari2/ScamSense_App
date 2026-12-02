@@ -1513,3 +1513,12 @@ button.kind:focus-visible {
 @media (max-width: 700px) { .shmap .pt text, .shmap .home-pt text { font-size: 24px; } .shmap .pt .core { r: 8; } }
 @media (prefers-reduced-motion: reduce) { .shmap .arc.arc-new, .shmap .pt .ring, .shmap .home-pt .ring { animation: none; } }
 .shmap image, .amap image, .usmap image { pointer-events: none; }
+.shmap .arc.lv-low { stroke: #7aa2c8; stroke-dasharray: 2 3; }
+.shmap .pt.lv-low .core { fill: #7aa2c8; }
+.shmap .pt.lv-low .ring { stroke: #7aa2c8; }
+/* Live view */
+.live-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.live-top h1 { margin: 0; }
+.live-top .btn { margin-left: auto; }
+.liveframe { width: 100%; height: calc(100vh - 170px); min-height: 640px; border: 1px solid var(--line); border-radius: 16px; background: #0b1222; display: block; }
+.liveframe:fullscreen { border: 0; border-radius: 0; height: 100vh; }

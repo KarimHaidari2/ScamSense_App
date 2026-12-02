@@ -4958,6 +4958,13 @@ function shieldWrongTry(account) {
   const req = SH_REQ || {};
   const dev = shieldDevice(req);
   const nd = shieldCount("guessdev", dev, 15);
+  // Every wrong try shows on the Owner map right away (as "Noted"), until it becomes a real attack.
+  if (nd < SHIELD.GUESS_DEVICE)
+    shieldLog("low", nd === 1 ? "Wrong password or code" : "Wrong password or code, again", req, {
+      account,
+      details: "try " + nd + " of " + SHIELD.GUESS_DEVICE + " before this device is paused",
+      action: "counted"
+    });
   if (nd >= SHIELD.GUESS_DEVICE) {
     shieldBlock("dev", dev, SHIELD.BLOCK_SHORT_MIN, "guessing", "signin");
     shieldLog("high", "Someone kept guessing passwords or codes", req, {
@@ -5184,7 +5191,8 @@ function shieldOwner(role, req) {
           last: new Date(c.last).toISOString()
         })),
       seal: shieldVerifyLog(),
-      radar: radarOwner()
+      radar: radarOwner(),
+      live: shieldLiveData(true)
     };
   }
   if (role === "viewer") return { error: "Viewers can look, but can't make changes." };
@@ -6304,10 +6312,17 @@ function geoSimulate(place) {
 }
 /* The public Shield Live page: what Shield stopped, with only the city and kind of attack.
    Never names, emails, accounts, devices or IP codes. */
+/* The public page (cached 20 seconds, only real attacks and tests). */
 function shieldLive() {
   const c = CacheService.getScriptCache();
   const hit = c.get("shlive");
   if (hit) return JSON.parse(hit);
+  const out = shieldLiveData(false);
+  c.put("shlive", JSON.stringify(out), 20);
+  return out;
+}
+/* owner = true: also every "Noted" try (wrong passwords) and nothing cached, for the Owner app's Live view. */
+function shieldLiveData(owner) {
   const sh = getDb().getSheetByName("Security");
   const out = {
     ok: true,
@@ -6353,7 +6368,7 @@ function shieldLive() {
       }
       if (lv === "test") out.week.tests++;
       if (m && m.w) places[m.w] = 1;
-      if (out.events.length < 40 && (real || lv === "test"))
+      if (out.events.length < 40 && (real || lv === "test" || (owner && lv === "low" && m && m.w)))
         out.events.push({
           t: new Date(t).toISOString(),
           what: kind,
@@ -6380,10 +6395,10 @@ function shieldLive() {
   const t = JSON.parse(shieldProps().getProperty("SHIELD_TEST") || "null");
   if (t) out.test = { at: t.at, passed: t.passed, total: t.total };
   out.campaigns = campaignActive().length;
-  try {
-    out.radar = radarPublic();
-  } catch (e) {}
-  c.put("shlive", JSON.stringify(out), 20);
+  if (!owner)
+    try {
+      out.radar = radarPublic();
+    } catch (e) {}
   return out;
 }
 
