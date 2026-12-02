@@ -90,9 +90,11 @@ function wxState() {
     !c.country || (typeof isUS === "function" ? isUS(c.country) : /united states|usa/i.test(c.country));
   return us ? String(c.state || "").toUpperCase() : "";
 }
+const wxCountry = () => String(cfg().country || "");
+const wxPlace = () => wxState() + "|" + wxCountry();
 function wxCached() {
   const w = S.get(WX_KEY, null);
-  return w && w.data && w.state === wxState() ? w : null;
+  return w && w.data && w.state === wxPlace() ? w : null;
 }
 let wxLoading = false;
 async function refreshScamWeather(force) {
@@ -101,9 +103,9 @@ async function refreshScamWeather(force) {
   if (!force && c && Date.now() - c.at < WX_HOURS * 36e5) return;
   wxLoading = true;
   try {
-    const j = await serverPost({ mode: "weather", state: wxState() });
+    const j = await serverPost({ mode: "weather", state: wxState(), country: wxCountry() });
     if (j && j.ok) {
-      S.set(WX_KEY, { at: Date.now(), state: wxState(), data: j });
+      S.set(WX_KEY, { at: Date.now(), state: wxPlace(), data: j });
       const box = document.getElementById("scamwx");
       if (box) box.outerHTML = scamWeatherHTML();
       bindScamWeather();
@@ -113,7 +115,8 @@ async function refreshScamWeather(force) {
     wxLoading = false;
   }
 }
-const wxArea = w => (w.local ? w.area : tr("the US", "EE. UU."));
+const wxArea = w =>
+  w.local ? w.area : w.scope === "world" ? tr("Worldwide", "Todo el mundo") : tr("the US", "EE. UU.");
 function wxLine(w) {
   if (w.level === "clear") return tr("No scam waves right now", "No hay olas de estafas ahora");
   const kind = w.kind && typeof TYPES !== "undefined" ? TYPES[w.kind] : "";
@@ -149,7 +152,7 @@ function showScamWeather() {
   m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="wx-h"><section class="gate-body">
     <div class="wx-big" aria-hidden="true">${icon}</div>
     <h1 id="wx-h">${esc(tr("Scam Weather", "Clima de estafas"))}: ${esc(word())}</h1>
-    <p class="muted">${esc(wxArea(w))}${!w.local && wxState() ? " · " + esc(tr("Your state will get its own forecast once more people there use ScamSense.", "Su estado tendrá su propio pronóstico cuando más personas allí usen ScamSense.")) : ""}</p>
+    <p class="muted">${esc(wxArea(w))}${!w.local ? " · " + esc(tr("Your area gets its own forecast once more people there use ScamSense.", "Su zona tendrá su propio pronóstico cuando más personas allí usen ScamSense.")) : ""}</p>
     <p><b>${esc(wxLine(w))}</b>${w.n ? " · " + esc(tr(`${w.kindCount || w.n} caught this week`, `${w.kindCount || w.n} detectadas esta semana`)) : ""}</p>
     <div class="wx-tip">👉 ${esc(tr(tip[0], tip[1]))}</div>
     <p class="small muted">${esc(

@@ -109,3 +109,30 @@ function usMapInner(states, opts) {
     .join("");
   return `<g class="states">${shapes}</g><g class="badges">${badges}</g>`;
 }
+
+/* ----- The world map for Scam Radar: real country outlines (js/world-map.js), shaded by Scam Weather ----- */
+function worldMapInner(countries, opts) {
+  opts = opts || {};
+  if (typeof WORLD_MAP === "undefined") return "";
+  const by = {};
+  (countries || []).forEach(x => (by[x.c] = x));
+  const max = Math.max(1, ...(countries || []).map(x => x.n));
+  const shapes = Object.keys(WORLD_MAP)
+    .map(k => {
+      const s = by[k];
+      const label = s
+        ? `${WORLD_MAP[k].n}: ${s.n} ${s.n === 1 ? "scam" : "scams"} this week, Scam Weather ${US_WX_NAME[s.weather] || "Clear"}`
+        : WORLD_MAP[k].n;
+      return `<path class="${s ? "st has wx-" + (s.weather || "clear") : "st"}" d="${WORLD_MAP[k].d}" data-c="${k}"${s && opts.clickable ? ` tabindex="0" role="button" aria-label="${mapEsc(label)}"` : ""}><title>${mapEsc(label)}</title></path>`;
+    })
+    .join("");
+  const badges = (countries || [])
+    .filter(s => WORLD_MAP[s.c])
+    .map(s => {
+      const [x, y] = WORLD_MAP[s.c].c;
+      const r = 7 + 7 * Math.sqrt(s.n / max);
+      return `<g class="badge wx-${s.weather || "clear"}" data-c="${s.c}"><circle cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text x="${x}" y="${y + 3.5}">${s.n}</text></g>`;
+    })
+    .join("");
+  return `<g class="states">${shapes}</g><g class="badges">${badges}</g>`;
+}

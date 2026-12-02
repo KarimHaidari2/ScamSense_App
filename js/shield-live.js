@@ -167,6 +167,13 @@
           { st: "FL", name: "Florida", n: 8, weather: "watch" },
           { st: "CA", name: "California", n: 6, weather: "clear" }
         ],
+        countries: [
+          { c: "US", name: "United States", n: 64, weather: "watch" },
+          { c: "AF", name: "Afghanistan", n: 9, weather: "storm" },
+          { c: "GB", name: "United Kingdom", n: 6, weather: "watch" },
+          { c: "CA", name: "Canada", n: 4, weather: "clear" },
+          { c: "AT", name: "Austria", n: 3, weather: "clear" }
+        ],
         feed: [
           { t: d(60), where: "Oklahoma", ch: "text", kindName: "fake toll or delivery scam" },
           { t: d(120), where: "Texas", ch: "call", kindName: "tech support scam" },
@@ -358,6 +365,7 @@
     $("s-top").textContent = r.kinds && r.kinds[0] ? cap(r.kinds[0].name) : "–";
     $("s-states").textContent = (r.states || []).length;
     $("usdots").innerHTML = usMapInner(r.states || []);
+    $("worlddots").innerHTML = worldMapInner(r.countries || []);
     $("s-kinds").innerHTML = (r.kinds || []).length
       ? r.kinds.map(k => `<li><b>${esc(cap(k.name))}</b><span>${k.n}</span></li>`).join("")
       : `<li class="muted">None caught yet this week.</li>`;
@@ -371,6 +379,14 @@
           .join("")
       : `<li class="muted">Quiet right now. ScamSense is watching.</li>`;
   }
+  // United States / World
+  document.querySelectorAll("[data-rv]").forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll("[data-rv]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      $("usbox").hidden = b.dataset.rv !== "us";
+      $("worldbox").hidden = b.dataset.rv !== "world";
+    };
+  });
   // Tabs
   const tabs = [
     ["tab-scams", "view-scams"],

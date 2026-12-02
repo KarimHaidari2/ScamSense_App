@@ -68,7 +68,7 @@ function doPost(e) {
     if (isBlocked(req.uid)) return json(BLOCKED);
     if (req.mode === "auth") return json(authApi(req));
     if (req.mode === "live") return json(shieldLive()); // the public Shield Live page
-    if (req.mode === "weather") return json(scamWeather(cleanText(req.state, 4))); // Scam Weather (public)
+    if (req.mode === "weather") return json(scamWeather(cleanText(req.state, 4), cleanText(req.country, 60))); // Scam Weather (public)
     // A device that signed out (or whose 60 days ran out) must sign in again before using the account.
     if (/^(events|support|email_me)$/.test(req.mode) && okUid(req.uid) && sessionState(req.uid) === false) {
       shieldForged(req.mode);
@@ -5572,9 +5572,14 @@ function shieldSelfTest() {
       const live = JSON.stringify(shieldLive());
       return !/"p":|@|User ID|uid/i.test(pub) && !/"p":|@|"person"|"account"|"device"/i.test(live);
     });
-    run("A state with fewer than 3 people is never shown publicly", () => {
+    run("A state or country with fewer than 3 people is never shown publicly", () => {
       const people = radarStateUsers();
-      return radarPublic().states.every(x => (people[x.st] || 0) >= RADAR.MIN_PEOPLE);
+      const pc = radarPeople().countries;
+      const pub = radarPublic();
+      return (
+        pub.states.every(x => (people[x.st] || 0) >= RADAR.MIN_PEOPLE) &&
+        (pub.countries || []).every(x => (pc[x.c] || 0) >= RADAR.MIN_PEOPLE)
+      );
     });
     run("A changed security log row is detected", () => {
       const row = [new Date(0), "high", "Test", "dev", "", "", "details", "blocked"];
@@ -5660,7 +5665,7 @@ const SHIELD_ATTACK = {
   "One person's scam alone isn't called a campaign": "T1566 Phishing (no false alarm)",
   "A changed security log row is detected": "T1070 Indicator Removal",
   "Scam Radar never shows who was targeted": "CWE-359 Exposure of Private Personal Information",
-  "A state with fewer than 3 people is never shown publicly":
+  "A state or country with fewer than 3 people is never shown publicly":
     "CWE-359 Exposure of Private Personal Information",
   "A faked location note is refused": "T1036 Masquerading",
   "An old location note can't be reused": "T1036 Masquerading (replay)",
@@ -6137,70 +6142,271 @@ const US_STATES = {
   wy: "Wyoming"
 };
 const COUNTRY = {
-  US: "United States",
-  CA: "Canada",
-  MX: "Mexico",
-  GB: "United Kingdom",
-  IE: "Ireland",
-  DE: "Germany",
-  FR: "France",
-  NL: "Netherlands",
-  ES: "Spain",
-  IT: "Italy",
-  PL: "Poland",
-  RO: "Romania",
-  UA: "Ukraine",
-  RU: "Russia",
-  TR: "Turkey",
-  IN: "India",
-  PK: "Pakistan",
   AF: "Afghanistan",
-  BD: "Bangladesh",
-  CN: "China",
-  HK: "Hong Kong",
-  JP: "Japan",
-  KR: "South Korea",
-  PH: "Philippines",
-  VN: "Vietnam",
-  ID: "Indonesia",
-  MY: "Malaysia",
-  SG: "Singapore",
-  TH: "Thailand",
-  AU: "Australia",
-  NZ: "New Zealand",
-  NG: "Nigeria",
-  GH: "Ghana",
-  KE: "Kenya",
-  ZA: "South Africa",
-  EG: "Egypt",
-  MA: "Morocco",
-  BR: "Brazil",
+  AL: "Albania",
+  DZ: "Algeria",
+  AS: "American Samoa",
+  AD: "Andorra",
+  AO: "Angola",
+  AI: "Anguilla",
+  AQ: "Antarctica",
+  AG: "Antigua and Barbuda",
   AR: "Argentina",
-  CO: "Colombia",
-  PE: "Peru",
+  AM: "Armenia",
+  AW: "Aruba",
+  AU: "Australia",
+  AT: "Austria",
+  AZ: "Azerbaijan",
+  BS: "Bahamas",
+  BH: "Bahrain",
+  BD: "Bangladesh",
+  BB: "Barbados",
+  BY: "Belarus",
+  BE: "Belgium",
+  BZ: "Belize",
+  BJ: "Benin",
+  BM: "Bermuda",
+  BT: "Bhutan",
+  BO: "Bolivia",
+  BA: "Bosnia and Herzegovina",
+  BW: "Botswana",
+  BV: "Bouvet Island",
+  BR: "Brazil",
+  IO: "British Indian Ocean Territory",
+  BN: "Brunei Darussalam",
+  BG: "Bulgaria",
+  BF: "Burkina Faso",
+  BI: "Burundi",
+  KH: "Cambodia",
+  CM: "Cameroon",
+  CA: "Canada",
+  CV: "Cape Verde",
+  KY: "Cayman Islands",
+  CF: "Central African Republic",
+  TD: "Chad",
   CL: "Chile",
-  JM: "Jamaica",
+  CN: "China",
+  CX: "Christmas Island",
+  CC: "Cocos (Keeling) Islands",
+  CO: "Colombia",
+  KM: "Comoros",
+  CG: "Congo",
+  CD: "Congo",
+  CK: "Cook Islands",
+  CR: "Costa Rica",
+  CI: "Côte d'Ivoire",
+  HR: "Croatia",
+  CU: "Cuba",
+  CY: "Cyprus",
+  CZ: "Czechia",
+  DK: "Denmark",
+  DJ: "Djibouti",
+  DM: "Dominica",
   DO: "Dominican Republic",
+  EC: "Ecuador",
+  EG: "Egypt",
+  SV: "El Salvador",
+  GQ: "Equatorial Guinea",
+  ER: "Eritrea",
+  EE: "Estonia",
+  ET: "Ethiopia",
+  FK: "Falkland Islands (Malvinas)",
+  FO: "Faroe Islands",
+  FJ: "Fiji",
+  FI: "Finland",
+  FR: "France",
+  GF: "French Guiana",
+  PF: "French Polynesia",
+  TF: "French Southern Territories",
+  GA: "Gabon",
+  GM: "The Gambia",
+  GE: "Georgia",
+  DE: "Germany",
+  GH: "Ghana",
+  GI: "Gibraltar",
+  GR: "Greece",
+  GL: "Greenland",
+  GD: "Grenada",
+  GP: "Guadeloupe",
+  GU: "Guam",
+  GT: "Guatemala",
+  GN: "Guinea",
+  GW: "Guinea-Bissau",
+  GY: "Guyana",
+  HT: "Haiti",
+  HM: "Heard Island and McDonald Islands",
+  VA: "Holy See (Vatican City State)",
+  HN: "Honduras",
+  HK: "Hong Kong",
+  HU: "Hungary",
+  IS: "Iceland",
+  IN: "India",
+  ID: "Indonesia",
   IR: "Iran",
   IQ: "Iraq",
-  SA: "Saudi Arabia",
-  AE: "United Arab Emirates",
+  IE: "Ireland",
   IL: "Israel",
-  AT: "Austria",
-  CH: "Switzerland",
-  SE: "Sweden",
-  NO: "Norway",
-  FI: "Finland",
-  DK: "Denmark",
-  BE: "Belgium",
-  PT: "Portugal",
-  GR: "Greece",
-  CZ: "Czechia",
-  HU: "Hungary",
-  BG: "Bulgaria",
+  IT: "Italy",
+  JM: "Jamaica",
+  JP: "Japan",
+  JO: "Jordan",
   KZ: "Kazakhstan",
+  KE: "Kenya",
+  KI: "Kiribati",
+  KP: "North Korea",
+  KR: "Korea, Republic of",
+  KW: "Kuwait",
+  KG: "Kyrgyzstan",
+  LA: "Lao People's Democratic Republic",
+  LV: "Latvia",
+  LB: "Lebanon",
+  LS: "Lesotho",
+  LR: "Liberia",
+  LY: "Libya",
+  LI: "Liechtenstein",
+  LT: "Lithuania",
+  LU: "Luxembourg",
+  MO: "Macao",
+  MG: "Madagascar",
+  MW: "Malawi",
+  MY: "Malaysia",
+  MV: "Maldives",
+  ML: "Mali",
+  MT: "Malta",
+  MH: "Marshall Islands",
+  MQ: "Martinique",
+  MR: "Mauritania",
+  MU: "Mauritius",
+  YT: "Mayotte",
+  MX: "Mexico",
+  FM: "Micronesia, Federated States of",
+  MD: "Moldova, Republic of",
+  MC: "Monaco",
+  MN: "Mongolia",
+  MS: "Montserrat",
+  MA: "Morocco",
+  MZ: "Mozambique",
+  MM: "Myanmar",
+  NA: "Namibia",
+  NR: "Nauru",
+  NP: "Nepal",
+  NL: "The Netherlands",
+  NC: "New Caledonia",
+  NZ: "New Zealand",
+  NI: "Nicaragua",
+  NE: "Niger",
+  NG: "Nigeria",
+  NU: "Niue",
+  NF: "Norfolk Island",
+  MK: "North Macedonia",
+  MP: "Northern Mariana Islands",
+  NO: "Norway",
+  OM: "Oman",
+  PK: "Pakistan",
+  PW: "Palau",
+  PS: "Palestine",
+  PA: "Panama",
+  PG: "Papua New Guinea",
+  PY: "Paraguay",
+  PE: "Peru",
+  PH: "Philippines",
+  PN: "Pitcairn Islands",
+  PL: "Poland",
+  PT: "Portugal",
+  PR: "Puerto Rico",
+  QA: "Qatar",
+  RE: "Reunion",
+  RO: "Romania",
+  RU: "Russia",
+  RW: "Rwanda",
+  SH: "Saint Helena",
+  KN: "Saint Kitts and Nevis",
+  LC: "Saint Lucia",
+  PM: "Saint Pierre and Miquelon",
+  VC: "Saint Vincent and the Grenadines",
+  WS: "Samoa",
+  SM: "San Marino",
+  ST: "Sao Tome and Principe",
+  SA: "Saudi Arabia",
+  SN: "Senegal",
+  SC: "Seychelles",
+  SL: "Sierra Leone",
+  SG: "Singapore",
+  SK: "Slovakia",
+  SI: "Slovenia",
+  SB: "Solomon Islands",
+  SO: "Somalia",
+  ZA: "South Africa",
+  GS: "South Georgia and the South Sandwich Islands",
+  ES: "Spain",
+  LK: "Sri Lanka",
+  SD: "Sudan",
+  SR: "Suriname",
+  SJ: "Svalbard and Jan Mayen",
+  SZ: "Eswatini",
+  SE: "Sweden",
+  CH: "Switzerland",
+  SY: "Syrian Arab Republic",
+  TW: "Taiwan",
+  TJ: "Tajikistan",
+  TZ: "Tanzania",
+  TH: "Thailand",
+  TL: "Timor-Leste",
+  TG: "Togo",
+  TK: "Tokelau",
+  TO: "Tonga",
+  TT: "Trinidad and Tobago",
+  TN: "Tunisia",
+  TR: "Turkey",
+  TM: "Turkmenistan",
+  TC: "Turks and Caicos Islands",
+  TV: "Tuvalu",
+  UG: "Uganda",
+  UA: "Ukraine",
+  AE: "UAE",
+  GB: "United Kingdom",
+  US: "United States",
+  UM: "United States Minor Outlying Islands",
+  UY: "Uruguay",
   UZ: "Uzbekistan",
-  TJ: "Tajikistan"
+  VU: "Vanuatu",
+  VE: "Venezuela",
+  VN: "Vietnam",
+  VG: "Virgin Islands, British",
+  VI: "Virgin Islands, U.S.",
+  WF: "Wallis and Futuna",
+  EH: "Western Sahara",
+  YE: "Yemen",
+  ZM: "Zambia",
+  ZW: "Zimbabwe",
+  AX: "Aland Islands",
+  BQ: "Bonaire, Sint Eustatius and Saba",
+  CW: "Curaçao",
+  GG: "Guernsey",
+  IM: "Isle of Man",
+  JE: "Jersey",
+  ME: "Montenegro",
+  BL: "Saint Barthélemy",
+  MF: "Saint Martin (French part)",
+  RS: "Serbia",
+  SX: "Sint Maarten (Dutch part)",
+  SS: "South Sudan",
+  XK: "Kosovo"
+};
+/* "Afghanistan" or "AF" → "AF" (the Country people type in "About you" is a name). */
+const COUNTRY_CODE = Object.keys(COUNTRY).reduce((o, k) => ((o[COUNTRY[k].toLowerCase()] = k), o), {
+  usa: "US",
+  "united states of america": "US",
+  "u.s.": "US",
+  uk: "GB",
+  "great britain": "GB",
+  england: "GB"
+});
+const countryCode = c => {
+  const v = String(c || "").trim();
+  if (!v) return "US"; // most ScamSense users are in the US and leave it empty
+  if (/^[A-Za-z]{2}$/.test(v)) return v.toUpperCase();
+  return COUNTRY_CODE[v.toLowerCase()] || "";
 };
 function geoMake(c, r, ci, ll) {
   c = String(c || "").toUpperCase();
@@ -6526,40 +6732,70 @@ const isUSA = c => /^(united states|usa|us|u\.s\.a?\.?)$/i.test(String(c || "").
 const statePeople = (rows, st) => new Set(rows.filter(r => r.st === st).map(r => r.p)).size;
 /* People protected per state (anyone who has a radar line, plus everyone in that state with an account). */
 function radarStateUsers() {
+  return radarPeople().states;
+}
+/* How many people ScamSense protects per US state and per country (cached 10 minutes). */
+function radarPeople() {
   const c = CacheService.getScriptCache();
-  const hit = c.get("radar:people");
+  const hit = c.get("radar:people2");
   if (hit) return JSON.parse(hit);
-  const out = {};
+  const out = { states: {}, countries: {} };
   try {
     const sh = sheet("Users");
     const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
     const iS = head.indexOf("State"),
       iC = head.indexOf("Country");
-    if (iS >= 0 && sh.getLastRow() > 1)
+    if (sh.getLastRow() > 1)
       sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn())
         .getValues()
         .forEach(r => {
-          const st = String(r[iS] || "").toUpperCase();
-          if (st && isUSA(r[iC])) out[st] = (out[st] || 0) + 1;
+          const cc = countryCode(iC >= 0 ? r[iC] : "");
+          if (cc) out.countries[cc] = (out.countries[cc] || 0) + 1;
+          const st = iS >= 0 ? String(r[iS] || "").toUpperCase() : "";
+          if (st && cc === "US") out.states[st] = (out.states[st] || 0) + 1;
         });
   } catch (e) {}
-  c.put("radar:people", JSON.stringify(out), 600);
+  c.put("radar:people2", JSON.stringify(out), 600);
   return out;
 }
-/* Scam Weather for a US state (or the whole US). */
-function scamWeather(state) {
+/* Scam Weather. In the US: the person's state, or the whole US. Elsewhere: their country, or the whole
+   world. A place is used only when 3 or more people there are protected (so nobody can be singled out). */
+function scamWeather(state, country) {
   state = String(state || "")
     .toUpperCase()
     .slice(0, 4);
+  const cc = countryCode(country) || "";
   const c = CacheService.getScriptCache();
-  const ck = "wx:" + (state || "US");
+  const ck = "wx2:" + (cc || "WORLD") + ":" + (cc === "US" ? state : "");
   const hit = c.get(ck);
   if (hit) return JSON.parse(hit);
   const rows = radarRows();
   const week = Date.now() - 7 * 864e5;
-  const people = radarStateUsers();
-  const local = !!state && (people[state] || 0) >= RADAR.MIN_PEOPLE; // enough people there to be private
-  const pick = local ? rows.filter(r => r.st === state) : rows.filter(r => isUSA(r.co));
+  const people = radarPeople();
+  let scope, area, pick, base;
+  const rowCC = r => countryCode(r.co);
+  if (cc === "US" && state && (people.states[state] || 0) >= RADAR.MIN_PEOPLE) {
+    scope = "state";
+    area = US_STATES[state.toLowerCase()] || state;
+    pick = rows.filter(r => r.st === state && rowCC(r) === "US");
+    base = people.states[state];
+  } else if (cc && (people.countries[cc] || 0) >= RADAR.MIN_PEOPLE) {
+    scope = cc === "US" ? "us" : "country";
+    area = cc === "US" ? "the US" : COUNTRY[cc] || cc;
+    pick = rows.filter(r => rowCC(r) === cc);
+    base = people.countries[cc];
+  } else if (cc === "US") {
+    scope = "us";
+    area = "the US";
+    pick = rows.filter(r => rowCC(r) === "US");
+    base = people.countries.US || 0;
+  } else {
+    scope = "world";
+    area = "the world";
+    pick = rows;
+    base = Object.keys(people.countries).reduce((a, k) => a + people.countries[k], 0);
+  }
+  base = Math.max(base || 0, 3);
   const thisWeek = pick.filter(r => r.t > week);
   const lastWeek = pick.filter(r => r.t <= week);
   const count = list => {
@@ -6570,30 +6806,22 @@ function scamWeather(state) {
   const now = count(thisWeek),
     before = count(lastWeek);
   const top = Object.keys(now).sort((a, b) => now[b] - now[a])[0] || "";
-  const rising = top && now[top] >= 3 && now[top] >= 2 * (before[top] || 0);
+  const rising = !!top && now[top] >= 3 && now[top] >= 2 * (before[top] || 0);
   const n = thisWeek.length;
-  const peopleHit = new Set(thisWeek.map(r => r.p)).size;
-  // Thresholds grow with how many people the area has, so a big state isn't always "stormy".
-  const base = local
-    ? Math.max(people[state], 3)
-    : Math.max(
-        Object.keys(people).reduce((a, k) => a + people[k], 0),
-        3
-      );
-  const perPerson = n / base;
   const camp = campaignActive().length > 0;
-  const level = n >= 6 && (perPerson >= 1.5 || rising) ? "storm" : n >= 2 || camp ? "watch" : "clear";
+  const level = n >= 6 && (n / base >= 1.5 || rising) ? "storm" : n >= 2 || camp ? "watch" : "clear";
   const out = {
     ok: true,
     level,
-    area: local ? US_STATES[state.toLowerCase()] || state : "the US",
-    local,
+    scope,
+    area,
+    local: scope === "state" || scope === "country",
     n,
-    people: peopleHit,
+    people: new Set(thisWeek.map(r => r.p)).size,
     kind: top,
     kindName: SCAM_KINDS[top] || "",
     kindCount: now[top] || 0,
-    rising: !!rising,
+    rising,
     tip:
       SCAM_TIPS[top] ||
       "If a message rushes you to pay, click, or share a code, stop and check with ScamSense first.",
@@ -6610,7 +6838,7 @@ const WX_LOOK = {
 /* The daily report's Scam Weather box. */
 function scamWeatherHTML(u) {
   try {
-    const w = scamWeather(isUSA(u.Country) ? u.State : "");
+    const w = scamWeather(u.State, u.Country);
     const [icon, word, ink, bg] = WX_LOOK[w.level];
     const line =
       w.level === "clear"
@@ -6649,6 +6877,7 @@ function radarOwner() {
       .map(k => ({ name: SCAM_KINDS[k], n: m[k] }));
   };
   const chans = tally(wk, r => r.ch);
+  const ctry = tally(wk, r => countryCode(r.co));
   return {
     week: wk.length,
     lastWeek: prev.length,
@@ -6663,24 +6892,37 @@ function radarOwner() {
         st,
         name: US_STATES[st.toLowerCase()] || st,
         n: states[st],
-        weather: scamWeather(st).level,
+        weather: scamWeather(st, "US").level,
         people: new Set(wk.filter(r => r.st === st).map(r => r.p)).size,
         kinds: topKinds(st)
       })),
     channels: chans,
+    countries: Object.keys(ctry)
+      .sort((a, b) => ctry[b] - ctry[a])
+      .map(cc => ({
+        c: cc,
+        name: COUNTRY[cc] || cc,
+        n: ctry[cc],
+        weather: scamWeather("", cc).level,
+        people: new Set(wk.filter(r => countryCode(r.co) === cc).map(r => r.p)).size
+      })),
     feed: wk
       .slice(-40)
       .reverse()
       .map(r => ({
         t: new Date(r.t).toISOString(),
         st: r.st,
-        name: US_STATES[r.st.toLowerCase()] || r.st || r.co,
+        name:
+          countryCode(r.co) === "US"
+            ? US_STATES[r.st.toLowerCase()] || r.st || "United States"
+            : COUNTRY[countryCode(r.co)] || r.co,
         ch: r.ch,
         k: r.k,
         kindName: SCAM_KINDS[r.k] || "scam",
         src: r.src
       })),
-    us: scamWeather("")
+    us: scamWeather("", "US"),
+    world: scamWeather("", "")
   };
 }
 /* Public (Shield Live): only states with 3+ people, times rounded to the hour, no person codes. */
@@ -6694,6 +6936,13 @@ function radarPublic() {
   wk.forEach(r => r.k && (kinds[r.k] = (kinds[r.k] || 0) + 1));
   const states = {};
   wk.forEach(r => isUSA(r.co) && okState(r.st) && (states[r.st] = (states[r.st] || 0) + 1));
+  const ppl = radarPeople().countries;
+  const okCountry = cc => !!cc && (ppl[cc] || 0) >= RADAR.MIN_PEOPLE;
+  const ctry = {};
+  wk.forEach(r => {
+    const cc = countryCode(r.co);
+    if (okCountry(cc)) ctry[cc] = (ctry[cc] || 0) + 1;
+  });
   return {
     week: wk.length,
     kinds: Object.keys(kinds)
@@ -6704,7 +6953,7 @@ function radarPublic() {
       st,
       name: US_STATES[st.toLowerCase()] || st,
       n: states[st],
-      weather: scamWeather(st).level
+      weather: scamWeather(st, "US").level
     })),
     feed: wk
       .slice(-60)
@@ -6713,12 +6962,26 @@ function radarPublic() {
       .slice(0, 20)
       .map(r => ({
         t: new Date(Math.floor(r.t / 36e5) * 36e5).toISOString(), // rounded to the hour
-        where: isUSA(r.co) && okState(r.st) ? US_STATES[r.st.toLowerCase()] || r.st : "United States",
+        where:
+          isUSA(r.co) && okState(r.st)
+            ? US_STATES[r.st.toLowerCase()] || r.st
+            : isUSA(r.co)
+              ? "United States"
+              : okCountry(countryCode(r.co))
+                ? COUNTRY[countryCode(r.co)]
+                : "Worldwide",
         st: isUSA(r.co) && okState(r.st) ? r.st : "",
         ch: r.ch,
         kindName: SCAM_KINDS[r.k] || "scam"
       })),
-    us: scamWeather("")
+    countries: Object.keys(ctry).map(cc => ({
+      c: cc,
+      name: COUNTRY[cc] || cc,
+      n: ctry[cc],
+      weather: scamWeather("", cc).level
+    })),
+    us: scamWeather("", "US"),
+    world: scamWeather("", "")
   };
 }
 

@@ -27,7 +27,9 @@
 <div id="view-scams" role="tabpanel" aria-labelledby="tab-scams">
   <section class="wxcard" id="uswx" aria-live="polite"></section>
   <section class="mapwrap" aria-label="Scams caught by state this week">
-    <div class="map usmap"><svg id="usdots" viewBox="0 0 975 610"></svg></div>
+    <div class="seg" role="group" aria-label="Map"><button data-rv="us" aria-pressed="true">United States</button><button data-rv="world" aria-pressed="false">World</button></div>
+    <div class="map usmap" id="usbox"><svg id="usdots" viewBox="0 0 975 610"></svg></div>
+    <div class="map usmap wmap" id="worldbox" hidden><svg id="worlddots" viewBox="0 22 1000 392"></svg></div>
     <p class="key"><span class="k k-high"></span>Stormy <span class="k k-med"></span>Watch <span class="k k-ok"></span>Clear · the number = scams caught this week · a state shows once 3 or more people there are protected</p>
   </section>
   <section class="nums nums3">
@@ -66,6 +68,7 @@
 <script src="js/00-door.js"></script>
 <script src="js/us-states-ll.js"></script>
 <script src="js/us-map.js"></script>
+<script src="js/world-map.js"></script>
 <script src="js/shield-map.js"></script>
 <script src="js/shield-live.js"></script>
 </body>

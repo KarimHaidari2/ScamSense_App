@@ -1272,6 +1272,7 @@ const MAP_PLACES = [
   ["tulsa", "Tulsa, Oklahoma"]
 ];
 /* ----- Scam Radar: scams caught for everyone, by kind and state (never what they said) ----- */
+let radarView = "us"; // Scam Radar map: "us" or "world"
 const capFirst = t =>
   String(t || "")
     .charAt(0)
@@ -1290,8 +1291,9 @@ function radarHTML(r) {
       <div class="stat"><b>${r.people}</b><span>People it protected</span></div>
       <div class="stat"><b>${WX[us.level][0]} ${esc(WX[us.level][1])}</b><span>Scam Weather, whole US</span></div>
     </div>
-    <div class="usmap-wrap"><div class="usmap"><svg viewBox="0 0 975 610" aria-label="Scams caught by state this week">${usMapInner(r.states, { clickable: true })}</svg></div><div class="mpop" id="uspop" hidden role="dialog" aria-label="State details"></div></div>
-    <p class="muted small shmap-key"><span class="k wx-k-storm"></span>Stormy <span class="k wx-k-watch"></span>Watch <span class="k wx-k-clear"></span>Clear <span class="k wx-k-none"></span>No scams caught · the number = scams caught this week · click a state</p>
+    <div class="seg" role="group" aria-label="Map"><button data-rv="us" aria-pressed="${radarView === "us"}">United States</button><button data-rv="world" aria-pressed="${radarView === "world"}">World</button></div>
+    <div class="usmap-wrap"><div class="usmap"${radarView === "us" ? "" : " hidden"}><svg viewBox="0 0 975 610" aria-label="Scams caught by state this week">${usMapInner(r.states, { clickable: true })}</svg></div><div class="usmap wmap"${radarView === "world" ? "" : " hidden"}><svg viewBox="0 22 1000 392" aria-label="Scams caught by country this week">${worldMapInner(r.countries || [], { clickable: true })}</svg></div><div class="mpop" id="uspop" hidden role="dialog" aria-label="Details"></div></div>
+    <p class="muted small shmap-key"><span class="k wx-k-storm"></span>Stormy <span class="k wx-k-watch"></span>Watch <span class="k wx-k-clear"></span>Clear <span class="k wx-k-none"></span>None caught · the number = scams caught this week · click a ${radarView === "us" ? "state" : "country"}</p>
     <div class="radar-cols">
       <div><h3 class="sec-h3">Top scams this week</h3>${
         r.kinds.length
@@ -1532,17 +1534,20 @@ function openMapCard(i) {
   pop.querySelector(".mpop-x").onclick = () => (pop.hidden = true);
 }
 /* The card that opens when you click a state on the Scam Radar map. */
-function openStateCard(st) {
+function openStateCard(st, world) {
   const r = sec && sec.radar;
-  const x = r && r.states.find(s => s.st === st);
+  const M = world ? typeof WORLD_MAP !== "undefined" && WORLD_MAP : typeof US_MAP !== "undefined" && US_MAP;
+  const x = r && (world ? (r.countries || []).find(s => s.c === st) : r.states.find(s => s.st === st));
   const pop = $("uspop");
-  if (!pop || typeof US_MAP === "undefined" || !US_MAP[st]) return;
-  const [cx, cy] = US_MAP[st].c;
-  pop.style.left = Math.min(Math.max((cx / 975) * 100, 18), 82) + "%";
-  pop.style.top = (cy / 610) * 100 + "%";
-  pop.classList.toggle("below", cy < 280);
+  if (!pop || !M || !M[st]) return;
+  const [cx, cy] = M[st].c;
+  const fx = world ? cx / 1000 : cx / 975,
+    fy = world ? (cy - 22) / 392 : cy / 610;
+  pop.style.left = Math.min(Math.max(fx * 100, 18), 82) + "%";
+  pop.style.top = fy * 100 + "%";
+  pop.classList.toggle("below", fy < 0.46);
   const w = x ? WX[x.weather] || WX.clear : null;
-  pop.innerHTML = `<button class="mpop-x" aria-label="Close">×</button><b class="mpop-place">📍 ${esc(US_MAP[st].n)}</b>${
+  pop.innerHTML = `<button class="mpop-x" aria-label="Close">×</button><b class="mpop-place">📍 ${esc(M[st].n)}</b>${
     x
       ? `<small class="muted">${x.n} ${x.n === 1 ? "scam" : "scams"} caught this week · ${x.people || "?"} ${x.people === 1 ? "person" : "people"} protected · Scam Weather ${w[0]} ${esc(w[1])}</small><ul>${(x.kinds || []).map(k => `<li><b>${esc(capFirst(k.name || "scam"))}</b> <small>${k.n} this week</small></li>`).join("")}</ul>`
       : `<small class="muted">No scams caught here this week.</small>`
@@ -1551,14 +1556,21 @@ function openStateCard(st) {
   pop.querySelector(".mpop-x").onclick = () => (pop.hidden = true);
 }
 function bindSecurityTab() {
-  main.querySelectorAll(".usmap .st, .usmap .badge").forEach(el => {
+  main.querySelectorAll(".usmap .st.has, .usmap .badge").forEach(el => {
+    const open = () => (el.dataset.c ? openStateCard(el.dataset.c, true) : openStateCard(el.dataset.st));
     el.onclick = e => {
       e.stopPropagation();
-      openStateCard(el.dataset.st);
+      open();
     };
-    el.onkeydown = e =>
-      (e.key === "Enter" || e.key === " ") && (e.preventDefault(), openStateCard(el.dataset.st));
+    el.onkeydown = e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open());
   });
+  main.querySelectorAll("[data-rv]").forEach(
+    b =>
+      (b.onclick = () => {
+        radarView = b.dataset.rv;
+        drawSecurity();
+      })
+  );
   const usBox = main.querySelector(".usmap-wrap");
   if (usBox)
     usBox.onclick = e => {
@@ -1816,6 +1828,20 @@ function demoSecurity(d, body) {
           { st: "CA", name: "California", n: 6, weather: "clear" },
           { st: "NY", name: "New York", n: 4, weather: "clear" },
           { st: "WI", name: "Wisconsin", n: 2, weather: "clear" }
+        ],
+        countries: [
+          { c: "US", name: "United States", n: 64, weather: "watch", people: 23 },
+          {
+            c: "AF",
+            name: "Afghanistan",
+            n: 9,
+            weather: "storm",
+            people: 4,
+            kinds: [{ name: "family emergency scam", n: 6 }]
+          },
+          { c: "GB", name: "United Kingdom", n: 6, weather: "watch", people: 3 },
+          { c: "CA", name: "Canada", n: 4, weather: "clear", people: 3 },
+          { c: "AT", name: "Austria", n: 3, weather: "clear", people: 3 }
         ],
         feed: [
           { t: d(0, 20), name: "Oklahoma", ch: "text", kindName: "fake toll or delivery scam", src: "app" },

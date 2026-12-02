@@ -163,3 +163,10 @@ body { max-width: 1440px; }
 .usmap .badge.wx-clear circle { fill: var(--ok); } .usmap .badge.wx-watch circle { fill: var(--med); } .usmap .badge.wx-storm circle { fill: var(--high); }
 .usmap .badge text { font: 800 13px "Plus Jakarta Sans", sans-serif; fill: var(--bg); text-anchor: middle; }
 .grat { fill: none; stroke: #7c8baa; stroke-opacity: 0.08; stroke-width: 1; }
+.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; border: 1px solid var(--line); margin: 14px 0 8px; }
+.seg button { font: 700 14px "Plus Jakarta Sans", sans-serif; border: 0; background: none; color: var(--muted); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.usmap.wmap { aspect-ratio: 1000 / 392; }
+.wmap .st { stroke-width: 0.5; }
+.wmap .badge text { font-size: 10px; }
+.map[hidden] { display: none; }

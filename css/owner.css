@@ -1539,3 +1539,10 @@ button.kind:focus-visible {
 /* attack map polish */
 .shmap .grat { fill: none; stroke: #7c8baa; stroke-opacity: 0.08; stroke-width: 1; }
 .k-low { background: #7aa2c8; }
+.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; border: 1px solid var(--line); margin: 6px 0 10px; }
+.seg button { font: 700 14px var(--display); border: 0; background: none; color: var(--muted); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--brand); color: var(--surface); }
+.usmap.wmap { aspect-ratio: 1000 / 392; }
+.wmap .st { stroke-width: 0.5; }
+.wmap .badge text { font-size: 10px; }
+.usmap[hidden] { display: none; }
