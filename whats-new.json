@@ -2,6 +2,19 @@
   "note": "What's new in ScamSense. Newest first. Each item: date, kind (new | better | fixed), icon, en, es. The app shows a 'New' badge for items newer than the last time the person opened this page.",
   "items": [
     {
+      "date": "2026-12-02",
+      "kind": "new",
+      "icon": "shield",
+      "en": {
+        "title": "Shield now protects your family too",
+        "text": "If someone tries to get into your account, your trusted people are told as well. Every Shield email has a \"This wasn't me\" button that locks your account in one tap. And when a scam reaches several ScamSense users, it's moved to Spam for everyone before they open it."
+      },
+      "es": {
+        "title": "Shield ahora también protege a su familia",
+        "text": "Si alguien intenta entrar a su cuenta, también se avisa a sus personas de confianza. Cada correo de Shield tiene un botón \"Esto no fui yo\" que protege su cuenta con un toque. Y cuando una estafa llega a varios usuarios de ScamSense, se mueve a Spam para todos antes de que la abran."
+      }
+    },
+    {
       "date": "2026-12-01",
       "kind": "new",
       "icon": "shield",

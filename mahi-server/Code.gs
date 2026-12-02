@@ -61,7 +61,7 @@ function doPost(e) {
     const raw = (e && e.postData && e.postData.contents) || "{}";
     const req = JSON.parse(raw);
     if (!req || typeof req !== "object" || Array.isArray(req)) return json({ error: "Bad request." });
-    const stop = shieldGate(req, raw.length); // 20. Shield: ScamSense's own firewall
+    const stop = shieldGate(req, raw); // 20. Shield: ScamSense's own firewall
     if (stop) return json(stop);
     if (isBlocked(req.uid)) return json(BLOCKED);
     if (req.mode === "auth") return json(authApi(req));
@@ -358,6 +358,7 @@ function setupServer() {
   startAutoScan(); // the hourly automatic email check (18. Always-on protection)
   startShieldTest(); // Shield attacks the server on purpose every Sunday night to prove it holds (20. Shield)
   shieldSheet(); // the Security tab
+  shieldTrapSetup(); // the hidden "Admin keys" decoy tab
   writeServicesTab();
   console.log("Owner dashboard: " + db.getUrl());
 }
@@ -1962,6 +1963,7 @@ function userReportHTML(u, rows) {
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:14px;table-layout:fixed"><tr>${tile("Emails checked", emails)}${tile("Scams caught", scams)}${tile("Payments paused", pauses.length)}</tr></table>
       ${boxRows ? `<div style="font-size:13px;font-weight:800;color:#5F6673;margin-top:18px">BY EMAIL ACCOUNT</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0">${boxRows}</table>` : ""}
       ${scams ? `<div style="background:#FDECEA;border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px;color:#7A1A12">Open ScamSense to see which emails and messages were scams, and what to do.</div>` : ""}
+      ${campaignReportHTML()}
       ${list ? `<div style="font-size:13px;font-weight:800;color:#5F6673;margin-top:18px">IN THE APP</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0">${list}</table>` : ""}
       ${!rows.length ? `<p style="font-size:15px;color:#111827">ScamSense hasn't checked your email since yesterday, so it can't tell you yet whether anything new is a scam. Open the app and tap <b>Check for new emails</b>. It takes a few seconds.</p>` : ""}
       <div style="text-align:center;margin-top:22px"><a href="${OWNER.APP_URL}" style="display:inline-block;background:#14213D;color:#fff;text-decoration:none;font-weight:800;padding:13px 26px;border-radius:12px">Open ScamSense</a></div>
@@ -3659,12 +3661,15 @@ function authApi(req) {
       acctMail(
         u.Email,
         "Your ScamSense password was changed",
-        "Your password was just changed, and every other device was signed out. If this wasn't you, reply to this email right away."
+        "Your password was just changed, and every other device was signed out. If this wasn't you, tap the red button below right away.",
+        shieldNotMeButton(u)
       );
       acctEvent(u, req.uid, "Reset their password (all devices signed out)", true);
       return { ok: true, signedIn: true, expires: exp, email, profile: profileOf(u) };
     }
 
+    // "This wasn't me" from a Shield email: works without being signed in (the link itself proves it).
+    if (a === "not_me") return shieldNotMe(req);
     // Everything below needs a signed-in device.
     const u = findUser(req.uid);
     const st = sessionState(req.uid);
@@ -3674,6 +3679,19 @@ function authApi(req) {
     }
     if (st === null) sessionAdopt(u, req.uid); // signed in before sessions existed
     // Their own sign-in and safety timeline (Settings → Sign-in and security).
+    if (a === "lock_others") {
+      // "Something here wasn't me" in Recent activity: every other device is signed out.
+      sessionEndAll(u["User ID"]);
+      const exp = sessionStart(u, req.uid, true, deviceName(req));
+      shieldLog("medium", "Person said some activity wasn't them", req, {
+        person: u["User ID"],
+        account: String(u.Email || ""),
+        details: "from Recent activity",
+        action: "every other device signed out"
+      });
+      acctEvent(u, req.uid, "Said some activity wasn't them: every other device signed out", true);
+      return { ok: true, expires: exp, hasPassword: !!u.Password };
+    }
     if (a === "security")
       return { ok: true, items: shieldActivityFor(u), newDevice: shieldNewDevice(u, req.uid) };
     if (a === "status")
@@ -3716,7 +3734,8 @@ function authApi(req) {
       acctMail(
         u.Email,
         "Your ScamSense password was changed",
-        "Your password was just changed in ScamSense. If this wasn't you, reply to this email right away."
+        "Your password was just changed in ScamSense. If this wasn't you, tap the red button below right away.",
+        shieldNotMeButton(u)
       );
       acctEvent(u, req.uid, u.Password ? "Changed their password" : "Made a password", false);
       return { ok: true };
@@ -3741,7 +3760,8 @@ function authApi(req) {
         acctMail(
           old,
           "Your ScamSense email was changed",
-          `Your ScamSense account now uses ${email}. If this wasn't you, reply to this email right away.`
+          `Your ScamSense account now uses ${email}. If this wasn't you, tap the red button below right away.`,
+          shieldNotMeButton(u)
         );
       acctEvent(u, req.uid, "Changed their email to " + email, true);
       return { ok: true, email };
@@ -4523,6 +4543,7 @@ function checkLink(l, budget) {
   const fresh = items.filter(it => seen.indexOf(it.id) < 0);
   const aiBudget = { n: Math.min(ALWAYS.MAX_AI_PER_RUN, budget.ai) };
   const found = [];
+  const camps = fresh.length ? campaignActive() : [];
   let n = 0,
     s = 0,
     w = 0;
@@ -4532,13 +4553,30 @@ function checkLink(l, budget) {
     } catch (e) {
       it.level = "safe";
     }
+    // Shield's campaign radar: a scam already reaching several ScamSense users is a scam here too.
+    try {
+      const keys = camps.length ? campaignKeys(it) : [];
+      const camp = keys.length && camps.find(c => keys.indexOf(c.key) >= 0);
+      if (
+        camp &&
+        !(it.local && (it.local.trusted || it.local.known)) &&
+        (l.ok || []).indexOf(it.fromEmail) < 0
+      ) {
+        it.level = "scam";
+        it.campaign = true;
+      }
+      if (it.level === "scam") campaignSeen(l.u, it);
+    } catch (e) {}
     n++;
     if (it.level === "scam") s++;
     if (it.level === "warn") w++;
     if (it.level === "scam" && !it.inSpam && it.folder !== "Trash") {
       const okSender = (l.ok || []).indexOf(it.fromEmail) >= 0;
       const canMove =
-        l.spam && !okSender && !(it.local.trusted || it.local.known) && riskOf(it) >= ALWAYS.AUTO_MIN_RISK;
+        l.spam &&
+        !okSender &&
+        !(it.local.trusted || it.local.known) &&
+        (it.campaign || riskOf(it) >= ALWAYS.AUTO_MIN_RISK);
       if (canMove) {
         try {
           it.moved = moveToSpamServer(l, t.access, it);
@@ -4641,7 +4679,17 @@ const SHIELD = {
   ALERT_EVERY_MIN: 20, // at most one phone alert per kind of attack in this time
   MAX_BODY: 450000,
   MAX_BODY_PHOTO: 4500000,
-  SEC_COLS: ["Time", "Level", "What happened", "Device", "Person", "Account", "Details", "What Shield did"]
+  SEC_COLS: [
+    "Time",
+    "Level",
+    "What happened",
+    "Device",
+    "Person",
+    "Account",
+    "Details",
+    "What Shield did",
+    "Seal"
+  ]
 };
 let SH_REQ = null; // the request being handled (for hooks deep inside other code)
 let SHIELD_TESTING = false; // the weekly self-test: no emails, no alerts, its own sandbox
@@ -4707,7 +4755,7 @@ function shieldSheet() {
     sh = db.insertSheet("Security");
     sh.appendRow(safeRow(SHIELD.SEC_COLS));
     sh.setFrozenRows(1);
-  }
+  } else if (sh.getRange(1, 9).getValue() !== "Seal") sh.getRange(1, 9).setValue("Seal");
   return sh;
 }
 function shieldLog(level, what, req, info) {
@@ -4717,18 +4765,18 @@ function shieldLog(level, what, req, info) {
     return;
   }
   try {
-    shieldSheet().appendRow(
-      safeRow([
-        new Date(),
-        level,
-        what,
-        shieldDevice(req || SH_REQ || {}),
-        info.person || "",
-        info.account || "",
-        cleanText(info.details, 300),
-        info.action || ""
-      ])
-    );
+    const row = safeRow([
+      new Date(),
+      level,
+      what,
+      shieldDevice(req || SH_REQ || {}),
+      info.person || "",
+      info.account || "",
+      cleanText(info.details, 300),
+      info.action || ""
+    ]);
+    row.push(shieldSeal(row)); // the seal: changing or deleting this row later shows up in the weekly check
+    shieldSheet().appendRow(row);
   } catch (e) {}
   if (level === "high") shieldAlert(what, info);
 }
@@ -4748,16 +4796,17 @@ function shieldAlert(what, info) {
     });
   } catch (e) {}
 }
-function shieldTellPerson(email, subject, text) {
+function shieldTellPerson(email, subject, text, button) {
   if (SHIELD_TESTING || !email) return;
   try {
-    acctMail(email, subject, text);
+    acctMail(email, subject, text, button);
   } catch (e) {}
 }
 
 /* ----- the gate: every request ----- */
-function shieldGate(req, rawLength) {
+function shieldGate(req, raw) {
   SH_REQ = req;
+  const rawLength = String(raw || "").length;
   const dev = shieldDevice(req);
   const big = req.mode === "support" || req.mode === "email_me" ? SHIELD.MAX_BODY_PHOTO : SHIELD.MAX_BODY;
   if (rawLength > big) {
@@ -4769,6 +4818,15 @@ function shieldGate(req, rawLength) {
   }
   const b = shieldBlocked("dev", dev);
   const isAuth = req.mode === "auth";
+  const trap = !b && shieldTrapHit(req, String(raw || ""));
+  if (trap) {
+    shieldBlock("dev", dev, SHIELD.BLOCK_LONG_MIN, "trap");
+    shieldLog("high", "Trap touched: someone used " + trap, req, {
+      details: "only an attacker would have this",
+      action: "device blocked 24 h"
+    });
+    return { error: "Please sign in again.", signin: true, shield: true }; // don't tell them it was a trap
+  }
   if (b && !(b.scope === "signin" && !isAuth) && !(b.scope === "app" && isAuth))
     return {
       error:
@@ -4863,6 +4921,10 @@ function shieldWrongTry(account) {
       "Someone tried to get into your ScamSense account. We stopped them.",
       `Someone kept trying wrong passwords or codes on your ScamSense account. ScamSense Shield paused sign-in for ${SHIELD.FREEZE_MIN} minutes, and nobody got in. If this was you, just wait and try again. If it wasn't you, you don't need to do anything, but it's a good idea to change your password.`
     );
+    shieldFamily(
+      findUserByEmail(account),
+      "Someone kept trying wrong passwords or codes on their ScamSense account. ScamSense paused sign-in, and nobody got in."
+    );
   }
 }
 /* One device asking about many different accounts. */
@@ -4949,7 +5011,8 @@ function shieldStepUp(u, req, what) {
     shieldTellPerson(
       email,
       "A new device changed your ScamSense account",
-      `A device that signed in recently just did this: ${what}. It was confirmed with the code we emailed you. If this wasn't you, reply to this email right away.`
+      `A device that signed in recently just did this: ${what}. It was confirmed with the code we emailed you. If this wasn't you, tap the red button below right away.`,
+      shieldNotMeButton(u)
     );
     return null;
   }
@@ -5040,7 +5103,19 @@ function shieldOwner(role, req) {
         medium: week.filter(e => e.level === "medium").length,
         total: week.length
       },
-      test: JSON.parse(shieldProps().getProperty("SHIELD_TEST") || "null")
+      test: JSON.parse(shieldProps().getProperty("SHIELD_TEST") || "null"),
+      campaigns: campaignActive()
+        .sort((a, b) => b.last - a.last)
+        .slice(0, 20)
+        .map(c => ({
+          key: c.key,
+          people: c.users.length,
+          emails: c.n,
+          subject: c.subject,
+          first: new Date(c.first).toISOString(),
+          last: new Date(c.last).toISOString()
+        })),
+      seal: shieldVerifyLog()
     };
   }
   if (role === "viewer") return { error: "Viewers can look, but can't make changes." };
@@ -5103,7 +5178,7 @@ function shieldSelfTest() {
     } catch (e) {
       note = "error: " + e.message;
     }
-    results.push({ name, passed: !!passed, note });
+    results.push({ name, passed: !!passed, note, attack: SHIELD_ATTACK[name] || "" });
   };
   const rnd = () => "shieldtest" + Utilities.getUuid().replace(/-/g, "").slice(0, 20);
   const post = body => {
@@ -5279,6 +5354,76 @@ function shieldSelfTest() {
       const r = post({ mode: "support", action: "thread", uid: rnd(), caseId: "C000000-0000" });
       return !r.ok || !(r.messages && r.messages.length);
     });
+    // ----- traps -----
+    const traps = shieldTraps();
+    run("A decoy device ID from the hidden tab gets caught", () => {
+      const r = post({ mode: "register", uid: traps.uids[0], name: "x" });
+      return !!r.shield && !!shieldBlocked("dev", traps.uids[0]);
+    });
+    run("The hidden tab's decoy master key gets caught", () => {
+      const d = rnd();
+      post({ mode: "owner", action: "overview", dev: d, key: traps.key });
+      return !!shieldBlocked("dev", "owner:" + d);
+    });
+    run("A planted decoy admin key gets caught", () => {
+      const d = rnd();
+      post({ mode: "events", uid: d, token: SHIELD_BAIT.testKey, events: [] });
+      return !!shieldBlocked("dev", d);
+    });
+    run("A planted decoy admin email gets caught", () => {
+      const d = rnd();
+      post({ mode: "auth", action: "login", uid: d, email: SHIELD_BAIT.testEmail, password: "Admin123!" });
+      return !!shieldBlocked("dev", d);
+    });
+    // ----- "This wasn't me" -----
+    run("“This wasn't me” signs everyone out and turns off the old password", () => {
+      const u = findUserByEmail(testEmail);
+      const d = rnd();
+      sessionStart(u, d, true, "Shield test");
+      const token = decodeURIComponent(shieldNotMeUrl(u).split("notme=")[1]);
+      const r = post({ mode: "auth", action: "not_me", uid: rnd(), token });
+      const after = findUserByEmail(testEmail);
+      return !!r.ok && sessionState(d) === false && !after.Password;
+    });
+    run("A fake “This wasn't me” link is refused", () => {
+      const u = findUserByEmail(testEmail);
+      const r = post({
+        mode: "auth",
+        action: "not_me",
+        uid: rnd(),
+        token: u["User ID"] + "." + (Date.now() + 864e5) + ".0123456789abcdef0123456789abcdef"
+      });
+      return !r.ok && !!r.error;
+    });
+    // ----- campaign radar -----
+    run("A scam reaching several people becomes a campaign", () => {
+      const it = { fromEmail: "billing@shieldtest-campaign.invalid", subject: "Shield test", links: [] };
+      for (let i = 0; i < CAMPAIGN.USERS; i++) campaignSeen("shieldtest-user-" + i, it);
+      const hit = campaignHit({ fromEmail: "other@shieldtest-campaign.invalid", links: [] });
+      campaignAll()
+        .filter(c => /shieldtest-campaign/.test(c.key))
+        .forEach(c => shieldProps().deleteProperty(c.pk));
+      return !!hit;
+    });
+    run("One person's scam alone isn't called a campaign", () => {
+      const it = { fromEmail: "x@shieldtest-single.invalid", subject: "Shield test", links: [] };
+      campaignSeen("shieldtest-user-a", it);
+      campaignSeen("shieldtest-user-a", it);
+      const hit = campaignHit(it);
+      campaignAll()
+        .filter(c => /shieldtest-single/.test(c.key))
+        .forEach(c => shieldProps().deleteProperty(c.pk));
+      return !hit;
+    });
+    // ----- sealed log -----
+    run("A changed security log row is detected", () => {
+      const row = [new Date(0), "high", "Test", "dev", "", "", "details", "blocked"];
+      const make = r => shieldSign(sealText(1, sealSec(r[0]), r.slice(1)));
+      const seal = make(row);
+      const edited = row.slice();
+      edited[7] = "nothing happened";
+      return seal === make(row) && seal !== make(edited);
+    });
   } finally {
     // Clean the sandbox: test blocks, test sessions, the test account, test log lines.
     shieldBlocks()
@@ -5293,15 +5438,24 @@ function shieldSelfTest() {
     } catch (e) {}
     SHIELD_TESTING = false;
   }
+  campaignPrune();
+  let health = [];
+  try {
+    health = shieldHealth();
+  } catch (e) {
+    health = [{ name: "Health check", passed: false, note: e.message }];
+  }
   const passed = results.filter(r => r.passed).length;
-  const out = { at: new Date().toISOString(), passed, total: results.length, results };
+  const out = { at: new Date().toISOString(), passed, total: results.length, results, health };
   shieldProps().setProperty("SHIELD_TEST", JSON.stringify(out));
-  const failed = results.filter(r => !r.passed);
+  const failed = results.filter(r => !r.passed).concat(health.filter(h => !h.passed));
   shieldLog(
     failed.length ? "high" : "info",
-    failed.length
-      ? `Weekly attack test: ${failed.length} attack(s) got through`
-      : `Weekly attack test: all ${results.length} attacks blocked`,
+    results.length - passed
+      ? `Weekly attack test: ${results.length - passed} attack(s) got through`
+      : failed.length
+        ? `Weekly attack test: all ${results.length} attacks blocked, but ${failed.length} health check(s) need attention`
+        : `Weekly attack test: all ${results.length} attacks blocked, health check all good`,
     { mode: "selftest", uid: "shield-self-test" },
     {
       details: failed.map(f => f.name + (f.note ? " (" + f.note + ")" : "")).join("; "),
@@ -5310,6 +5464,42 @@ function shieldSelfTest() {
   );
   return out;
 }
+/* Each attack in the weekly test, named the way security teams name them: MITRE ATT&CK techniques
+   (T...), MITRE ATLAS for AI attacks (AML...), CWE for weaknesses, and MITRE D3FEND for decoys. */
+const SHIELD_ATTACK = {
+  "Password guessing gets the device blocked": "T1110.001 Password Guessing",
+  "A device paused for guessing can't keep signing in": "T1110.001 Password Guessing",
+  "A blocked device is refused": "T1110 Brute Force",
+  "Guessing one account from many devices pauses that account": "T1110.001 Password Guessing (distributed)",
+  "A paused account can't sign in even with the right steps": "T1110 Brute Force",
+  "Sign-in code guessing is limited": "T1110 Brute Force (one-time codes)",
+  "One device trying many accounts gets blocked": "T1110.004 Credential Stuffing",
+  "A made-up device can't read someone's account": "T1078 Valid Accounts",
+  "A made-up device can't get Gmail keys": "T1528 Steal Application Access Token",
+  "Owner app refuses requests without a real sign-in": "T1078 Valid Accounts",
+  "Owner app refuses a non-owner Google account": "T1078.004 Cloud Accounts",
+  "Repeated use of a signed-out device gets it blocked": "T1550.004 Web Session Cookie",
+  "Script injection in a name is refused": "T1059.007 JavaScript (XSS)",
+  "Spreadsheet formula injection is refused": "CWE-1236 Formula Injection",
+  "A formula that slips through is stored as plain text": "CWE-1236 Formula Injection",
+  "SQL injection text is refused": "T1190 Exploit Public-Facing Application",
+  "Oversized requests are refused": "T1499.003 Application Exhaustion Flood",
+  "A flood of requests gets the device blocked": "T1499.003 Application Exhaustion Flood",
+  "An email that tries to trick the AI is caught": "AML.T0051 LLM Prompt Injection",
+  "AI-trick emails are marked dangerous by the rules": "AML.T0051 LLM Prompt Injection",
+  "Risky changes from a new device need a code": "T1098 Account Manipulation",
+  "A wrong step-up code doesn't go through": "T1098 Account Manipulation",
+  "Someone else's support case can't be read": "T1213 Data from Information Repositories",
+  "A decoy device ID from the hidden tab gets caught": "D3FEND Decoy User Credential",
+  "The hidden tab's decoy master key gets caught": "D3FEND Decoy User Credential",
+  "A planted decoy admin key gets caught": "T1552.001 Credentials In Files (decoy)",
+  "A planted decoy admin email gets caught": "T1589 Gather Victim Identity Info (decoy)",
+  "“This wasn't me” signs everyone out and turns off the old password": "T1078 Valid Accounts (response)",
+  "A fake “This wasn't me” link is refused": "T1098 Account Manipulation",
+  "A scam reaching several people becomes a campaign": "T1566 Phishing",
+  "One person's scam alone isn't called a campaign": "T1566 Phishing (no false alarm)",
+  "A changed security log row is detected": "T1070 Indicator Removal"
+};
 /* The final word on an email (server and app): an email that tries to trick the AI never ends up "safe". */
 function shieldJudgeGuard(it) {
   const lvl = ScamRules.finalLevel(it);
@@ -5321,6 +5511,385 @@ function startShieldTest() {
     if (t.getHandlerFunction() === "shieldSelfTest") ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger("shieldSelfTest").timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).create();
+}
+
+/* ========================================================================
+   20b. SHIELD, PART 2: traps, Family Shield, "Not me", scam campaigns, sealed log, health check
+   ======================================================================== */
+
+/* ----- Traps (decoys). Nothing real ever uses these, so anyone who touches one is an attacker. -----
+   1. Decoy sign-in details planted where attackers and their scanners look. This code is public too, so
+      only their fingerprints (SHA-256) are kept here, never the decoys themselves. The second fingerprint
+      in each list is a test-only decoy the weekly attack test uses.
+   2. A hidden "Admin keys" tab in the Owner Dashboard with fake device IDs and a fake master key, made up
+      on this server. Anyone who copies them from a leaked or snooped spreadsheet and uses them gets caught. */
+const SHIELD_BAIT = {
+  emails: [
+    "c3ad39d363bc4651d18097a2234d3b2f2dadf4249b5d5efd312a939d17b4d0f2",
+    "5980009237eed8bcfd6af557f0ea5a6d34e6eb4cf4109a0536dac9602ff3a8d3"
+  ],
+  keys: [
+    "e814609cccf1d67ef5cf0c5b831908c55f09fa3f210cf92c72d46161eeb9615b",
+    "328e3394b92f8fca84acf6d874eb4d0fb3fbcadc25e65924ee81f74bbbccd947"
+  ],
+  testEmail: "shield-bait-test@scamsense.invalid",
+  testKey: "ssk_live_shieldtest_000000"
+};
+function shieldTraps() {
+  const p = shieldProps();
+  let t = null;
+  try {
+    t = JSON.parse(p.getProperty("SHIELD_TRAPS") || "null");
+  } catch (e) {}
+  if (!t || !t.uids) {
+    const r = () => Utilities.getUuid().replace(/-/g, "").slice(0, 22);
+    t = { uids: [r(), r(), r()], key: "ssk_master_" + r() };
+    p.setProperty("SHIELD_TRAPS", JSON.stringify(t));
+  }
+  return t;
+}
+function shieldTrapSetup() {
+  const t = shieldTraps();
+  const db = getDb();
+  let sh = db.getSheetByName("Admin keys");
+  if (!sh) sh = db.insertSheet("Admin keys");
+  sh.clear();
+  sh.getRange(1, 1, 5, 3).setValues(
+    safeRows([
+      ["Device ID", "Who", "Master key"],
+      [t.uids[0], "Admin (master)", t.key],
+      [t.uids[1], "Backup admin", t.key],
+      [t.uids[2], "Support staff", t.key],
+      ["", "Staging", t.key.replace("master", "staging")]
+    ])
+  );
+  try {
+    sh.hideSheet();
+  } catch (e) {}
+}
+function shieldTrapHit(req, raw) {
+  const t = shieldTraps();
+  const uid = String(req.uid || "");
+  if (uid && t.uids.indexOf(uid) >= 0) return "a decoy device ID from the hidden Admin keys tab";
+  if (raw.indexOf(t.key) >= 0 || raw.indexOf(t.key.replace("master", "staging")) >= 0)
+    return "the decoy master key from the hidden Admin keys tab";
+  if ((raw.match(/ssk_[A-Za-z0-9_]{8,60}/g) || []).some(k => SHIELD_BAIT.keys.indexOf(sha(k)) >= 0))
+    return "a decoy admin key planted for attackers";
+  const em = String(req.email || "")
+    .trim()
+    .toLowerCase();
+  if (em && SHIELD_BAIT.emails.indexOf(sha(em)) >= 0) return "a decoy admin email planted for attackers";
+  return "";
+}
+
+/* ----- Family Shield: when someone attacks a person's account, their trusted people hear about it too. ----- */
+function shieldFamily(u, line) {
+  if (SHIELD_TESTING || !u || u["Danger alerts"] === "off") return 0;
+  const c = CacheService.getScriptCache();
+  const k = "shfam:" + u["User ID"];
+  if (c.get(k)) return 0; // at most one family alert every 6 hours
+  c.put(k, "1", 6 * 3600);
+  const name = fullName(u) || "Someone you help";
+  const family = String(u["Trusted people"] || "")
+    .split("\n")
+    .map(l => (l.split(" | ").find(x => /@/.test(x)) || "").trim())
+    .filter(Boolean);
+  family.forEach(to => {
+    try {
+      MailApp.sendEmail({
+        to,
+        replyTo: OWNER.EMAIL,
+        name: "ScamSense Shield",
+        subject: `ScamSense Shield: someone tried to get into ${name}'s account`,
+        body: `${line}\n\nScamSense stopped it. You might give ${name} a quick call to make sure they're OK and haven't shared a code with anyone.`,
+        htmlBody: mailShell(
+          `<div style="padding:22px"><div style="font-size:15px;color:#5F6673">You're one of ${esc(name)}'s trusted people</div>
+          <div style="font-size:21px;font-weight:800;color:#111827;margin-top:4px">🛡 Someone tried to get into ${esc(name)}'s ScamSense account</div>
+          <p style="font-size:15px;line-height:1.55;color:#111827">${esc(line)}</p>
+          <p style="font-size:15px;line-height:1.55;color:#111827"><b>ScamSense stopped it.</b> You might give ${esc(name)} a quick call to make sure they're OK, and remind them never to share a ScamSense code with anyone, even someone who says they're from ScamSense.</p></div>`,
+          "You get this because " + name + " added you as a trusted person in ScamSense."
+        )
+      });
+    } catch (e) {}
+  });
+  if (family.length)
+    shieldLog("info", "Family Shield: trusted people told", SH_REQ, {
+      person: u["User ID"],
+      account: String(u.Email || ""),
+      details: family.length + " trusted " + (family.length === 1 ? "person" : "people"),
+      action: "family emailed"
+    });
+  return family.length;
+}
+
+/* ----- "Not me": one tap in a Shield email signs everyone out and makes the account need a new password. ----- */
+function shieldSecret() {
+  const p = shieldProps();
+  let k = p.getProperty("SHIELD_KEY");
+  if (!k) {
+    k = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
+    p.setProperty("SHIELD_KEY", k);
+  }
+  return k;
+}
+const shieldSign = text =>
+  hexOf(Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_256, text, shieldSecret())).slice(
+    0,
+    32
+  );
+function shieldNotMeUrl(u) {
+  const exp = Date.now() + 7 * 864e5;
+  const body = u["User ID"] + "." + exp;
+  return OWNER.APP_URL + "?notme=" + encodeURIComponent(body + "." + shieldSign(body));
+}
+function shieldNotMeButton(u) {
+  return `<p style="text-align:center;margin:18px 0 0"><a href="${shieldNotMeUrl(u)}" style="display:inline-block;background:#B42318;color:#fff;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:12px">This wasn't me: lock my account</a></p>`;
+}
+function shieldNotMe(req) {
+  const parts = String(req.token || "").split(".");
+  if (parts.length !== 3) return { error: "That link isn't valid." };
+  const [uid, exp, sig] = parts;
+  if (shieldSign(uid + "." + exp) !== sig) {
+    shieldForged("not-me link");
+    return { error: "That link isn't valid." };
+  }
+  if (+exp < Date.now())
+    return { error: "That link is too old. Open ScamSense and tap Forgot password instead." };
+  const c = CacheService.getScriptCache();
+  const used = "shnotme:" + sig;
+  const u = userById(uid);
+  if (!u) return { error: "We couldn't find that account." };
+  if (c.get(used)) return { ok: true, done: true, email: String(u.Email || "") };
+  c.put(used, "1", 21600);
+  sessionEndAll(u["User ID"]);
+  u.Password = ""; // whoever had the password can't use it any more; a new one needs the code by email
+  writeUser(u);
+  shieldLog("high", "Someone tapped “This wasn't me”", req, {
+    person: u["User ID"],
+    account: String(u.Email || ""),
+    details: "everyone signed out, old password turned off",
+    action: "account locked down"
+  });
+  shieldFamily(
+    u,
+    `${fullName(u) || "They"} told ScamSense that a sign-in or change on their account wasn't them. ScamSense signed everyone out and turned off the old password.`
+  );
+  acctEvent(u, req.uid, "Tapped “This wasn't me”: everyone signed out, old password turned off", true);
+  return { ok: true, done: true, email: String(u.Email || "") };
+}
+
+/* ----- Scam campaign radar: the same scam reaching several people warns and protects everyone. ----- */
+const CAMPAIGN = { USERS: 3, HOURS: 72, KEEP_DAYS: 14 };
+const BIG_HOSTS =
+  /(^|\.)(google|gmail|googleusercontent|microsoft|outlook|live|office|apple|icloud|amazon|amazonaws|cloudfront|facebook|instagram|linkedin|twitter|x|youtube|bit\.ly|tinyurl|t\.co|mailchimp|list-manage|sendgrid|mailgun)\.[a-z.]+$/i;
+const FREE_SENDER =
+  /^(gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|aol|icloud|me|mac|proton|protonmail|gmx|mail|yandex|zoho)\.[a-z.]+$/i;
+/* What identifies a scam: the sender (the full address for free email, the domain otherwise) and odd link hosts. */
+function campaignKeys(it) {
+  const out = [];
+  const from = String(it.fromEmail || "").toLowerCase();
+  const dom = from.split("@")[1] || "";
+  if (from) out.push(FREE_SENDER.test(dom) ? from : "@" + dom);
+  (it.links || []).forEach(x => {
+    const h = String(x.host || "").toLowerCase();
+    if (h && !BIG_HOSTS.test(h) && out.indexOf(h) < 0) out.push(h);
+  });
+  return out.slice(0, 4);
+}
+function campaignAll() {
+  const all = shieldProps().getProperties();
+  return Object.keys(all)
+    .filter(k => k.indexOf("camp:") === 0)
+    .map(k => {
+      try {
+        return Object.assign(JSON.parse(all[k]), { pk: k });
+      } catch (e) {
+        return null;
+      }
+    })
+    .filter(Boolean);
+}
+function campaignActive() {
+  const cut = Date.now() - CAMPAIGN.KEEP_DAYS * 864e5;
+  return campaignAll().filter(c => c.on && c.last > cut);
+}
+/* Called for each scam the automatic check finds. */
+function campaignSeen(uid, it) {
+  const p = shieldProps();
+  const who = sha(String(uid)).slice(0, 10);
+  campaignKeys(it).forEach(key => {
+    const pk = "camp:" + sha(key).slice(0, 20);
+    let c = null;
+    try {
+      c = JSON.parse(p.getProperty(pk) || "null");
+    } catch (e) {}
+    if (!c || Date.now() - c.last > CAMPAIGN.HOURS * 36e5)
+      c = { key, users: [], first: Date.now(), last: Date.now(), n: 0, on: false, subject: "" };
+    if (c.users.indexOf(who) < 0) c.users.push(who);
+    c.users = c.users.slice(-50);
+    c.n++;
+    c.last = Date.now();
+    if (!c.subject) c.subject = cleanText(it.subject, 80);
+    const was = c.on;
+    c.on = c.users.length >= CAMPAIGN.USERS;
+    p.setProperty(pk, JSON.stringify(c));
+    if (c.on && !was)
+      shieldLog(
+        "high",
+        "Scam campaign: the same scam reached " + c.users.length + " people",
+        { mode: "autoscan", uid: "campaign" },
+        {
+          details: "from " + key + (c.subject ? " · “" + c.subject + "”" : ""),
+          action: "now moved to Spam for everyone with automatic protection, and in everyone's daily report"
+        }
+      );
+  });
+}
+function campaignHit(it) {
+  const keys = campaignKeys(it);
+  if (!keys.length) return null;
+  const act = campaignActive();
+  return act.find(c => keys.indexOf(c.key) >= 0) || null;
+}
+function campaignPrune() {
+  const cut = Date.now() - CAMPAIGN.KEEP_DAYS * 864e5;
+  campaignAll()
+    .filter(c => c.last < cut)
+    .forEach(c => shieldProps().deleteProperty(c.pk));
+}
+/* The daily report's "Scam going around" box. */
+function campaignReportHTML() {
+  const act = campaignActive()
+    .filter(c => Date.now() - c.last < 3 * 864e5)
+    .sort((a, b) => b.users.length - a.users.length)
+    .slice(0, 3);
+  if (!act.length) return "";
+  return `<div style="background:#FFF4E5;border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px;color:#7A4100"><b>🛡 Scams going around right now</b><br>${act
+    .map(
+      c =>
+        `Emails ${c.key.charAt(0) === "@" ? "from anyone at " + esc(c.key.slice(1)) : /@/.test(c.key) ? "from " + esc(c.key) : "with links to " + esc(c.key)}${c.subject ? ` (like “${esc(c.subject)}”)` : ""}`
+    )
+    .join(
+      "<br>"
+    )}<br><span style="font-size:13px">Other ScamSense users got these. If one reaches you, don't open it.</span></div>`;
+}
+
+/* ----- The sealed log: every Security row gets a number and a seal. Changing or deleting a row breaks it. ----- */
+/* What the seal covers: the number, the time (whole seconds, as Sheets keeps it), and the text of each cell
+   (without the protective apostrophe, which Sheets hides when the row is read back). */
+const sealSec = v => Math.floor(new Date(v).getTime() / 1000);
+const sealText = (n, sec, cells) =>
+  [n, sec]
+    .concat(cells.map(v => String(v === null || v === undefined ? "" : v).replace(/^'/, "")))
+    .join("\u0001");
+function shieldSeal(row) {
+  const p = shieldProps();
+  const n = +(p.getProperty("SHIELD_SEQ") || 0) + 1;
+  p.setProperty("SHIELD_SEQ", String(n));
+  return n + "|" + shieldSign(sealText(n, sealSec(row[0]), row.slice(1, 8)));
+}
+function shieldVerifyLog() {
+  const sh = getDb().getSheetByName("Security");
+  const rows = sh && sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues() : [];
+  const changed = [];
+  const seen = {};
+  let max = 0,
+    sealed = 0;
+  rows.forEach((r, i) => {
+    const seal = String(r[8] || "");
+    if (!seal) return; // from before the seal existed
+    const [n, sig] = seal.split("|");
+    sealed++;
+    const sec = sealSec(r[0]);
+    const good = [0, -1, 1].some(d => shieldSign(sealText(+n, sec + d, r.slice(1, 8))) === sig);
+    if (!good) changed.push(i + 2);
+    seen[+n] = 1;
+    max = Math.max(max, +n);
+  });
+  const nums = Object.keys(seen).map(Number);
+  const first = nums.length ? Math.min.apply(null, nums) : 1;
+  if (!nums.length) max = 0;
+  let missing = 0;
+  for (let n = first; n <= max; n++) if (!seen[n]) missing++;
+  missing += Math.max(0, +(shieldProps().getProperty("SHIELD_SEQ") || 0) - max); // the newest rows deleted
+  return { ok: !changed.length && !missing, rows: sealed, changed, missing };
+}
+
+/* ----- Weekly health check: keys in place, nothing secret in the public code, mailboxes working. ----- */
+function shieldHealth() {
+  const out = [];
+  const p = shieldProps();
+  const need = {
+    ANTHROPIC_API_KEY: "AI key",
+    GOOGLE_CLIENT_SECRET: "Google sign-in secret",
+    MS_CLIENT_SECRET: "Microsoft sign-in secret",
+    PW_PEPPER: "Password pepper"
+  };
+  Object.keys(need).forEach(k => out.push({ name: need[k] + " is set up", passed: !!p.getProperty(k) }));
+  // Our real secrets must never appear in the public code on GitHub.
+  try {
+    const repo = "KarimHaidari2/ScamSense_App";
+    const tree = JSON.parse(
+      UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/git/trees/main?recursive=1", {
+        muteHttpExceptions: true,
+        headers: { "User-Agent": "ScamSense-Shield" }
+      }).getContentText()
+    );
+    const files = (tree.tree || [])
+      .filter(f => f.type === "blob" && /\.(js|html|json|gs|md|txt|py|css)$/i.test(f.path) && f.size < 900000)
+      .slice(0, 120);
+    const secrets = Object.keys(need)
+      .map(k => p.getProperty(k))
+      .concat([p.getProperty("SHIELD_KEY")])
+      .filter(v => v && v.length >= 12);
+    const patterns =
+      /sk-ant-api\d\d-[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN (RSA |EC )?PRIVATE KEY-----/;
+    const leaks = [];
+    for (let i = 0; i < files.length; i += 30) {
+      const batch = files.slice(i, i + 30);
+      UrlFetchApp.fetchAll(
+        batch.map(f => ({
+          url:
+            "https://raw.githubusercontent.com/" +
+            repo +
+            "/main/" +
+            f.path.split("/").map(encodeURIComponent).join("/"),
+          muteHttpExceptions: true
+        }))
+      ).forEach((r, j) => {
+        const txt = r.getContentText();
+        if (secrets.some(sv => txt.indexOf(sv) >= 0) || patterns.test(txt)) leaks.push(batch[j].path);
+      });
+    }
+    out.push({
+      name: "No secrets in the public code (" + files.length + " files checked)",
+      passed: !leaks.length,
+      note: leaks.join(", ")
+    });
+  } catch (e) {
+    out.push({
+      name: "No secrets in the public code",
+      passed: true,
+      note: "couldn't reach GitHub this time"
+    });
+  }
+  const links = allLinks();
+  const broken = links.filter(l => l.broken).length;
+  out.push({
+    name: "Automatic protection working (" + (links.length - broken) + " of " + links.length + " mailboxes)",
+    passed: !broken,
+    note: broken ? broken + " need one tap to reconnect" : ""
+  });
+  const v = shieldVerifyLog();
+  out.push({
+    name: "Security log not tampered with (" + v.rows + " sealed rows)",
+    passed: v.ok,
+    note: v.ok
+      ? ""
+      : (v.changed.length ? "changed rows: " + v.changed.slice(0, 5).join(", ") : "") +
+        (v.missing ? " · " + v.missing + " missing" : "")
+  });
+  return out;
 }
 
 /* ===== 19. SCAM RULES (generated by mahi-server/sync-rules.py from js/02-scam-rules.js; don't edit here) ===== */

@@ -1436,3 +1436,9 @@ button.kind:focus-visible {
 .sec-meta .chip { margin: 0; }
 .sec-tests { margin: 10px 0; }
 .sec-list { list-style: none; padding: 0; margin: 8px 0; line-height: 1.7; }
+.attack-id { display: inline-block; font-size: 12px; color: var(--muted, #5F6673); border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; margin-left: 4px; }
+.sec-h3 { font-size: 15px; margin: 14px 0 4px; }
+.sec-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.attack-id { display: inline-block; font-size: 12px; color: var(--muted); border: 1px solid currentColor; border-radius: 6px; padding: 0 5px; margin-left: 4px; }
+.sec-h3 { font-size: 15px; margin: 14px 0 4px; }
+.sec-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

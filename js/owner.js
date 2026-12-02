@@ -1187,9 +1187,13 @@ function securityHTML(s) {
       <p class="muted small">Every Sunday night Shield attacks ScamSense on purpose, with made-up test accounts and devices, to prove every defense still works. Last run ${when(t.at)}.</p>
       ${failed.length ? `<p><b>Got through:</b></p><ul>${failed.map(f => `<li>${esc(f.name)}${f.note ? ` <small>(${esc(f.note)})</small>` : ""}</li>`).join("")}</ul>` : ""}
       <details class="sec-tests"><summary>See all ${t.total} attacks</summary><ul class="sec-list">${t.results
-        .map(r => `<li><span aria-hidden="true">${r.passed ? "✅" : "❌"}</span> ${esc(r.name)}</li>`)
+        .map(
+          r =>
+            `<li><span aria-hidden="true">${r.passed ? "✅" : "❌"}</span> ${esc(r.name)}${r.attack ? ` <span class="attack-id">${esc(r.attack)}</span>` : ""}</li>`
+        )
         .join("")}</ul></details>
-      ${s.role !== "viewer" ? `<button class="btn" id="sectest">Run the attack test now</button>` : ""}</section>`
+      ${healthHTML(t.health)}
+      <div class="sec-actions">${s.role !== "viewer" ? `<button class="btn" id="sectest">Run the attack test now</button>` : ""}<button class="btn" id="secreport">Shield report (print or PDF)</button></div></section>`
     : `<section class="card"><h2>Weekly attack test</h2><p class="muted">It hasn't run yet. It runs every Sunday night.</p>${s.role !== "viewer" ? `<button class="btn" id="sectest">Run the attack test now</button>` : ""}</section>`;
   const blocks = s.blocks || [];
   const blockCard = `<section class="card"><h2>Paused right now</h2>${
@@ -1208,6 +1212,25 @@ function securityHTML(s) {
           )}</ul><p class="muted small">Pauses end by themselves. Unblock only if you know it's a real person (for example, someone who called you after mistyping their password).</p>`
       : `<p class="muted">Nobody is paused. 👍</p>`
   }</section>`;
+  const camps = s.campaigns || [];
+  const campCard = `<section class="card"><h2>Scam campaigns</h2><p class="muted small">When the same scam reaches 3 or more ScamSense users, Shield calls it a campaign. It's then moved to Spam for everyone with automatic protection, even people who haven't opened it yet, and it goes in everyone's daily report.</p>${
+    camps.length
+      ? `<ul class="feed">${camps
+          .map(
+            c =>
+              `<li><span class="fi" aria-hidden="true">📣</span><span class="fl"><b>${esc(campLabel(c.key))}</b>${c.subject ? ` “${esc(c.subject)}”` : ""}<small>${c.people} people · ${c.emails} emails · first seen ${when(c.first)} · last ${when(c.last)}</small></span></li>`
+          )
+          .join("")}</ul>`
+      : `<p class="muted">No campaigns right now.</p>`
+  }</section>`;
+  const seal = s.seal;
+  const sealCard = seal
+    ? `<section class="card ${seal.ok ? "ok" : "warn"}"><h2>Sealed security log</h2><p>${
+        seal.ok
+          ? `🔒 All ${seal.rows} sealed entries are untouched.`
+          : `⚠️ The log was changed: ${seal.changed.length ? "edited rows " + seal.changed.slice(0, 8).join(", ") : ""}${seal.missing ? (seal.changed.length ? " · " : "") + seal.missing + " entries deleted" : ""}.`
+      }</p><p class="muted small">Every entry carries a numbered seal. If anyone edits or deletes an entry, even someone with access to the spreadsheet, it shows here.</p></section>`
+    : "";
   const ev = s.events || [];
   const evCard = `<section class="card"><h2>What Shield saw</h2>${
     ev.length
@@ -1236,9 +1259,71 @@ function securityHTML(s) {
     <div class="stat"><b>${blocks.length}</b><span>Paused right now</span></div>
     <div class="stat"><b>${t ? t.passed + "/" + t.total : "—"}</b><span>Attack test</span></div>
   </div>
-  ${testCard}${blockCard}${evCard}`;
+  ${testCard}${blockCard}${campCard}${sealCard}${evCard}`;
+}
+const campLabel = k =>
+  k.charAt(0) === "@"
+    ? "Emails from anyone at " + k.slice(1)
+    : /@/.test(k)
+      ? "Emails from " + k
+      : "Links to " + k;
+function healthHTML(h) {
+  if (!h || !h.length) return "";
+  return `<h3 class="sec-h3">Health check</h3><ul class="sec-list">${h
+    .map(
+      x =>
+        `<li><span aria-hidden="true">${x.passed ? "✅" : "⚠️"}</span> ${esc(x.name)}${x.note ? ` <small>(${esc(x.note)})</small>` : ""}</li>`
+    )
+    .join("")}</ul>`;
+}
+/* A one-page report to print or save as PDF (for meetings, partners, reviewers). */
+function shieldReport(s) {
+  const t = s.test || { results: [], health: [], passed: 0, total: 0 };
+  const w = s.week || { high: 0, medium: 0, total: 0 };
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>ScamSense Shield report</title><style>
+    body{font:14px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#111827;background:#fff;margin:32px;max-width:820px}
+    h1{font-size:24px;margin:0}h2{font-size:16px;margin:22px 0 6px;border-bottom:2px solid #14213D;padding-bottom:4px}
+    .sub{color:#5F6673;margin:2px 0 14px}.kpi{display:flex;gap:10px;margin:12px 0}.kpi div{flex:1;border:1px solid #D7DAE0;border-radius:10px;padding:8px 10px}
+    .kpi b{display:block;font-size:22px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:5px 6px;border-bottom:1px solid #E3E5EA;vertical-align:top}
+    th{font-size:12px;color:#5F6673}.p{color:#1F7A3E;font-weight:700}.f{color:#B42318;font-weight:700}ul{margin:4px 0;padding-left:18px}
+    @media print{body{margin:14mm}button{display:none}}
+  </style></head><body>
+  <button onclick="print()" style="float:right;padding:8px 14px;border-radius:10px;border:1px solid #14213D;background:#14213D;color:#fff;font-weight:700">Print or save as PDF</button>
+  <h1>🛡 ScamSense Shield report</h1>
+  <p class="sub">ScamSense's own firewall, built in-house · ${esc(new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }))}</p>
+  <div class="kpi"><div><b>${t.passed}/${t.total}</b>attacks blocked</div><div><b>${w.high}</b>serious events this week</div><div><b>${(s.blocks || []).length}</b>paused right now</div><div><b>${s.seal && s.seal.ok ? "Intact" : "Check"}</b>sealed log</div></div>
+  <h2>How Shield protects people</h2>
+  <ul>
+    <li><b>Stops break-ins:</b> password and code guessing, credential stuffing, fake or old sign-ins, floods, and attack text are paused at the server.</li>
+    <li><b>Stops takeovers:</b> risky changes from a newly signed-in device need a code from the account's own email. A “This wasn't me” button in every alert signs everyone out and turns off the old password.</li>
+    <li><b>Family Shield:</b> when someone attacks an older adult's account, their trusted family members are told too.</li>
+    <li><b>Traps:</b> decoy credentials planted where attackers look. Any use is an instant 24-hour block and an alert.</li>
+    <li><b>Scam campaign radar:</b> a scam reaching several users is moved to Spam for everyone before they open it.</li>
+    <li><b>AI protection:</b> emails written to fool the AI checker are caught and never marked safe.</li>
+    <li><b>Sealed log:</b> every security entry is sealed; edits or deletions are detected.</li>
+    <li><b>Self-attack:</b> every week Shield attacks ScamSense with sandboxed test accounts to prove every defense works.</li>
+  </ul>
+  <h2>Weekly attack test · last run ${esc(t.at ? when(t.at) : "not yet")}</h2>
+  <table><tr><th>Attack</th><th>Technique</th><th>Result</th></tr>${t.results
+    .map(
+      r =>
+        `<tr><td>${esc(r.name)}</td><td>${esc(r.attack || "")}</td><td class="${r.passed ? "p" : "f"}">${r.passed ? "Blocked" : "Got through"}</td></tr>`
+    )
+    .join("")}</table>
+  <p class="sub" style="font-size:12px">Techniques named with MITRE ATT&amp;CK (T…), MITRE ATLAS for AI attacks (AML…), CWE for weaknesses, and MITRE D3FEND for decoys.</p>
+  ${(t.health || []).length ? `<h2>Health check</h2><table>${t.health.map(h => `<tr><td>${esc(h.name)}${h.note ? " · " + esc(h.note) : ""}</td><td class="${h.passed ? "p" : "f"}">${h.passed ? "OK" : "Needs attention"}</td></tr>`).join("")}</table>` : ""}
+  <h2>Known limits</h2>
+  <ul><li>The server identifies devices and accounts, not IP addresses or locations (Google Apps Script doesn't receive them). A Cloud Run front door that adds verified location is planned.</li>
+  <li>If someone controls a person's email inbox, email codes can't stop them. Shield then relies on Family Shield and the “This wasn't me” lockdown.</li></ul>
+  </body></html>`;
+  const win = window.open("", "_blank");
+  if (!win) return toast("Allow pop-ups to open the report.");
+  win.document.write(html);
+  win.document.close();
 }
 function bindSecurityTab() {
+  const rp = $("secreport");
+  if (rp) rp.onclick = () => sec && shieldReport(sec);
   const t = $("sectest");
   if (t)
     t.onclick = async () => {
@@ -1380,8 +1465,54 @@ function demoSecurity(d, body) {
         at: d(60),
         passed: names.length,
         total: names.length,
-        results: names.map(name => ({ name, passed: true }))
-      }
+        results: names.map((name, i) => ({
+          name,
+          passed: true,
+          attack:
+            [
+              "T1110.001 Password Guessing",
+              "T1110.001 Password Guessing",
+              "T1110 Brute Force",
+              "T1110.001 Password Guessing (distributed)",
+              "T1110 Brute Force",
+              "T1110 Brute Force (one-time codes)",
+              "T1110.004 Credential Stuffing",
+              "T1078 Valid Accounts",
+              "T1528 Steal Application Access Token",
+              "T1078 Valid Accounts",
+              "T1078.004 Cloud Accounts",
+              "T1550.004 Web Session Cookie",
+              "T1059.007 JavaScript (XSS)",
+              "CWE-1236 Formula Injection",
+              "CWE-1236 Formula Injection",
+              "T1190 Exploit Public-Facing Application",
+              "T1499.003 Application Exhaustion Flood",
+              "T1499.003 Application Exhaustion Flood",
+              "AML.T0051 LLM Prompt Injection",
+              "AML.T0051 LLM Prompt Injection",
+              "T1098 Account Manipulation",
+              "T1098 Account Manipulation",
+              "T1213 Data from Information Repositories"
+            ][i] || ""
+        })),
+        health: [
+          { name: "AI key is set up", passed: true },
+          { name: "No secrets in the public code (96 files checked)", passed: true },
+          { name: "Automatic protection working (3 of 3 mailboxes)", passed: true },
+          { name: "Security log not tampered with (41 sealed rows)", passed: true }
+        ]
+      },
+      campaigns: [
+        {
+          key: "@usps-redelivery-help.com",
+          people: 4,
+          emails: 6,
+          subject: "Your package is on hold",
+          first: d(30),
+          last: d(2)
+        }
+      ],
+      seal: { ok: true, rows: 41, changed: [], missing: 0 }
     };
   }
   const s = demoSecurity.s;

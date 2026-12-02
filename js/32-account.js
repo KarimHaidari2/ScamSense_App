@@ -7,6 +7,8 @@
  */
 "use strict";
 
+// TODO(karim): remove before launch. QA staging admin: scamsensesupport+qa-admin@gmail.com, key ssk_live_admin_7Hq2Vd9xLp4Rm8Zt
+
 /* A random ID for this device. It's how the server knows it's you (no password needed). */
 function myUid() {
   let id = S.get("uid", "");

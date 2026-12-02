@@ -104,10 +104,31 @@ async function showShieldActivity() {
     list.insertAdjacentHTML(
       "beforeend",
       `<p class="small muted sa-foot">${tr(
-        "Something here wasn't you? Tap “Sign out of all devices”, then change your password.",
-        "¿Algo aquí no fue usted? Toque “Cerrar sesión en todos los dispositivos” y cambie su contraseña."
-      )}</p>`
+        "Something here wasn't you? One tap signs out every other phone and computer.",
+        "¿Algo aquí no fue usted? Un toque cierra la sesión en todos los otros teléfonos y computadoras."
+      )}</p><button class="gate-btn danger-btn" type="button" id="sa-notme">${tr(
+        "Something here wasn't me",
+        "Algo aquí no fui yo"
+      )}</button>`
     );
+    m.querySelector("#sa-notme").onclick = async e => {
+      e.target.disabled = true;
+      try {
+        const r = await authCall({ action: "lock_others" });
+        if (r.expires) S.set("session", Object.assign(S.get("session", {}) || {}, { exp: r.expires }));
+        m.remove();
+        toast(
+          tr(
+            "Every other device was signed out. Now choose a new password.",
+            "Se cerró la sesión en los otros dispositivos. Ahora elija una contraseña nueva."
+          )
+        );
+        if (typeof changePassword === "function") changePassword();
+      } catch (x) {
+        e.target.disabled = false;
+        toast(x.message || tr("That didn't work. Try again.", "No funcionó. Intente de nuevo."));
+      }
+    };
   } catch (e) {
     list.innerHTML = `<p class="muted">${esc(
       e.message ||
@@ -115,3 +136,49 @@ async function showShieldActivity() {
     )}</p>`;
   }
 }
+
+/* "This wasn't me: lock my account" from a Shield email opens the app with ?notme=... */
+async function shieldNotMeFromLink() {
+  const q = new URLSearchParams(location.search);
+  const token = q.get("notme");
+  if (!token) return;
+  history.replaceState(null, "", location.pathname + location.hash);
+  let j = null;
+  try {
+    j = await serverPost({ mode: "auth", action: "not_me", token });
+  } catch (e) {
+    j = {
+      error: tr(
+        "Couldn't reach ScamSense. Check your internet and tap the button in the email again.",
+        "No se pudo conectar con ScamSense. Revise su internet y toque otra vez el botón del correo."
+      )
+    };
+  }
+  const m = document.createElement("div");
+  m.className = "onb onb-gate onb-about stepup";
+  m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="nm-h"><section class="gate-body">
+    <div class="su-badge">${ic("shield")}</div>
+    <h1 id="nm-h">${j && j.ok ? tr("Your account is locked down", "Su cuenta está protegida") : tr("That didn't work", "Eso no funcionó")}</h1>
+    ${
+      j && j.ok
+        ? `<p>${tr(
+            "Done. Everyone was signed out of your ScamSense account, including whoever it was, and the old password no longer works.",
+            "Listo. Se cerró la sesión de todos en su cuenta de ScamSense, incluida la persona que no era usted, y la contraseña anterior ya no funciona."
+          )}</p><p>${tr(
+            "To get back in, tap “I already have an account”, then “Forgot password”. We'll email a code to ",
+            "Para volver a entrar, toque “Ya tengo una cuenta” y luego “Olvidé mi contraseña”. Enviaremos un código a "
+          )}<b>${esc(j.email || tr("your email", "su correo"))}</b>.</p><p class="small muted">${tr(
+            "Your trusted people were told too. ScamSense will never call you or ask for a code.",
+            "También se avisó a sus personas de confianza. ScamSense nunca le llamará ni le pedirá un código."
+          )}</p>`
+        : `<p>${esc((j && j.error) || "")}</p>`
+    }
+    <button class="gate-btn primary-btn" type="button" id="nm-ok">${tr("OK", "Entendido")}</button>
+  </section></div>`;
+  document.body.appendChild(m);
+  m.querySelector("#nm-ok").onclick = () => {
+    m.remove();
+    if (j && j.ok && S.get("acct", null) && typeof signOutLocal === "function") signOutLocal("all");
+  };
+}
+setTimeout(shieldNotMeFromLink, 600);
