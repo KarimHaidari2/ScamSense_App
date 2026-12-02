@@ -5818,3 +5818,22 @@ nav.tabs [data-tab="settings"] {
 .gh-steps li {
   margin: 6px 0;
 }
+/* "Another email address?": on phones the buttons go under the words instead of squeezing them */
+@media (max-width: 520px) {
+  .grow.xadd {
+    flex-wrap: wrap;
+  }
+  .grow.xadd .gl {
+    flex: 1 1 calc(100% - 64px);
+    min-width: 0;
+  }
+  .grow.xadd .xbtns {
+    flex: 1 1 100%;
+    display: flex;
+    gap: 8px;
+    padding-left: 56px;
+  }
+  .grow.xadd .xbtns .btn {
+    flex: 1 1 0;
+  }
+}
