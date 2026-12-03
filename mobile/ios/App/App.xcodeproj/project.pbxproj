@@ -19,7 +19,76 @@
 		5CE0DE1A7B2C4D3E8F901A01 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CE0DE1A7B2C4D3E8F901A02 /* SceneDelegate.swift */; };
 		9A325777203749AAB6A47147 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFD8885D8C4143D49FF951C1 /* MainViewController.swift */; };
 		79BC28EED34C4A3992C2A48B /* ScamOwlCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8D5384A2D448AABE805055 /* ScamOwlCheck.swift */; };
+		559601DC1C371C96021E006E /* MessageFilterExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D513C3DA0ED8680DF3F3473 /* MessageFilterExtension.swift */; };
+		0F8BDF61F559D8FBCE967009 /* ScamOwlCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8D5384A2D448AABE805055 /* ScamOwlCheck.swift */; };
+		AC80A46FB154BCA035C26425 /* ScamOwlTexts.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7801C6463831C86FA8BCFAB5 /* ScamOwlTexts.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A993E59595D1DE4F779DFD18 /* scamowl-rules.js in Resources */ = {isa = PBXBuildFile; fileRef = 87540ECB1E8C625A35A1C4E8 /* scamowl-rules.js */; };
+		4D3185D1A514D0BE2B16E3B5 /* CallDirectoryHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A62F70B660C83EF7956ECF63 /* CallDirectoryHandler.swift */; };
+		3DB6223985DF69D8CA41417D /* ScamOwlCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8D5384A2D448AABE805055 /* ScamOwlCheck.swift */; };
+		2C14E670CE2F041AB574F8D7 /* ScamOwlCalls.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0FD8DE2A0FC044317CD8C65E /* ScamOwlCalls.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		23A1D557708B8A675E6EC24A /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB911AAF021A26A9997B7D4 /* ShareViewController.swift */; };
+		F659A1DB7B9A8D8942518801 /* ScamOwlCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8D5384A2D448AABE805055 /* ScamOwlCheck.swift */; };
+		C5539C31B4219A716EFEBA75 /* ScamOwlShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 364B153E5A1D36587619518B /* ScamOwlShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		2007456DBC4364532688934F /* scamowl-rules.js in Resources */ = {isa = PBXBuildFile; fileRef = 87540ECB1E8C625A35A1C4E8 /* scamowl-rules.js */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DD3931F1370D3A050C0BAE31 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 386E1F3057F5C49D967C420E;
+			remoteInfo = ScamOwlTexts;
+		};
+		B5072131EB36BA6B1BF8C1DF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B371D00CD7968AA92E35EC91;
+			remoteInfo = ScamOwlCalls;
+		};
+		C2869FC43718F8D9DC156EEA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1AAB199581297994B38183D2;
+			remoteInfo = ScamOwlShare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		6BF1E1EA0EFFBF89202F3600 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 386E1F3057F5C49D967C420E /* ScamOwlTexts */;
+			targetProxy = DD3931F1370D3A050C0BAE31 /* PBXContainerItemProxy */;
+		};
+		4DC5F14CA074AEC144BABD76 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B371D00CD7968AA92E35EC91 /* ScamOwlCalls */;
+			targetProxy = B5072131EB36BA6B1BF8C1DF /* PBXContainerItemProxy */;
+		};
+		C49D105A6954DB8D3837004D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1AAB199581297994B38183D2 /* ScamOwlShare */;
+			targetProxy = C2869FC43718F8D9DC156EEA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		EAFE9B245E6A23703EEE92E3 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AC80A46FB154BCA035C26425 /* ScamOwlTexts.appex in Embed Foundation Extensions */,
+				2C14E670CE2F041AB574F8D7 /* ScamOwlCalls.appex in Embed Foundation Extensions */,
+				C5539C31B4219A716EFEBA75 /* ScamOwlShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -36,6 +105,17 @@
 		5CE0DE1A7B2C4D3E8F901A02 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		BFD8885D8C4143D49FF951C1 /* MainViewController.swift */ = {isa = PBXFileReference; name = "MainViewController.swift"; path = "MainViewController.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; explicitFileType = undefined; includeInIndex = 0; };
 		5D8D5384A2D448AABE805055 /* ScamOwlCheck.swift */ = {isa = PBXFileReference; name = "ScamOwlCheck.swift"; path = "../../ScamOwlShared/ScamOwlCheck.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; explicitFileType = undefined; includeInIndex = 0; };
+		87540ECB1E8C625A35A1C4E8 /* scamowl-rules.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "scamowl-rules.js"; sourceTree = "<group>"; };
+		CB6D8BE84C86613F3880883D /* ScamOwlExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ScamOwlExtension.entitlements; sourceTree = "<group>"; };
+		7801C6463831C86FA8BCFAB5 /* ScamOwlTexts.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ScamOwlTexts.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4D513C3DA0ED8680DF3F3473 /* MessageFilterExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageFilterExtension.swift; sourceTree = "<group>"; };
+		F051B9A82351E9FF7FA2F429 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		0FD8DE2A0FC044317CD8C65E /* ScamOwlCalls.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ScamOwlCalls.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A62F70B660C83EF7956ECF63 /* CallDirectoryHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallDirectoryHandler.swift; sourceTree = "<group>"; };
+		40AEE53AEE2C80554F7B8CB6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		364B153E5A1D36587619518B /* ScamOwlShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ScamOwlShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		9CB911AAF021A26A9997B7D4 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		74420B7AFC8979B7C73BE1D4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -44,6 +124,27 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BD6DEE7ADCE30110B7C8ACC2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		68708C8CE7F02D07532764A3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53CF37FD460859E0D478FC02 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -56,6 +157,10 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				3711BCCE53FB5E38B0BE5DF9 /* ScamOwlShared */,
+				23C57C8F83925BACDC330EAC /* ScamOwlTexts */,
+				144060B2B2E8A45B93BEA9A3 /* ScamOwlCalls */,
+				02D0DE82694B7C17E84867BE /* ScamOwlShare */,
 			);
 			sourceTree = "<group>";
 		};
@@ -63,6 +168,9 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				7801C6463831C86FA8BCFAB5 /* ScamOwlTexts.appex */,
+				0FD8DE2A0FC044317CD8C65E /* ScamOwlCalls.appex */,
+				364B153E5A1D36587619518B /* ScamOwlShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -86,6 +194,46 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		3711BCCE53FB5E38B0BE5DF9 /* ScamOwlShared */ = {
+			isa = PBXGroup;
+			children = (
+				87540ECB1E8C625A35A1C4E8 /* scamowl-rules.js */,
+				CB6D8BE84C86613F3880883D /* ScamOwlExtension.entitlements */,
+			);
+			name = ScamOwlShared;
+			path = ../ScamOwlShared;
+			sourceTree = "<group>";
+		};
+		23C57C8F83925BACDC330EAC /* ScamOwlTexts */ = {
+			isa = PBXGroup;
+			children = (
+				4D513C3DA0ED8680DF3F3473 /* MessageFilterExtension.swift */,
+				F051B9A82351E9FF7FA2F429 /* Info.plist */,
+			);
+			name = ScamOwlTexts;
+			path = ../ScamOwlTexts;
+			sourceTree = "<group>";
+		};
+		144060B2B2E8A45B93BEA9A3 /* ScamOwlCalls */ = {
+			isa = PBXGroup;
+			children = (
+				A62F70B660C83EF7956ECF63 /* CallDirectoryHandler.swift */,
+				40AEE53AEE2C80554F7B8CB6 /* Info.plist */,
+			);
+			name = ScamOwlCalls;
+			path = ../ScamOwlCalls;
+			sourceTree = "<group>";
+		};
+		02D0DE82694B7C17E84867BE /* ScamOwlShare */ = {
+			isa = PBXGroup;
+			children = (
+				9CB911AAF021A26A9997B7D4 /* ShareViewController.swift */,
+				74420B7AFC8979B7C73BE1D4 /* Info.plist */,
+			);
+			name = ScamOwlShare;
+			path = ../ScamOwlShare;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -96,10 +244,14 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				EAFE9B245E6A23703EEE92E3 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				6BF1E1EA0EFFBF89202F3600 /* PBXTargetDependency */,
+				4DC5F14CA074AEC144BABD76 /* PBXTargetDependency */,
+				C49D105A6954DB8D3837004D /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -108,6 +260,57 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		386E1F3057F5C49D967C420E /* ScamOwlTexts */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D63049B143085C5B654D6FAC /* Build configuration list for PBXNativeTarget "ScamOwlTexts" */;
+			buildPhases = (
+				1CDC629E6CD1A338C360B9AF /* Sources */,
+				BD6DEE7ADCE30110B7C8ACC2 /* Frameworks */,
+				68511997BD1FEF3705BB8D2E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ScamOwlTexts;
+			productName = ScamOwlTexts;
+			productReference = 7801C6463831C86FA8BCFAB5 /* ScamOwlTexts.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		B371D00CD7968AA92E35EC91 /* ScamOwlCalls */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A497899DEB1084C26F188EE1 /* Build configuration list for PBXNativeTarget "ScamOwlCalls" */;
+			buildPhases = (
+				4A2128709563EC7BBC32CF8F /* Sources */,
+				68708C8CE7F02D07532764A3 /* Frameworks */,
+				E9A71911F9760C35D22311B7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ScamOwlCalls;
+			productName = ScamOwlCalls;
+			productReference = 0FD8DE2A0FC044317CD8C65E /* ScamOwlCalls.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		1AAB199581297994B38183D2 /* ScamOwlShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F4D249AFA6981C834B83095B /* Build configuration list for PBXNativeTarget "ScamOwlShare" */;
+			buildPhases = (
+				63286B6DCCCD5C00F94FBCF7 /* Sources */,
+				53CF37FD460859E0D478FC02 /* Frameworks */,
+				1C854D32530F96FD4FAF6561 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ScamOwlShare;
+			productName = ScamOwlShare;
+			productReference = 364B153E5A1D36587619518B /* ScamOwlShare.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -142,6 +345,9 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				386E1F3057F5C49D967C420E /* ScamOwlTexts */,
+				B371D00CD7968AA92E35EC91 /* ScamOwlCalls */,
+				1AAB199581297994B38183D2 /* ScamOwlShare */,
 			);
 		};
 /* End PBXProject section */
@@ -160,6 +366,29 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		68511997BD1FEF3705BB8D2E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A993E59595D1DE4F779DFD18 /* scamowl-rules.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E9A71911F9760C35D22311B7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1C854D32530F96FD4FAF6561 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2007456DBC4364532688934F /* scamowl-rules.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -172,6 +401,33 @@
 				5CE0DE1A7B2C4D3E8F901A01 /* SceneDelegate.swift in Sources */,
 				9A325777203749AAB6A47147 /* MainViewController.swift in Sources */,
 				79BC28EED34C4A3992C2A48B /* ScamOwlCheck.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1CDC629E6CD1A338C360B9AF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				559601DC1C371C96021E006E /* MessageFilterExtension.swift in Sources */,
+				0F8BDF61F559D8FBCE967009 /* ScamOwlCheck.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4A2128709563EC7BBC32CF8F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4D3185D1A514D0BE2B16E3B5 /* CallDirectoryHandler.swift in Sources */,
+				3DB6223985DF69D8CA41417D /* ScamOwlCheck.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		63286B6DCCCD5C00F94FBCF7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				23A1D557708B8A675E6EC24A /* ShareViewController.swift in Sources */,
+				F659A1DB7B9A8D8942518801 /* ScamOwlCheck.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -352,6 +608,129 @@
 			};
 			name = Release;
 		};
+		BB0852B4D96A1759A6885D3E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../ScamOwlShared/ScamOwlExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../ScamOwlTexts/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.scamowl.texts;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		6A476CECC89D60009889BAC3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../ScamOwlShared/ScamOwlExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../ScamOwlTexts/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.scamowl.texts;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		21E9CAB5C10BE0A2FDAF3D14 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../ScamOwlShared/ScamOwlExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../ScamOwlCalls/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.scamowl.calls;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CC1292A2F308CC5FEBE25265 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../ScamOwlShared/ScamOwlExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../ScamOwlCalls/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.scamowl.calls;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		4654D455724E052ABB935E8C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../ScamOwlShared/ScamOwlExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../ScamOwlShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.scamowl.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E6724082C105ECE881F0C3F0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../ScamOwlShared/ScamOwlExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../ScamOwlShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.scamowl.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -369,6 +748,33 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D63049B143085C5B654D6FAC /* Build configuration list for PBXNativeTarget "ScamOwlTexts" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BB0852B4D96A1759A6885D3E /* Debug */,
+				6A476CECC89D60009889BAC3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A497899DEB1084C26F188EE1 /* Build configuration list for PBXNativeTarget "ScamOwlCalls" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				21E9CAB5C10BE0A2FDAF3D14 /* Debug */,
+				CC1292A2F308CC5FEBE25265 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F4D249AFA6981C834B83095B /* Build configuration list for PBXNativeTarget "ScamOwlShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4654D455724E052ABB935E8C /* Debug */,
+				E6724082C105ECE881F0C3F0 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

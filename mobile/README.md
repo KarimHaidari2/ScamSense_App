@@ -39,18 +39,11 @@ Keep the signing key file safe and private (never on GitHub).
 2. `cd mobile && npm install && npx cap sync ios && npx cap open ios`
 3. Xcode → **App** target → Signing & Capabilities → Team: your Apple account.
    Check that **App Groups** shows `group.app.scamowl` (add it with + Capability if not).
-4. Add the three extensions (File → New → Target…), each with Team set and **App Groups** `group.app.scamowl`:
-   - **Message Filter Extension**, name `ScamOwlTexts`, bundle ID `app.scamowl.texts` →
-     replace its Swift file with `ios/ScamOwlTexts/MessageFilterExtension.swift`
-   - **Call Directory Extension**, name `ScamOwlCalls`, bundle ID `app.scamowl.calls` →
-     replace its Swift file with `ios/ScamOwlCalls/CallDirectoryHandler.swift`
-   - **Share Extension**, name `ScamOwlShare`, bundle ID `app.scamowl.share` →
-     replace its Swift file with `ios/ScamOwlShare/ShareViewController.swift`, delete its storyboard,
-     and in its Info.plist set `NSExtensionPrincipalClass` = `$(PRODUCT_MODULE_NAME).ShareViewController`
-     (remove `NSExtensionMainStoryboard`)
-   When Xcode asks "Activate scheme?", choose **Cancel**.
-5. Add `ios/ScamOwlShared/ScamOwlCheck.swift` to all three extensions (target membership), and
-   `ios/ScamOwlShared/scamowl-rules.js` to **ScamOwlTexts** and **ScamOwlShare** (as a resource).
+4. The three extensions (**ScamOwlTexts**, **ScamOwlCalls**, **ScamOwlShare**) are already in the Xcode project
+   (added by `python3 scripts/add-ios-extensions.py`, safe to re-run). For each of them, open its target →
+   Signing & Capabilities → choose the same **Team**. They share the App Group `group.app.scamowl`
+   (`ios/ScamOwlShared/ScamOwlExtension.entitlements`).
+5. New Xcode (iOS 27 SDK) needs the scene life cycle (`SceneDelegate.swift`) and iOS 15 or newer. Both are done.
 6. Plug in the iPhone, choose it at the top, press ▶ Run.
 7. On the iPhone: Settings → Apps → Messages → Unknown & Spam → **ScamOwl**, and
    Settings → Apps → Phone → Call Blocking & Identification → **ScamOwl**.
