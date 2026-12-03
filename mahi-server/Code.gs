@@ -7384,7 +7384,7 @@ function doorHealthy() {
   try {
     const r = UrlFetchApp.fetch(DOOR_URL, { muteHttpExceptions: true, followRedirects: true });
     up = r.getResponseCode() === 200 && /"ready":\s*true/.test(r.getContentText());
-    c.put("door:hidden", /"hidden":\s*true/.test(r.getContentText()) ? "yes" : "no", 3600);
+    c.put("door:hidden", /"hidden":\s*true/.test(r.getContentText()) ? "yes" : "no", 300);
   } catch (e) {}
   c.put("door:health", up ? "up" : "down", 120);
   if (!up && !c.get("door:downalert")) {
