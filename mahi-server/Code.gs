@@ -307,7 +307,7 @@ const OWNER = {
   EMAIL: "scamsense.karim@outlook.com", // the ScamSense owner: gets alerts and the weekly summary; replies go here
   DASHBOARD: "ScamSense Owner Dashboard",
   REPORT_HOUR: 8, // daily reports go out around this hour (the script's time zone)
-  APP_URL: "https://karimhaidari2.github.io/ScamSense_App/",
+  APP_URL: "https://scamowl.app/",
   MAX_EMAILS_PER_USER: 10, // "email me" emails per person per day
   MAX_ALERTS_PER_USER: 3, // danger alerts per person per day
   // Signing in to the Owner app on a new device: the owner's code goes to this separate inbox, so a stolen
@@ -3942,7 +3942,9 @@ const ALWAYS = {
   AUTO_MIN_RISK: 90, // same bar as the app's "Move scams to Spam for me"
   MAX_ALERTS_PER_DAY: 4, // "ScamSense caught a scam" emails per person per day
   FIRST_LOOK_HOURS: 24, // right after linking, look back this far
-  MS_REDIRECT: "https://karimhaidari2.github.io/ScamSense_App/ms-link.html",
+  MS_REDIRECT: "https://scamowl.app/ms-link.html",
+  // Return pages Microsoft knows about (Azure → Authentication). The app says which one it used.
+  MS_REDIRECTS: ["https://scamowl.app/ms-link.html", "https://karimhaidari2.github.io/ScamSense_App/ms-link.html"],
   G_SCOPE: "https://www.googleapis.com/auth/gmail.modify",
   MS_SCOPE: "offline_access https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/User.Read",
   MS_CLIENT_ID: "1187ff8b-fa16-43d4-acb6-788bb696c627"
@@ -4119,7 +4121,7 @@ function linkMicrosoft(u, req) {
       client_id: ALWAYS.MS_CLIENT_ID,
       client_secret: secret,
       code: String(req.code || ""),
-      redirect_uri: ALWAYS.MS_REDIRECT,
+      redirect_uri: ALWAYS.MS_REDIRECTS.indexOf(String(req.redirect || "")) >= 0 ? String(req.redirect) : ALWAYS.MS_REDIRECT,
       grant_type: "authorization_code",
       code_verifier: String(req.verifier || ""),
       scope: ALWAYS.MS_SCOPE
@@ -7876,7 +7878,7 @@ function knownSender(dom) {
 const BAD_TLD =
   /\.(xyz|top|info|click|live|shop|online|site|icu|ru|cn|buzz|cyou|rest|sbs|cfd|monster|zip|mov)$/;
 // ScamSense's own website. It's on GitHub's free hosting, but it's ours.
-const OWN_SITE = /^karimhaidari2\.github\.io$/;
+const OWN_SITE = /^(karimhaidari2\.github\.io|(www\.)?scamowl\.app|(www\.)?getscamowl\.com)$/;
 // The addresses ScamSense sends its own emails from (welcome, alerts, daily reports). Only trusted when signed
 // (DMARC pass). karimhaidari321 sent them before Nov 26, 2026; kept so older reports are not flagged.
 const OWN_SENDERS = [

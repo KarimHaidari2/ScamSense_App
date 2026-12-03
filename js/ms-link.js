@@ -42,6 +42,7 @@
       uid: get("uid"),
       code: q.get("code"),
       verifier: saved.verifier,
+      redirect: location.origin + location.pathname,
       spam: !!get("autoSpam")
     })
   })

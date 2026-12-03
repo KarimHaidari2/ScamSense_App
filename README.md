@@ -1,7 +1,7 @@
 # ScamSense
 
 A scam checker for email, texts, calls, and crypto, made for older adults and everyone.
-Live: https://karimhaidari2.github.io/ScamSense_App/
+Live: https://scamowl.app/ (old address https://karimhaidari2.github.io/ScamSense_App/ forwards there)
 
 **All links in one place (scripts, consoles, setup): [LINKS.md](LINKS.md)**
 

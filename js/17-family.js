@@ -107,8 +107,8 @@ function renderFamily() {
       (b.onclick = async () => {
         const h = S.get("helpers", [])[+b.dataset.inv];
         const msg = tr(
-          `Hi ${h.name}, I'm using ScamSense to protect me from scams. I added you as my trusted person, so I may call you before I send money to anyone. Here's the app: https://karimhaidari2.github.io/ScamSense_App/`,
-          `Hola ${h.name}, uso ScamSense para protegerme de estafas. Le agregué como mi persona de confianza, así que puedo llamarle antes de enviar dinero a alguien. La app: https://karimhaidari2.github.io/ScamSense_App/`
+          `Hi ${h.name}, I'm using ScamSense to protect me from scams. I added you as my trusted person, so I may call you before I send money to anyone. Here's the app: https://scamowl.app/`,
+          `Hola ${h.name}, uso ScamSense para protegerme de estafas. Le agregué como mi persona de confianza, así que puedo llamarle antes de enviar dinero a alguien. La app: https://scamowl.app/`
         );
         try {
           if (navigator.share) {

@@ -6,12 +6,12 @@ Everything you need, on one page. Passwords and keys are **not** here. They stay
 
 | What | Link |
 |---|---|
-| ScamSense app (live) | https://karimhaidari2.github.io/ScamSense_App/ |
+| ScamSense app (live) | https://scamowl.app/ |
 | GitHub project | https://github.com/KarimHaidari2/ScamSense_App |
-| Privacy Policy | https://karimhaidari2.github.io/ScamSense_App/privacy.html |
-| Terms of Use | https://karimhaidari2.github.io/ScamSense_App/terms.html |
-| **Owner dashboard** (only you) | https://karimhaidari2.github.io/ScamSense_App/owner.html |
-| Owner dashboard with sample data | https://karimhaidari2.github.io/ScamSense_App/owner.html?demo |
+| Privacy Policy | https://scamowl.app/privacy.html |
+| Terms of Use | https://scamowl.app/terms.html |
+| **Owner dashboard** (only you) | https://scamowl.app/owner.html |
+| Owner dashboard with sample data | https://scamowl.app/owner.html?demo |
 
 ## The two Google scripts
 
@@ -79,9 +79,9 @@ The Mahi Server's real address is private: Apps Script → Deploy → Manage dep
 
 | What | Link |
 |---|---|
-| Shield page (Owner app) | https://karimhaidari2.github.io/ScamSense_App/owner.html#security |
-| Shield Live (public) | https://karimhaidari2.github.io/ScamSense_App/shield-live.html |
-| Shield Live with sample data | https://karimhaidari2.github.io/ScamSense_App/shield-live.html?demo |
+| Shield page (Owner app) | https://scamowl.app/owner.html#security |
+| Shield Live (public) | https://scamowl.app/shield-live.html |
+| Shield Live with sample data | https://scamowl.app/shield-live.html?demo |
 | Cloud Shell | https://shell.cloud.google.com |
 | Google Cloud project scamsense-514006 | https://console.cloud.google.com/home/dashboard?project=scamsense-514006 |
 | App Engine (front door) | https://console.cloud.google.com/appengine?project=scamsense-514006 |

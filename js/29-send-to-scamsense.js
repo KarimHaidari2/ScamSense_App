@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const APP_URL = "https://karimhaidari2.github.io/ScamSense_App/";
+const APP_URL = location.origin + location.pathname.replace(/[^/]*$/, ""); // this app's own address
 
 /* Opens Check something with shared or linked text already in the box, and checks it. */
 function openSharedText() {

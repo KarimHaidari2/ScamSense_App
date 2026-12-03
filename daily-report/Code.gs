@@ -40,7 +40,7 @@ const CONFIG = {
   HOUR: 8, // time of day to send (in the project's time zone)
   DAYS: 1, // how many days to include
   MAX_EMAILS: 150, // safety limit per inbox
-  APP_URL: "https://karimhaidari2.github.io/ScamSense_App/",
+  APP_URL: "https://scamowl.app/",
   AI_MODEL: "claude-haiku-5-5",
   BLOCK_SCAMS: true, // move Gmail scam emails to Spam automatically
   BLOCK_EVERY_MIN: 15, // how often to check for new scams (5, 10, 15 or 30)

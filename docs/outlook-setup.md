@@ -13,7 +13,7 @@ which website is allowed to ask. You only do this once.
    - **Name:** `ScamSense`
    - **Supported account types:** *Accounts in any organizational directory and personal Microsoft accounts*
    - **Redirect URI:** choose **Single-page application (SPA)** and enter
-     `https://karimhaidari2.github.io/ScamSense_App/` (with the slash at the end)
+     `https://scamowl.app/` (with the slash at the end; the old `https://karimhaidari2.github.io/ScamSense_App/` is kept too)
 4. Click **Register**.
 
 ## 2. Allow reading mail

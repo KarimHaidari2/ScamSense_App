@@ -305,7 +305,7 @@ function knownSender(dom) {
 const BAD_TLD =
   /\.(xyz|top|info|click|live|shop|online|site|icu|ru|cn|buzz|cyou|rest|sbs|cfd|monster|zip|mov)$/;
 // ScamSense's own website. It's on GitHub's free hosting, but it's ours.
-const OWN_SITE = /^karimhaidari2\.github\.io$/;
+const OWN_SITE = /^(karimhaidari2\.github\.io|(www\.)?scamowl\.app|(www\.)?getscamowl\.com)$/;
 // The addresses ScamSense sends its own emails from (welcome, alerts, daily reports). Only trusted when signed
 // (DMARC pass). karimhaidari321 sent them before Nov 26, 2026; kept so older reports are not flagged.
 const OWN_SENDERS = [
