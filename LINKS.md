@@ -70,7 +70,28 @@ Pick the function from the menu at the top of the script editor and click **Run*
 | What | Value |
 |---|---|
 | Microsoft app (client) ID | `1187ff8b-fa16-43d4-acb6-788bb696c627` |
-| Mahi server link | https://script.google.com/macros/s/AKfycbz_Lw2GX89fmcu1Dq2T_ueiPwPD8-JkvKHiCmqDqlkY01GmiR7Cw9wE5iV1GIgUWnZg/exec |
+| Old public Mahi server link (archived Dec 2, 2026; the apps use it only as a name the front door recognizes) | https://script.google.com/macros/s/AKfycbz_Lw2GX89fmcu1Dq2T_ueiPwPD8-JkvKHiCmqDqlkY01GmiR7Cw9wE5iV1GIgUWnZg/exec |
+| Front door (every app request goes here) | https://scamsense-514006.appspot.com |
+
+The Mahi Server's real address is private: Apps Script → Deploy → Manage deployments → **Private (door only)**. It's never written here.
+
+## ScamSense Shield and the front door
+
+| What | Link |
+|---|---|
+| Shield page (Owner app) | https://karimhaidari2.github.io/ScamSense_App/owner.html#security |
+| Shield Live (public) | https://karimhaidari2.github.io/ScamSense_App/shield-live.html |
+| Shield Live with sample data | https://karimhaidari2.github.io/ScamSense_App/shield-live.html?demo |
+| Cloud Shell | https://shell.cloud.google.com |
+| Google Cloud project scamsense-514006 | https://console.cloud.google.com/home/dashboard?project=scamsense-514006 |
+| App Engine (front door) | https://console.cloud.google.com/appengine?project=scamsense-514006 |
+| Front door logs | https://console.cloud.google.com/logs/query?project=scamsense-514006 |
+| Billing (free trial ends Mar 2, 2027; $1 budget alert) | https://console.cloud.google.com/billing |
+| Door setup (paste into Cloud Shell) | `bash <(curl -fsSL https://raw.githubusercontent.com/KarimHaidari2/ScamSense_App/main/door/setup.sh)` (add `new` to set a new private address) |
+| FBI crime report | https://www.ic3.gov |
+| Who runs an IP address | https://search.arin.net/rdap/ |
+
+**Updating the server:** paste Code.gs → Deploy → Manage deployments → **Private (door only)** → ✏️ → New version → Deploy.
 
 ## Guides
 
@@ -85,6 +106,7 @@ Pick the function from the menu at the top of the script editor and click **Run*
 - The AI key (it lives only in each script's **Project Settings → Script Properties** as `ANTHROPIC_API_KEY`)
 - The phone check keys (Mahi Server Script Properties: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SID`, `TRESTLE_API_KEY`)
 - The optional leak check key (`HIBP_API_KEY`)
+- `DOOR_SECRET` (Mahi Server Script Properties and Cloud Shell `~/scamsense-door/.secret`) and the private server address
 
 Script Property `OWNER_LOGINS` (not secret): the Google email(s) allowed into the Owner dashboard, comma-separated.
 - Any password
