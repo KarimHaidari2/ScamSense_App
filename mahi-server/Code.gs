@@ -7361,9 +7361,33 @@ function shieldDoorRequired(req) {
   SH_REQ = req;
   const dev = shieldDevice(req);
   const n = shieldCount("nodoor", dev, 60);
+  // A device we know (a customer's or a team member's) is just an old copy of the app, not an attacker.
+  let known = null;
+  try {
+    if (req.mode === "owner")
+      known = ownerDeviceKnown(req.dev) ? { "User ID": "", "First name": "a team member" } : null;
+    else if (okUid(req.uid)) known = findUser(req.uid);
+  } catch (e) {}
+  if (known) {
+    if (n === 1)
+      shieldLog("low", "An old copy of the app skipped the front door", req, {
+        person: known["User ID"] || "",
+        details:
+          "mode " +
+          cleanText(req.mode, 20) +
+          (known["User ID"] ? "" : ", " + known["First name"]) +
+          ", asked to reopen the app",
+        action: "refused, not an attack"
+      });
+    return {
+      error: "Please close ScamSense and open it again to get the newest version.",
+      shield: true,
+      door: true
+    };
+  }
   if (n === 1)
     shieldLog("medium", "Request skipped the front door", req, {
-      details: "mode " + cleanText(req.mode, 20) + ", sent straight to the server",
+      details: "mode " + cleanText(req.mode, 20) + ", unknown device, sent straight to the server",
       action: "refused"
     });
   if (n === SHIELD.FORGED) {
