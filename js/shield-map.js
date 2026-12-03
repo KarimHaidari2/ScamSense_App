@@ -50,16 +50,40 @@ function attackMapInner(groups, opts) {
       .slice(0, opts.labels || 14)
       .map(x => x[1])
   );
+  // Labels of places close together (Tulsa and Broken Arrow) move up or down so they never overlap.
+  const boxes = [];
+  const home0 = mapXY(SHIELD_HOME.ll);
+  boxes.push({
+    x1: home0[0] - 9 - SHIELD_HOME.name.length * 7 - 14,
+    x2: home0[0] - 9,
+    y1: home0[1] - 21,
+    y2: home0[1] - 6
+  });
+  const placeLabel = (x, y, right, text) => {
+    const w = text.length * 6.6 + 4;
+    const x1 = right ? x + 6 : x - 6 - w,
+      x2 = x1 + w;
+    for (const dy of [3.5, 17, -10, 30, -23, 43]) {
+      const b = { x1, x2, y1: y + dy - 10, y2: y + dy + 2 };
+      if (!boxes.some(o => b.x1 < o.x2 && b.x2 > o.x1 && b.y1 < o.y2 && b.y2 > o.y1)) {
+        boxes.push(b);
+        return dy;
+      }
+    }
+    return 3.5;
+  };
   const dots = groups
     .map((g, i) => {
       const [x, y] = mapXY(g.ll);
       const city = String(g.place || "").split(",")[0];
       const right = x < 880;
+      const ltext = city + (g.n > 1 ? " · " + g.n : "");
+      const dy = labelled.has(i) ? placeLabel(x, y, right, ltext) : 3.5;
       return `<g class="pt lv-${g.level}" data-g="${i}" ${opts.clickable ? `tabindex="0" role="button" aria-label="${mapEsc(g.place)}: ${g.n} ${g.n === 1 ? "event" : "events"}. Open details."` : ""}>
         ${g.fresh ? `<circle class="ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6"/>` : ""}
         <circle class="hit" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14"/>
         <circle class="core" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5"/>
-        ${labelled.has(i) ? `<text x="${(x + (right ? 8 : -8)).toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="${right ? "start" : "end"}">${mapEsc(city)}${g.n > 1 ? " · " + g.n : ""}</text>` : ""}
+        ${labelled.has(i) ? `<text x="${(x + (right ? 8 : -8)).toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${right ? "start" : "end"}">${mapEsc(city)}${g.n > 1 ? " · " + g.n : ""}</text>` : ""}
       </g>`;
     })
     .join("");
