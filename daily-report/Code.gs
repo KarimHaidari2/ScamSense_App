@@ -44,7 +44,7 @@ const CONFIG = {
   AI_MODEL: "claude-haiku-5-5",
   BLOCK_SCAMS: true, // move Gmail scam emails to Spam automatically
   BLOCK_EVERY_MIN: 15, // how often to check for new scams (5, 10, 15 or 30)
-  BLOCK_LABEL: "ScamSense/Blocked",
+  BLOCK_LABEL: "ScamOwl/Blocked",
   MS_CLIENT_ID: "1187ff8b-fa16-43d4-acb6-788bb696c627", // the "scamsense" app in Microsoft Entra
   // Smart AI double-check of risky emails. Uses your Mahi server, so no key is needed here.
   MAHI_URL:
@@ -614,7 +614,7 @@ function json(o) {
    Clear scams go to Spam. Never blocks a verified company or someone you've emailed.
    ======================================================================== */
 
-// Runs every few minutes. Moves clear scams to Spam and labels them ScamSense/Blocked.
+// Runs every few minutes. Moves clear scams to Spam and labels them ScamOwl/Blocked.
 function blockScams() {
   learnRescued();
   const me = Session.getActiveUser().getEmail() || Session.getEffectiveUser().getEmail();

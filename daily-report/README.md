@@ -17,7 +17,7 @@ It runs inside your own Google account with Google Apps Script. No server, no co
 ## Automatic blocking
 
 Every 15 minutes the script checks new emails. A clear scam is moved to **Spam**, labeled
-**ScamSense/Blocked**, and you get one short email: what was blocked and why.
+**ScamOwl/Blocked**, and you get one short email: what was blocked and why.
 To keep real mail safe it never blocks a verified company sender or anyone you've emailed before.
 Suspicious (not clear) emails are not blocked; they show up in the daily report.
 If a real email gets blocked, open Spam in Gmail and tap **Not spam**.
