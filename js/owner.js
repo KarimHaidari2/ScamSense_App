@@ -191,6 +191,31 @@ function ownerDeviceName() {
           : "browser";
   return kind + " · " + app;
 }
+/* Optional: the owner's real GPS spot for their own actions on the attack map (Shield → "Use my GPS").
+   Only this device, only when switched on, rounded to about 1 km by the server, never on public pages. */
+const GPS_KEY = "own_gps";
+function gpsOn() {
+  try {
+    return localStorage.getItem(GPS_KEY) === "on";
+  } catch (e) {
+    return false;
+  }
+}
+let gpsSpot = "";
+function gpsRefresh(ask) {
+  if (!navigator.geolocation || (!gpsOn() && !ask)) return Promise.resolve("");
+  return new Promise(done =>
+    navigator.geolocation.getCurrentPosition(
+      p => {
+        gpsSpot = p.coords.latitude.toFixed(3) + "," + p.coords.longitude.toFixed(3);
+        done(gpsSpot);
+      },
+      () => done(""),
+      { enableHighAccuracy: false, maximumAge: 10 * 60000, timeout: 10000 }
+    )
+  );
+}
+if (gpsOn()) gpsRefresh();
 async function api(body) {
   if (DEMO) return demoApi(body);
   const r = await fetch(SERVER_URL, {
@@ -199,6 +224,7 @@ async function api(body) {
     body: JSON.stringify(
       Object.assign(
         { mode: "owner", dev: ownerDevice(), devName: ownerDeviceName() },
+        gpsOn() && gpsSpot ? { _gps: gpsSpot } : {},
         provider === "ms" ? { mstoken: token } : { gtoken: token },
         body
       )
@@ -1286,6 +1312,10 @@ const MAP_PLACES = [
 ];
 /* ----- Scam Radar: scams caught for everyone, by kind and state (never what they said) ----- */
 /* The front-door line: every request must come through our front door (so every request has a location). */
+function gpsLineHTML() {
+  if (!navigator.geolocation) return "";
+  return `<label class="gpsline"><input type="checkbox" id="own-gps"${gpsOn() ? " checked" : ""}> 📍 Use my GPS for my own actions <span class="muted small">Your tests and team actions show as “You (team device)” at your real spot, only on your map, never on the public page.</span></label>`;
+}
 function doorLineHTML(s, canAct) {
   const d = s.door;
   if (!d) return "";
@@ -1348,7 +1378,7 @@ function shieldTopHTML(s) {
     : "";
   return `<section class="card shield-top">
     ${ring}
-    <div class="st-text"><h2>Shield Score</h2>${doorLineHTML(s, canAct)}<p class="muted small">${
+    <div class="st-text"><h2>Shield Score</h2>${doorLineHTML(s, canAct)}${gpsLineHTML()}<p class="muted small">${
       sc && sc.why.length
         ? "Points lost: " + esc(sc.why.join(" · "))
         : "Every defense is in place and proven by the weekly attack test. The score drops if an attack gets through, a health check fails, the security log is changed, or the front door is off."
@@ -1763,6 +1793,28 @@ function foldShield() {
 let sec_ = null;
 function bindSecurityTab() {
   sec_ = sec;
+  const gpsBox = main.querySelector("#own-gps");
+  if (gpsBox)
+    gpsBox.onchange = async () => {
+      if (gpsBox.checked) {
+        const spot = await gpsRefresh(true);
+        if (!spot) {
+          gpsBox.checked = false;
+          toast("Location wasn't allowed. Allow it for this site in your browser settings, then try again.");
+          return;
+        }
+        try {
+          localStorage.setItem(GPS_KEY, "on");
+        } catch (e) {}
+        toast("GPS on. Your own actions now show at your real spot on your map.");
+      } else {
+        gpsSpot = "";
+        try {
+          localStorage.removeItem(GPS_KEY);
+        } catch (e) {}
+        toast("GPS off.");
+      }
+    };
   main.querySelectorAll("[data-door]").forEach(
     b =>
       (b.onclick = async () => {

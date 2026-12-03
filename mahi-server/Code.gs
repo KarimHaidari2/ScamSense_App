@@ -4851,7 +4851,7 @@ function shieldLog(level, what, req, info) {
     // for the live map (and the private connection code, so Incidents can tell attackers apart)
     row.push(
       g && g.ll
-        ? JSON.stringify({ w: g.where, ll: g.ll, c: g.c, h: g.h ? String(g.h).slice(0, 12) : "" })
+        ? JSON.stringify({ w: g.where, ll: g.ll, c: g.c, h: g.h ? String(g.h).slice(0, 12) : "", team: g.team ? 1 : 0 })
         : ""
     );
     shieldSheet().appendRow(row);
@@ -6646,6 +6646,25 @@ function shieldDoor(req) {
   // The connection's IP address, signed separately. Kept in memory only; see 20e.
   const ip = String(d.ip || "");
   if (ip && /^[0-9a-fA-F:.]{3,45}$/.test(ip) && doorSign(["ip", d.h, ip, d.t]) === String(d.is || "")) SH_IP = ip;
+  shieldTeamPlace(req);
+}
+/* The owner's own approved devices aren't attackers: their actions show as "You (team device)" instead of a
+   city guessed from the internet connection. If the owner turned on GPS in the Owner app, the dot sits at
+   the real spot (rounded to about 1 km). */
+function shieldTeamPlace(req) {
+  const gps = String(req._gps || "");
+  delete req._gps;
+  if (!SH_GEO || req.mode !== "owner") return;
+  let known = false;
+  try {
+    known = ownerDeviceKnown(req.dev);
+  } catch (e) {}
+  if (!known) return;
+  SH_GEO.where = "You (team device)";
+  SH_GEO.team = true;
+  const m = gps.match(/^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/);
+  if (m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180)
+    SH_GEO.ll = [Math.round(+m[1] * 100) / 100, Math.round(+m[2] * 100) / 100];
 }
 const geoHere = req => (SH_GEO && (!req || req === SH_REQ) ? SH_GEO : null);
 /* Blocks the visitor's connection (their private IP code), here and at the door. Used only for clear
@@ -6771,6 +6790,7 @@ function shieldLiveData(owner) {
       try {
         m = r[9] ? JSON.parse(r[9]) : null;
       } catch (e) {}
+      if (m && m.team && !owner) return; // the owner's own actions (and GPS spot) never go on the public page
       const kind = String(r[2]).replace(/:.*$/, "").slice(0, 80); // the kind of attack only
       if (real) {
         out.week.stopped++;
