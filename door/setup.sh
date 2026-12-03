@@ -3,7 +3,7 @@
 # Run in Google Cloud Shell:  bash <(curl -fsSL https://raw.githubusercontent.com/KarimHaidari2/ScamSense_App/main/door/setup.sh)
 set -e
 PROJECT=scamsense-514006
-MAHI="https://script.google.com/macros/s/AKfycbz_Lw2GX89fmcu1Dq2T_ueiPwPD8-JkvKHiCmqDqlkY01GmiR7Cw9wE5iV1GIgUWnZg/exec"
+PUBLIC="https://script.google.com/macros/s/AKfycbz_Lw2GX89fmcu1Dq2T_ueiPwPD8-JkvKHiCmqDqlkY01GmiR7Cw9wE5iV1GIgUWnZg/exec"
 RAW=https://raw.githubusercontent.com/KarimHaidari2/ScamSense_App/main/door
 echo "== ScamSense Shield front door =="
 mkdir -p ~/scamsense-door && cd ~/scamsense-door
@@ -13,6 +13,35 @@ curl -fsSL "$RAW/package.json" -o package.json
 [ -s .secret ] || openssl rand -hex 24 > .secret
 chmod 600 .secret
 SECRET=$(cat .secret)
+NEWSECRET=$([ -f .secret_shown ] && echo no || echo yes)
+
+# The Mahi Server's private address: a second web app deployment that only the door knows.
+# It stays in your Cloud Shell (.mahi) and App Engine, never on GitHub.
+MAHI=$(cat .mahi 2>/dev/null || true)
+if [ -z "$MAHI" ] || [ "$1" = "new" ]; then
+  echo
+  echo "Paste the NEW private server address (the Web app URL from Deploy > New deployment),"
+  echo "then press Enter. Or just press Enter to keep using the old public address for now."
+  read -r -p "> " ANSWER </dev/tty
+  ANSWER=$(echo "$ANSWER" | tr -d '[:space:]')
+  if [ -z "$ANSWER" ]; then
+    MAHI=${MAHI:-$PUBLIC}
+  elif [[ ! "$ANSWER" =~ ^https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,}/exec$ ]]; then
+    echo "That doesn't look like a web app address (it should start with https://script.google.com/macros/s/ and end with /exec). Nothing changed."
+    exit 1
+  elif [ "$ANSWER" = "$PUBLIC" ]; then
+    echo "That's the old public address. Please make a NEW deployment and paste its address. Nothing changed."
+    exit 1
+  else
+    echo "Checking that address..."
+    if curl -fsSL "$ANSWER" | grep -q '"name":"Mahi"'; then echo "It answers. Good."
+    else echo "That address didn't answer like the Mahi Server. Check the deployment (Who has access: Anyone). Nothing changed."; exit 1; fi
+    MAHI=$ANSWER
+  fi
+  echo "$MAHI" > .mahi
+  chmod 600 .mahi
+fi
+[ "$MAHI" = "$PUBLIC" ] && echo "Server address: the old public one (not hidden yet)." || echo "Server address: private (hidden). Only the door knows it."
 gcloud config set project $PROJECT --quiet
 gcloud services enable appengine.googleapis.com cloudbuild.googleapis.com --quiet
 gcloud app describe >/dev/null 2>&1 || gcloud app create --region=us-central --quiet
@@ -39,11 +68,16 @@ curl -fsS "https://$PROJECT.appspot.com" >/dev/null && echo "Short address works
 echo
 echo "=============================================================="
 echo " Done. The front door is at: https://$URL"
-echo
-echo " Last step: in the Mahi Server, Project Settings > Script Properties,"
-echo " add a property named DOOR_SECRET with this value:"
-echo
-echo "   $SECRET"
-echo
-echo " (Select it with your mouse. Cloud Shell copies it automatically.)"
+if [ "$NEWSECRET" = "yes" ]; then
+  echo
+  echo " Last step: in the Mahi Server, Project Settings > Script Properties,"
+  echo " add (or check) a property named DOOR_SECRET with this value:"
+  echo
+  echo "   $SECRET"
+  echo
+  echo " (Select it with your mouse. Cloud Shell copies it automatically.)"
+  touch .secret_shown
+else
+  echo " DOOR_SECRET didn't change, so there's nothing to do in Script Properties."
+fi
 echo "=============================================================="

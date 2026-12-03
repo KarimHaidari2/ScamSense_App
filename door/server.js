@@ -2,10 +2,13 @@
  * ScamSense Shield · Front door (Google App Engine)
  * Every request from the ScamSense apps comes here first. The door:
  *  - learns where the visitor is (Google adds country, region, city and map position to every request),
- *  - turns the IP address into a private code (it never forwards or stores the raw IP),
+ *  - turns the IP address into a private code for blocking and maps. The raw IP goes on, signed, to the
+ *    Mahi Server, which writes it down only for serious attacks (evidence for the police, 90 days).
+ *    The door itself never stores it,
  *  - stops floods and blocked visitors right here, before they reach the Mahi Server,
  *  - signs the location with a secret only the door and the Mahi Server know, so nobody can fake it,
- *  - and passes the request on to the Mahi Server (Google Apps Script).
+ *  - and passes the request on to the Mahi Server (Google Apps Script) at a private address that only
+ *    the door knows (MAHI_URL), so nobody can go around the door.
  * No outside packages: plain Node.js.
  */
 "use strict";
@@ -17,13 +20,26 @@ const SECRET = process.env.DOOR_SECRET;
 const PORT = process.env.PORT || 8080;
 const FLOOD_PER_MIN = 300; // requests from one IP in a minute
 const MAX_BODY = 6 * 1024 * 1024;
+// The Mahi Server's old public address (it's in the app code). When MAHI_URL is a different, private
+// address, the server is hidden: the door is the only way in.
+const PUBLIC_ID = "AKfycbz_Lw2GX89fmcu1Dq2T_ueiPwPD8-JkvKHiCmqDqlkY01GmiR7Cw9wE5iV1GIgUWnZg";
+const HIDDEN = !!MAHI && MAHI.indexOf(PUBLIC_ID) < 0;
 
 const blocked = new Map(); // private IP code -> blocked until (ms)
 const hits = new Map(); // private IP code -> { n, start }
-const ipCode = ip => crypto.createHmac("sha256", SECRET).update("ip|" + ip).digest("hex").slice(0, 24);
+const ipCode = ip =>
+  crypto
+    .createHmac("sha256", SECRET)
+    .update("ip|" + ip)
+    .digest("hex")
+    .slice(0, 24);
 // Signed as plain ASCII (encodeURIComponent) so the Mahi Server (Apps Script) computes exactly the same thing.
 const sign = parts =>
-  crypto.createHmac("sha256", SECRET).update(encodeURIComponent(parts.join("|"))).digest("hex").slice(0, 32);
+  crypto
+    .createHmac("sha256", SECRET)
+    .update(encodeURIComponent(parts.join("|")))
+    .digest("hex")
+    .slice(0, 32);
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -45,19 +61,30 @@ setInterval(() => {
 http
   .createServer((req, res) => {
     if (req.method === "OPTIONS") return send(res, 204, "");
-    if (req.method === "GET") return send(res, 200, { ok: true, door: "ScamSense Shield", ready: !!(MAHI && SECRET) });
+    if (req.method === "GET")
+      return send(res, 200, {
+        ok: true,
+        door: "ScamSense Shield",
+        ready: !!(MAHI && SECRET),
+        hidden: HIDDEN
+      });
     if (req.method !== "POST") return send(res, 405, { error: "Not allowed." });
     if (!MAHI || !SECRET) return send(res, 503, { error: "The door isn't set up yet." });
 
     const ip =
       String(req.headers["x-appengine-user-ip"] || "") ||
-      String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+      String(req.headers["x-forwarded-for"] || "")
+        .split(",")[0]
+        .trim() ||
       req.socket.remoteAddress ||
       "";
     const h = ipCode(ip);
     const now = Date.now();
     if ((blocked.get(h) || 0) > now)
-      return send(res, 403, { error: "For your safety, ScamSense paused this connection for a while.", shield: true });
+      return send(res, 403, {
+        error: "For your safety, ScamSense paused this connection for a while.",
+        shield: true
+      });
     const f = hits.get(h);
     if (!f || now - f.start > 60000) hits.set(h, { n: 1, start: now });
     else if (++f.n > FLOOD_PER_MIN) {
@@ -84,9 +111,17 @@ http
         return send(res, 400, { error: "Bad request." });
       }
       // Where the visitor is, from Google. Unknown values are "".
-      const g = k => String(req.headers["x-appengine-" + k] || "").replace(/^\?$|^ZZ$/i, "").slice(0, 60);
+      const g = k =>
+        String(req.headers["x-appengine-" + k] || "")
+          .replace(/^\?$|^ZZ$/i, "")
+          .slice(0, 60);
       const d = { h, c: g("country"), r: g("region"), ci: g("city"), ll: g("citylatlong"), t: now };
       d.s = sign([d.h, d.c, d.r, d.ci, d.ll, d.t]);
+      // The raw IP, signed on its own. The server keeps it only for serious attacks (evidence, 90 days).
+      d.ip = String(ip)
+        .replace(/^::ffff:/, "")
+        .slice(0, 45);
+      d.is = sign(["ip", d.h, d.ip, d.t]);
       body._door = d;
       try {
         const r = await fetch(MAHI, {

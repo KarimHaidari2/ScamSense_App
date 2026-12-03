@@ -4710,7 +4710,8 @@ function startAutoScan() {
    tells the person when it's about them, alerts the owner, and writes everything to the "Security" tab.
    Customers get a step-up code for risky changes from a device that's new to their account.
    shieldSelfTest() attacks the server on purpose every week (sandboxed) to prove the defenses work.
-   Shield sees devices and accounts, not IP addresses (Apps Script doesn't receive those).
+   Shield sees devices, accounts and (through the front door, 20c) a private code for each connection.
+   The raw IP address is written down only for serious attacks, as evidence for the police (20e).
    ======================================================================== */
 
 const SHIELD_PAUSED =
@@ -4837,6 +4838,10 @@ function shieldLog(level, what, req, info) {
         : ""
     );
     shieldSheet().appendRow(row);
+  } catch (e) {}
+  try {
+    const ev = shieldEvidenceRow(level, what, req, info);
+    if (ev) shieldEvidenceWrite(ev); // 20e. evidence for the police, serious attacks only
   } catch (e) {}
   if (level === "high") {
     shieldAlert(what, info);
@@ -5211,7 +5216,8 @@ function shieldOwner(role, req) {
       radar: radarOwner(),
       live: shieldLiveData(true),
       lockdown: shieldLockdown(),
-      door: { connected: !!doorSecret(), required: doorRequiredOn() },
+      door: { connected: !!doorSecret(), required: doorRequiredOn(), hidden: doorHidden() },
+      evidence: role === "owner" ? shieldEvidenceList() : null, // IP addresses: the owner only
       incidents: shieldIncidents(events),
       score: shieldScore(JSON.parse(shieldProps().getProperty("SHIELD_TEST") || "null"), shieldVerifyLog())
     };
@@ -5619,6 +5625,36 @@ function shieldSelfTest() {
         });
         return !!shieldBlocked("ip", h);
       });
+      run("A forged IP address is ignored", () => {
+        const t = Date.now();
+        const req = { mode: "events", uid: rnd(), _door: note("shieldtest-ip-f", "US", "ok", "tulsa", "36.1,-95.9", t) };
+        req._door.ip = "203.0.113.9";
+        req._door.is = "0123456789abcdef0123456789abcdef";
+        shieldDoor(req);
+        const ok = !!SH_GEO && SH_IP === "";
+        SH_GEO = null;
+        return ok;
+      });
+      run("Evidence for the police is kept for serious attacks only", () => {
+        const t = Date.now();
+        const req = { mode: "events", uid: rnd(), _door: note("shieldtest-ip-e", "US", "ok", "tulsa", "36.1,-95.9", t) };
+        req._door.ip = "203.0.113.7";
+        req._door.is = doorSign(["ip", "shieldtest-ip-e", "203.0.113.7", t]);
+        const prevReq = SH_REQ;
+        shieldDoor(req);
+        SH_REQ = req;
+        const serious = shieldEvidenceRow("high", "Someone kept guessing passwords or codes", req, {});
+        const minor = shieldEvidenceRow("medium", "A wrong password", req, {});
+        const victim = shieldEvidenceRow("high", "Someone tapped “This wasn't me”", req, {});
+        SH_GEO = null;
+        SH_IP = "";
+        const noDoor = shieldEvidenceRow("high", "Someone kept guessing passwords or codes", req, {});
+        SH_REQ = prevReq;
+        return {
+          passed: !!serious && serious[3] === "203.0.113.7" && !minor && !victim && !noDoor,
+          note: "IP and time kept for red events only, 90 days"
+        };
+      });
       run("A sign-in from a new country is noticed", () => {
         const u = findUserByEmail(testEmail);
         shieldProps().setProperty(
@@ -5821,7 +5857,9 @@ const SHIELD_ATTACK = {
   "An old location note can't be reused": "T1036 Masquerading (replay)",
   "A blocked connection stays blocked on a new device": "T1110 Brute Force (device switching)",
   "A trap blocks the whole connection, not just the device": "D3FEND Decoy User Credential",
-  "A sign-in from a new country is noticed": "T1078 Valid Accounts (new country)"
+  "A sign-in from a new country is noticed": "T1078 Valid Accounts (new country)",
+  "A forged IP address is ignored": "T1036 Masquerading",
+  "Evidence for the police is kept for serious attacks only": "CWE-359 Privacy · D3FEND Evidence collection"
 };
 /* The final word on an email (server and app): an email that tries to trick the AI never ends up "safe". */
 function shieldJudgeGuard(it) {
@@ -6573,6 +6611,7 @@ function geoMake(c, r, ci, ll) {
 /* Reads and checks the door's note on this request, then removes it. */
 function shieldDoor(req) {
   SH_GEO = null;
+  SH_IP = "";
   const d = req._door;
   delete req._door;
   if (!d || typeof d !== "object") return;
@@ -6587,6 +6626,9 @@ function shieldDoor(req) {
     return;
   }
   SH_GEO = Object.assign({ h: String(d.h).slice(0, 64) }, geoMake(d.c, d.r, d.ci, d.ll));
+  // The connection's IP address, signed separately. Kept in memory only; see 20e.
+  const ip = String(d.ip || "");
+  if (ip && /^[0-9a-fA-F:.]{3,45}$/.test(ip) && doorSign(["ip", d.h, ip, d.t]) === String(d.is || "")) SH_IP = ip;
 }
 const geoHere = req => (SH_GEO && (!req || req === SH_REQ) ? SH_GEO : null);
 /* Blocks the visitor's connection (their private IP code), here and at the door. Used only for clear
@@ -7342,6 +7384,7 @@ function doorHealthy() {
   try {
     const r = UrlFetchApp.fetch(DOOR_URL, { muteHttpExceptions: true, followRedirects: true });
     up = r.getResponseCode() === 200 && /"ready":\s*true/.test(r.getContentText());
+    c.put("door:hidden", /"hidden":\s*true/.test(r.getContentText()) ? "yes" : "no", 3600);
   } catch (e) {}
   c.put("door:health", up ? "up" : "down", 120);
   if (!up && !c.get("door:downalert")) {
@@ -7402,6 +7445,98 @@ function shieldDoorRequired(req) {
     shield: true,
     door: true
   };
+}
+
+/* Whether the apps can only reach this server through the door: the door says so when the address it
+   forwards to isn't the old public one (see door/setup.sh). */
+function doorHidden() {
+  const c = CacheService.getScriptCache();
+  if (!c.get("door:hidden")) {
+    c.remove("door:health");
+    doorHealthy();
+  }
+  return c.get("door:hidden") === "yes";
+}
+
+/* ========================================================================
+   20e. SHIELD, PART 5: Evidence for the police (serious attacks only)
+   A city is the most an IP address tells anyone. The street address behind it is known only to the
+   internet company, and they give it only to the police with a legal order. So for SERIOUS attacks
+   (red "high" events from a visitor), Shield writes down the connection's IP address and exact time in
+   the "Evidence" tab: what the FBI (ic3.gov) or the police need to ask the internet company.
+   Kept 90 days, then deleted. Only the owner sees it. Never for normal use, never for customers' own
+   actions ("This wasn't me"), never on public pages.
+   ======================================================================== */
+const EVIDENCE = {
+  KEEP_DAYS: 90,
+  COLS: ["Time (UTC)", "Level", "What happened", "IP address", "Where", "Device", "Account", "What Shield did"]
+};
+let SH_IP = ""; // the visitor's IP address from the door (memory only, this request only)
+const EVIDENCE_SKIP = /^(Lockdown|The front door is down|Weekly attack test|Someone tapped|Unblocked)/;
+function shieldEvidenceRow(level, what, req, info) {
+  if (level !== "high" || EVIDENCE_SKIP.test(String(what))) return null;
+  const g = geoHere(req);
+  if (!SH_IP || !g) return null; // only the visitor of THIS request, as vouched for by the door
+  info = info || {};
+  return [
+    new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+    level,
+    String(what),
+    SH_IP,
+    g.where || "",
+    shieldDevice(req || SH_REQ || {}),
+    info.account || "",
+    info.action || ""
+  ];
+}
+function shieldEvidenceSheet() {
+  const db = getDb();
+  let sh = db.getSheetByName("Evidence");
+  if (!sh) {
+    sh = db.insertSheet("Evidence");
+    sh.appendRow(EVIDENCE.COLS);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function shieldEvidenceWrite(row) {
+  const sh = shieldEvidenceSheet();
+  sh.appendRow(safeRow(row));
+  shieldEvidencePrune(sh);
+}
+/* Deletes evidence older than 90 days (rows are in time order, oldest first). */
+function shieldEvidencePrune(sh) {
+  sh = sh || getDb().getSheetByName("Evidence");
+  if (!sh || sh.getLastRow() < 2) return;
+  const cut = Date.now() - EVIDENCE.KEEP_DAYS * 864e5;
+  const times = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+  let old = 0;
+  while (old < times.length && Date.parse(String(times[old][0]).replace(/^'/, "")) < cut) old++;
+  if (old) sh.deleteRows(2, old);
+}
+function shieldEvidenceList() {
+  try {
+    const sh = getDb().getSheetByName("Evidence");
+    if (!sh) return [];
+    shieldEvidencePrune(sh);
+    if (sh.getLastRow() < 2) return [];
+    const n = Math.min(200, sh.getLastRow() - 1);
+    return sh
+      .getRange(sh.getLastRow() - n + 1, 1, n, EVIDENCE.COLS.length)
+      .getValues()
+      .reverse()
+      .map(r => ({
+        t: r[0] instanceof Date ? r[0].toISOString() : String(r[0]).replace(/^'/, ""),
+        what: r[2],
+        ip: String(r[3]).replace(/^'/, ""),
+        where: r[4],
+        device: String(r[5]).slice(0, 24),
+        account: r[6],
+        did: r[7]
+      }));
+  } catch (e) {
+    return [];
+  }
 }
 
 /* ===== 19. SCAM RULES (generated by mahi-server/sync-rules.py from js/02-scam-rules.js; don't edit here) ===== */

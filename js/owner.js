@@ -1290,9 +1290,53 @@ function doorLineHTML(s, canAct) {
   const d = s.door;
   if (!d) return "";
   if (!d.connected) return `<p class="doorline off">Front door: not connected yet</p>`;
-  return d.required
-    ? `<p class="doorline on">🛡 Front door: required for every request ✓ <span class="muted small">Every request has a location. Anything that skips it is refused.</span>${canAct ? ` <button class="linkbtn" data-door="0">Switch off</button>` : ""}</p>`
-    : `<p class="doorline off">Front door: not required. Requests that skip it have no location.${canAct ? ` <button class="btn" data-door="1">Require it</button>` : ""}</p>`;
+  const hid = d.hidden
+    ? `<p class="doorline on">🔐 Server address: private ✓ <span class="muted small">Only the front door knows it, so nobody can go around the door.</span></p>`
+    : `<p class="doorline off">Server address: still the public one. Finish the “hidden address” steps so nobody can go around the door.</p>`;
+  return (
+    hid +
+    (d.required
+      ? `<p class="doorline on">🛡 Front door: required for every request ✓ <span class="muted small">Every request has a location. Anything that skips it is refused.</span>${canAct ? ` <button class="linkbtn" data-door="0">Switch off</button>` : ""}</p>`
+      : `<p class="doorline off">Front door: not required. Requests that skip it have no location.${canAct ? ` <button class="btn" data-door="1">Require it</button>` : ""}</p>`)
+  );
+}
+/* ----- Evidence for the police (owner only): IP address and exact time of serious attacks ----- */
+function evidenceHTML(list) {
+  if (!list) return "";
+  const utc = t =>
+    new Date(t)
+      .toISOString()
+      .replace("T", " ")
+      .replace(/\.\d+Z$/, " UTC");
+  return `<section class="card"><h2>Evidence for the police</h2>
+    <p class="muted small">For serious attacks only, Shield keeps the attacker's IP address and exact time for 90 days. Only you see this. An IP address shows a city, never a street. The internet company knows which home or business used it at that moment, and gives that to the police or the FBI with a legal order. To report: <a href="https://www.ic3.gov" target="_blank" rel="noopener">ic3.gov</a> (FBI) or your local police, and paste what “Copy for the report” gives you.</p>
+    ${
+      list.length
+        ? `<ul class="feed">${list
+            .map(
+              (e, i) =>
+                `<li><span class="fi" aria-hidden="true">🧾</span><span class="fl"><b>${esc(e.what)}</b><span class="ev-ip">IP ${esc(e.ip)}</span><small>${when(e.t)} · ${esc(utc(e.t))}${e.where ? " · near " + esc(e.where) : ""}${e.account ? " · account " + esc(e.account) : ""}${e.did ? " · " + esc(e.did) : ""}</small><span class="ev-acts"><button class="btn sm" data-evcopy="${i}">Copy for the report</button><a class="btn sm" href="https://search.arin.net/rdap/?query=${encodeURIComponent(e.ip)}" target="_blank" rel="noopener">Which internet company ↗</a></span></span></li>`
+            )
+            .join("")}</ul>`
+        : `<p class="muted">Nothing kept. No serious attack has come in since this started. 👍</p>`
+    }</section>`;
+}
+function evidenceText(e) {
+  const local = new Date(e.t).toLocaleString("en-US", { timeZoneName: "short" });
+  return [
+    "ScamSense security incident (evidence for a report)",
+    "What happened: " + e.what,
+    "Time (UTC): " + new Date(e.t).toISOString().replace(/\.\d+Z$/, "Z"),
+    "Time (local): " + local,
+    "IP address: " + e.ip,
+    "Approximate place (from Google, city level): " + (e.where || "unknown"),
+    e.account ? "Account targeted: " + e.account : "",
+    "What ScamSense did: " + (e.did || ""),
+    "Device code (ScamSense's own): " + (e.device || ""),
+    "Recorded automatically by ScamSense Shield in its sealed security log."
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 /* ----- Shield Score and Lockdown (top of the Shield page) ----- */
 function shieldTopHTML(s) {
@@ -1518,7 +1562,7 @@ function securityHTML(s) {
     <div class="stat"><b>${t ? t.passed + "/" + t.total : "—"}</b><span>Attack test</span></div>
   </div>
   ${shieldTopHTML(s)}
-  ${shieldMapHTML(s, s.role !== "viewer")}${incidentsHTML(s.incidents)}${radarHTML(s.radar)}${testCard}${blockCard}${campCard}${sealCard}${evCard}`;
+  ${shieldMapHTML(s, s.role !== "viewer")}${incidentsHTML(s.incidents)}${radarHTML(s.radar)}${testCard}${blockCard}${campCard}${sealCard}${evidenceHTML(s.evidence)}${evCard}`;
 }
 const campLabel = k =>
   k.charAt(0) === "@"
@@ -1668,6 +1712,8 @@ function foldBadge(title, s) {
       return (s.campaigns || []).length ? (s.campaigns || []).length + " going around" : "None right now";
     case "Sealed security log":
       return s.seal ? (s.seal.ok ? "🔒 Untouched" : "⚠️ Changed") : "";
+    case "Evidence for the police":
+      return (s.evidence || []).length ? (s.evidence || []).length + " kept · 90 days" : "Nothing kept";
     case "What Shield saw":
       return (s.events || []).length ? (s.events || []).length + " events" : "Nothing yet";
     default:
@@ -1725,6 +1771,19 @@ function bindSecurityTab() {
         } catch (e) {
           b.disabled = false;
           if (e.message) toast(e.message);
+        }
+      })
+  );
+  main.querySelectorAll("[data-evcopy]").forEach(
+    b =>
+      (b.onclick = async () => {
+        const e = sec && sec.evidence && sec.evidence[+b.dataset.evcopy];
+        if (!e) return;
+        try {
+          await navigator.clipboard.writeText(evidenceText(e));
+          toast("Copied. Paste it into your report at ic3.gov or for the police.");
+        } catch (x) {
+          toast("Couldn't copy here. Select the details and copy them by hand.");
         }
       })
   );
@@ -2005,7 +2064,27 @@ function demoSecurity(d, body) {
       ],
       seal: { ok: true, rows: 41, changed: [], missing: 0 },
       score: { score: 96, grade: "Excellent", why: [] },
-      door: { connected: true, required: true },
+      door: { connected: true, required: true, hidden: true },
+      evidence: [
+        {
+          t: d(0, 14),
+          what: "Someone kept guessing passwords or codes",
+          ip: "203.0.113.45",
+          where: "Lagos, Nigeria",
+          device: "a1b2c3d4e5f6",
+          account: "",
+          did: "sign-in paused on that device 60 min"
+        },
+        {
+          t: d(3, 2),
+          what: "Trap touched: someone used a fake admin key",
+          ip: "198.51.100.23",
+          where: "Moscow, Russia",
+          device: "f6e5d4c3b2a1",
+          account: "",
+          did: "device and connection blocked 24 h"
+        }
+      ],
       lockdown: null,
       incidents: [
         {

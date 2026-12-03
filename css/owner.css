@@ -1599,3 +1599,21 @@ details.fold[open] > summary .fold-chev { transform: rotate(90deg); }
 .doorline.off { color: #b42318; }
 .doorline .muted { font-weight: 400; display: block; }
 @media (prefers-color-scheme: dark) { .doorline.on { color: #46c98d; } .doorline.off { color: #ff8a7e; } }
+/* Evidence for the police */
+.ev-ip {
+  display: block;
+  width: fit-content;
+  margin: 0.2em 0;
+  padding: 0.05em 0.45em;
+  border-radius: 6px;
+  background: var(--chip-bg, rgba(127, 127, 127, 0.14));
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  user-select: all;
+}
+.ev-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin-top: 0.35em;
+}
