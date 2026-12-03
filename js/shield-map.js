@@ -50,6 +50,14 @@ function attackMapInner(groups, opts) {
       .slice(0, opts.labels || 14)
       .map(x => x[1])
   );
+  // Places near ScamOwl's home are too close together on a world map: they get a zoomed-in close-up box.
+  const near = groups
+    .map((g, i) => i)
+    .filter(i => {
+      const [x, y] = mapXY(groups[i].ll);
+      return Math.hypot(x - home[0], y - home[1]) < 25;
+    });
+  near.forEach(i => labelled.delete(i));
   // Labels of places close together (Tulsa and Broken Arrow) move up or down so they never overlap.
   const boxes = [];
   const home0 = mapXY(SHIELD_HOME.ll);
@@ -84,7 +92,7 @@ function attackMapInner(groups, opts) {
       const right = x < 880;
       const ltext = city + (g.n > 1 ? " · " + g.n : "");
       const dy = labelled.has(i) ? placeLabel(x, y, right, ltext) : 3.5;
-      return `<g class="pt lv-${g.level}" data-g="${i}" ${opts.clickable ? `tabindex="0" role="button" aria-label="${mapEsc(g.place)}: ${g.n} ${g.n === 1 ? "event" : "events"}. Open details."` : ""}>
+      return `<g class="pt lv-${g.level}" data-g="${i}" ${opts.clickable && near.indexOf(i) < 0 ? `tabindex="0" role="button" aria-label="${mapEsc(g.place)}: ${g.n} ${g.n === 1 ? "event" : "events"}. Open details."` : ""}>
         ${g.fresh ? `<circle class="ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6"/>` : ""}
         <circle class="hit" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14"/>
         <circle class="core" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5"/>
@@ -92,12 +100,63 @@ function attackMapInner(groups, opts) {
       </g>`;
     })
     .join("");
+  let zoom = "";
+  if (near.length) {
+    const BX = 24,
+      BY = 268,
+      BW = 270,
+      BH = 136;
+    const pts = near.map(i => mapXY(groups[i].ll));
+    const xs = pts.map(p => p[0]),
+      ys = pts.map(p => p[1]);
+    const minX = Math.min(...xs),
+      maxX = Math.max(...xs),
+      minY = Math.min(...ys),
+      maxY = Math.max(...ys);
+    const k = Math.min((BW - 150) / Math.max(maxX - minX, 0.6), (BH - 60) / Math.max(maxY - minY, 0.6), 60);
+    const cx = (minX + maxX) / 2,
+      cy = (minY + maxY) / 2;
+    const Z = p => [BX + BW / 2 + (p[0] - cx) * k, BY + 22 + (BH - 22) / 2 + (p[1] - cy) * k];
+    const zb = [];
+    const zLabel = (x, y, text) => {
+      const w = text.length * 7.2 + 4;
+      for (const [dx, dy, anchor] of [
+        [9, 5, "start"],
+        [-9, 5, "end"],
+        [9, 20, "start"],
+        [-9, 20, "end"],
+        [9, -10, "start"],
+        [-9, -10, "end"]
+      ]) {
+        const x1 = anchor === "start" ? x + dx : x + dx - w;
+        const bb = { x1, x2: x1 + w, y1: y + dy - 12, y2: y + dy + 3 };
+        if (bb.x1 < BX + 2 || bb.x2 > BX + BW - 2 || bb.y1 < BY + 20 || bb.y2 > BY + BH - 2) continue;
+        if (!zb.some(o => bb.x1 < o.x2 && bb.x2 > o.x1 && bb.y1 < o.y2 && bb.y2 > o.y1)) {
+          zb.push(bb);
+          return `<text x="${(x + dx).toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anchor}">${mapEsc(text)}</text>`;
+        }
+      }
+      return "";
+    };
+    const homeZ = "";
+    const zdots = near
+      .slice()
+      .sort((a, b) => (groups[a].level === "test" ? 0 : 1) - (groups[b].level === "test" ? 0 : 1))
+      .map(i => {
+        const g = groups[i];
+        const [x, y] = Z(mapXY(g.ll));
+        const text = String(g.place || "").split(",")[0] + (g.n > 1 ? " · " + g.n : "");
+        return `<g class="pt lv-${g.level}" data-g="${i}" ${opts.clickable ? `tabindex="0" role="button" aria-label="${mapEsc(g.place)}: ${g.n} ${g.n === 1 ? "event" : "events"}. Open details."` : ""}><circle class="hit" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="12"/><circle class="core" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6"/>${zLabel(x, y, text)}</g>`;
+      })
+      .join("");
+    zoom = `<g class="zoom"><path class="zoom-line" d="M${home[0].toFixed(1)} ${(home[1] + 8).toFixed(1)}L${(BX + BW / 2).toFixed(1)} ${BY}"/><rect class="zoom-box" x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="10"/><text class="zoom-title" x="${BX + 12}" y="${BY + 17}">Close-up: near ScamOwl</text>${homeZ}${zdots}</g>`;
+  }
   const homeMark = `<g class="home-pt"><circle class="ring" cx="${home[0].toFixed(1)}" cy="${home[1].toFixed(1)}" r="7"/><circle class="core" cx="${home[0].toFixed(1)}" cy="${home[1].toFixed(1)}" r="5.5"/><text x="${(home[0] - 9).toFixed(1)}" y="${(home[1] - 9).toFixed(1)}" text-anchor="end">🛡 ${SHIELD_HOME.name}</text></g>`;
   let grid = "";
   for (let lon = -150; lon <= 180; lon += 30) grid += `M${((lon + 180) / 360) * 1000} 0V500`;
   for (let lat = -60; lat <= 60; lat += 30) grid += `M0 ${((90 - lat) / 180) * 500}H1000`;
   const defs = `<defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
-  return `${defs}<path class="grat" d="${grid}"/><g class="arcs" filter="url(#glow)">${arcs}</g>${homeMark}<g class="pts" filter="url(#glow)">${dots}</g><path class="shot" d="" pathLength="100" filter="url(#glow)"/>`;
+  return `${defs}<path class="grat" d="${grid}"/><g class="arcs" filter="url(#glow)">${arcs}</g>${homeMark}<g class="pts" filter="url(#glow)">${dots}</g>${zoom}<path class="shot" d="" pathLength="100" filter="url(#glow)"/>`;
 }
 /* Plays one "shot" along an arc (for the live replay). */
 function playShot(svg, ll, level) {
