@@ -1,12 +1,12 @@
 /*
- * ScamSense · Shield attack map (shared by the Owner app and Shield Live)
+ * ScamOwl · Shield attack map (shared by the Owner app and Shield Live)
  * A dotted world map (img/world-dots.svg, 1000 x 500, equirectangular) with:
- *  - an arc from each attacker's city to ScamSense's front door (Google's us-central data center in Iowa),
+ *  - an arc from each attacker's city to ScamOwl's front door (Google's us-central data center in Iowa),
  *  - a dot and a city label for each place, red for serious, amber for the rest, blue for tests.
  * Arcs are only drawn for attacks, where the front door really knows the attacker's location.
  */
 "use strict";
-const SHIELD_HOME = { ll: [41.26, -95.86], name: "ScamSense" }; // our front door (Council Bluffs, Iowa)
+const SHIELD_HOME = { ll: [41.26, -95.86], name: "ScamOwl" }; // our front door (Council Bluffs, Iowa)
 const mapXY = ll => [((ll[1] + 180) / 360) * 1000, ((90 - ll[0]) / 180) * 500];
 /* A country's flag from its two-letter code (🇳🇬 for NG). */
 const flagOf = c =>

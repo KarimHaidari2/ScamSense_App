@@ -2,7 +2,7 @@
   "name": "scamsense-door",
   "version": "1.0.0",
   "private": true,
-  "description": "ScamSense Shield front door",
+  "description": "ScamOwl Shield front door",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "engines": { "node": ">=20" }

@@ -1,7 +1,7 @@
 /*
- * ScamSense · About you
- * Right after signing in, a person tells ScamSense their name, date of birth, and where they live
- * (country, state, ZIP code, never a street address). The ScamSense team sees this in the Owner app,
+ * ScamOwl · About you
+ * Right after signing in, a person tells ScamOwl their name, date of birth, and where they live
+ * (country, state, ZIP code, never a street address). The ScamOwl team sees this in the Owner app,
  * so every person has a real name and an area. People who signed up before this see it once too.
  * They can change it anytime in Settings → Your account.
  */
@@ -218,7 +218,7 @@ function showAboutYou(editing) {
   m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="about-h">
     <section class="gate-body">
       <h1 id="about-h">${tr("About you", "Sobre usted")}</h1>
-      <p class="muted">${tr("So the ScamSense team knows who you are and can warn you about scams in your area. We never ask for your street address.", "Para que el equipo de ScamSense sepa quién es usted y pueda avisarle de estafas en su zona. Nunca pedimos su dirección.")}</p>
+      <p class="muted">${tr("So the ScamOwl team knows who you are and can warn you about scams in your area. We never ask for your street address.", "Para que el equipo de ScamOwl sepa quién es usted y pueda avisarle de estafas en su zona. Nunca pedimos su dirección.")}</p>
       <form id="aboutform" novalidate>
         <div class="about-row">
           <label>${tr("First name", "Nombre")}<input id="ab-first" autocomplete="given-name" maxlength="30" required value="${esc(c.name || "")}"></label>
@@ -258,7 +258,7 @@ function showAboutYou(editing) {
           <button class="gate-demo" type="button" id="ab-switch">${tr("Not you? Sign in to a different account", "¿No es usted? Inicie sesión con otra cuenta")}</button></div>`
             : ""
         }
-        <p class="gate-fine">${ic("lock")} ${tr("Only you and the ScamSense team see this. It's never sold or shared.", "Solo usted y el equipo de ScamSense lo ven. Nunca se vende ni se comparte.")} <a href="privacy.html" target="_blank" rel="noopener">${tr("Privacy Policy", "Política de privacidad")}</a></p>
+        <p class="gate-fine">${ic("lock")} ${tr("Only you and the ScamOwl team see this. It's never sold or shared.", "Solo usted y el equipo de ScamOwl lo ven. Nunca se vende ni se comparte.")} <a href="privacy.html" target="_blank" rel="noopener">${tr("Privacy Policy", "Política de privacidad")}</a></p>
       </form>
     </section>
   </div>`;

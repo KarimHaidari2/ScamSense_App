@@ -1,5 +1,5 @@
 /*
- * ScamSense · Gmail
+ * ScamOwl · Gmail
  * Signs in to Gmail (read-only) and reads messages from every folder.
  */
 "use strict";
@@ -34,7 +34,7 @@ function getToken(interactive) {
       include_granted_scopes: true,
       callback: async r => {
         if (r.error) return reject(new Error("Google sign-in was cancelled or failed: " + r.error));
-        // Make sure this Gmail belongs to the person signed in to ScamSense.
+        // Make sure this Gmail belongs to the person signed in to ScamOwl.
         if (typeof mailboxAllowed === "function") {
           const box = await gmailAddress(r.access_token);
           if (!(await mailboxAllowed(box, "Gmail"))) {
@@ -69,8 +69,8 @@ function getToken(interactive) {
             S.set("autoSpam", false);
             toast(
               tr(
-                "Google didn't give permission to move emails, so ScamSense will only warn you.",
-                "Google no dio permiso para mover correos, así que ScamSense solo le avisará."
+                "Google didn't give permission to move emails, so ScamOwl will only warn you.",
+                "Google no dio permiso para mover correos, así que ScamOwl solo le avisará."
               )
             );
           }
@@ -79,7 +79,7 @@ function getToken(interactive) {
         S.set("connected", true);
         if (firstTime && typeof serverEvent === "function") serverEvent({ t: "account", o: "gmail_on" });
         setStatus();
-        if (typeof registerSoon === "function") registerSoon(); // confirms their email on the ScamSense server
+        if (typeof registerSoon === "function") registerSoon(); // confirms their email on the ScamOwl server
         resolve(token);
       },
       error_callback: e =>

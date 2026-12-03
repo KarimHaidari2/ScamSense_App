@@ -1,10 +1,10 @@
 /*
- * ScamSense · AI check
+ * ScamOwl · AI check
  * Asks Anthropic's AI (Claude) for a second opinion on risky messages, when an AI key is set.
  */
 "use strict";
 
-const AI_SYSTEM = `You are ScamSense, a scam detector that protects people, especially older adults, from scams in email, text messages, and phone calls.
+const AI_SYSTEM = `You are ScamOwl, a scam detector that protects people, especially older adults, from scams in email, text messages, and phone calls.
 Judge the message you are given. Consider who really sent it, what it asks the reader to do (click, call, pay, share a code, install software, keep a secret), pressure or threats, payment methods (gift cards, crypto, wire, Zelle), lookalike websites, and whether the story makes sense.
 Unpaid toll, package fee, or redelivery texts that link to a website that is not the real company's own website are SCAM. Weigh the evidence lines: earlier emails from the same address and a web address registered years ago are strong signs of a real sender; a web address registered in the last 30 days is a strong scam sign. Do not call something a scam only because of a brand name, a sweepstakes, or a marketing tone when the sender is signed and has history.
 Normal newsletters, receipts, account notices and payment reminders from real companies (sent from their official domain, with passing sender checks, pointing to their own website) are SAFE. Do not call something a scam just because it is marketing.
@@ -58,7 +58,7 @@ async function aiCheck(item) {
       "Note: the sender's domain is the company's real, official domain and Gmail's sender checks passed. Treat it as genuine unless the text clearly asks for something a real company never would."
     );
   if (!(item.text || "").trim())
-    parts.push("Note: ScamSense couldn't read the message text. Do not treat a missing body as a scam sign.");
+    parts.push("Note: ScamOwl couldn't read the message text. Do not treat a missing body as a scam sign.");
   if (item.phone) parts.push(`Caller number: ${item.phone}`);
   const ev = (item.local && item.local.evidence) || {};
   if (ev.history > 0)
@@ -83,7 +83,7 @@ async function aiCheck(item) {
     try {
       txt = await callClaude(AI_SYSTEM.replace("{LANG}", LANGS[langCode()].ai), parts.join("\n"), 700);
     } catch (e) {
-      // An old AI key saved on this device stopped working: forget it and use the ScamSense server instead.
+      // An old AI key saved on this device stopped working: forget it and use the ScamOwl server instead.
       if (!(e.badKey && cfg().mahiUrl)) throw e;
       const c2 = cfg();
       c2.apiKey = "";
@@ -95,8 +95,8 @@ async function aiCheck(item) {
   if (!m)
     throw new Error(
       tr(
-        "The AI gave an answer ScamSense couldn't read.",
-        "La IA dio una respuesta que ScamSense no pudo leer."
+        "The AI gave an answer ScamOwl couldn't read.",
+        "La IA dio una respuesta que ScamOwl no pudo leer."
       )
     );
   const j = JSON.parse(m[0]);

@@ -1,5 +1,5 @@
 /*
- * ScamSense · Crypto checks
+ * ScamOwl · Crypto checks
  * Checks crypto websites, wallet addresses, and investment offers.
  */
 "use strict";
@@ -22,7 +22,7 @@ const CRYPTO_BRANDS = {
   uniswap: ["uniswap.org", "app.uniswap.org"],
   opensea: ["opensea.io"]
 };
-/* Sample reported wallets for this prototype (made-up addresses). Real lookups need the ScamSense server and a reporting-database API. */
+/* Sample reported wallets for this prototype (made-up addresses). Real lookups need the ScamOwl server and a reporting-database API. */
 const REPORTED_WALLETS = {
   TQ5kW8xZ3vN7pR2mY9bL4cF6hJ1aD8eS3u: {
     n: 27,
@@ -88,8 +88,8 @@ function walletInfo(raw) {
     title = name;
     lines.push(
       tr(
-        "No reports found in ScamSense's list yet. That doesn't mean it's safe.",
-        "Aún no hay reportes en la lista de ScamSense. Eso no significa que sea segura."
+        "No reports found in ScamOwl's list yet. That doesn't mean it's safe.",
+        "Aún no hay reportes en la lista de ScamOwl. Eso no significa que sea segura."
       )
     );
   }
@@ -179,7 +179,7 @@ function cryptoSiteInfo(raw) {
   }
   lines.push(
     tr(
-      "Checking how new a site is needs the ScamSense server (coming). Until then, search it on the trackers below.",
+      "Checking how new a site is needs the ScamOwl server (coming). Until then, search it on the trackers below.",
       "Saber qué tan nuevo es un sitio necesita el servidor (próximamente). Mientras, búsquelo en los registros de abajo."
     )
   );

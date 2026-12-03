@@ -1,7 +1,7 @@
 /*
- * ScamSense · Move to Spam and Block sender (Gmail and Outlook)
+ * ScamOwl · Move to Spam and Block sender (Gmail and Outlook)
  * Reading email only needs read permission. These two buttons need permission to organize mail,
- * so ScamSense asks for it the first time someone uses them (Google or Microsoft asks once).
+ * so ScamOwl asks for it the first time someone uses them (Google or Microsoft asks once).
  *   Move to Spam   moves this one email to Spam / Junk (and tells Google it's spam).
  *   Block sender   moves it, and sends every future email from that address straight to Trash / Junk.
  * Blocked senders are listed in Settings → Email, with an Unblock button.
@@ -142,7 +142,7 @@ async function blockSender(it) {
   } else if (it.source === "outlook") {
     if (outlookNeedsWrite("block", it)) return false;
     const rule = await msGet("me/mailFolders/inbox/messageRules", "POST", {
-      displayName: "ScamSense: block " + email,
+      displayName: "ScamOwl: block " + email,
       sequence: 1,
       isEnabled: true,
       conditions: { senderContains: [email] },
@@ -202,7 +202,7 @@ function markMoved(id, folder) {
 /* ----- Buttons inside an email's details ----- */
 function emailActionsHTML(it) {
   if (!["gmail", "outlook"].includes(it.source) || !it.fromEmail) return "";
-  // Emails from an extra mailbox: moving them needs that account's own permission, which ScamSense
+  // Emails from an extra mailbox: moving them needs that account's own permission, which ScamOwl
   // doesn't ask for yet. Say where to do it instead of showing buttons that would act on the wrong inbox.
   if (it.box)
     return `<p class="small muted" style="margin:8px 0 0">${tr(
@@ -213,7 +213,7 @@ function emailActionsHTML(it) {
   const cls = risky ? "btn danger" : "btn ghost";
   // Moved automatically: say so, and offer to put it back.
   if (it.autoMoved)
-    return `<p class="small" style="margin:8px 0 6px"><b>${tr("ScamSense moved this to Spam for you.", "ScamSense movió esto a Spam por usted.")}</b></p><div class="row email-acts"><button class="btn ghost" data-putback>${tr("Not a scam? Put it back", "¿No es estafa? Devolverlo")}</button></div>`;
+    return `<p class="small" style="margin:8px 0 6px"><b>${tr("ScamOwl moved this to Spam for you.", "ScamOwl movió esto a Spam por usted.")}</b></p><div class="row email-acts"><button class="btn ghost" data-putback>${tr("Not a scam? Put it back", "¿No es estafa? Devolverlo")}</button></div>`;
   let h = `<div class="row email-acts">`;
   if (!it.inSpam && it.folder !== "Trash")
     h += `<button class="${cls}" data-tospam>${tr("Move to Spam", "Mover a Spam")}</button>`;

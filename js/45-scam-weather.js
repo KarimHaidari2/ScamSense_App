@@ -1,7 +1,7 @@
 /*
- * ScamSense · Scam Weather
+ * ScamOwl · Scam Weather
  * A simple local scam forecast on Home: ☀️ Clear, 🌤 Watch, or ⛈ Stormy, with one tip.
- * It comes from the scams ScamSense actually caught for everyone (Scam Radar on the server), for the
+ * It comes from the scams ScamOwl actually caught for everyone (Scam Radar on the server), for the
  * person's state when 3 or more people there are protected, otherwise for the whole US.
  * It only needs the state from "About you". Nothing about the person is sent to get it.
  */
@@ -76,8 +76,8 @@ const WX_TIPS = {
   ]
 };
 const WX_DEFAULT_TIP = [
-  "If a message rushes you to pay, click, or share a code, stop and check it with ScamSense first.",
-  "Si un mensaje le apura a pagar, hacer clic o compartir un código, deténgase y revíselo primero con ScamSense."
+  "If a message rushes you to pay, click, or share a code, stop and check it with ScamOwl first.",
+  "Si un mensaje le apura a pagar, hacer clic o compartir un código, deténgase y revíselo primero con ScamOwl."
 ];
 const WX_LOOK = {
   clear: ["☀️", () => tr("Clear", "Despejado")],
@@ -152,13 +152,13 @@ function showScamWeather() {
   m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="wx-h"><section class="gate-body">
     <div class="wx-big" aria-hidden="true">${icon}</div>
     <h1 id="wx-h">${esc(tr("Scam Weather", "Clima de estafas"))}: ${esc(word())}</h1>
-    <p class="muted">${esc(wxArea(w))}${!w.local ? " · " + esc(tr("Your area gets its own forecast once more people there use ScamSense.", "Su zona tendrá su propio pronóstico cuando más personas allí usen ScamSense.")) : ""}</p>
+    <p class="muted">${esc(wxArea(w))}${!w.local ? " · " + esc(tr("Your area gets its own forecast once more people there use ScamOwl.", "Su zona tendrá su propio pronóstico cuando más personas allí usen ScamOwl.")) : ""}</p>
     <p><b>${esc(wxLine(w))}</b>${w.n ? " · " + esc(tr(`${w.kindCount || w.n} caught this week`, `${w.kindCount || w.n} detectadas esta semana`)) : ""}</p>
     <div class="wx-tip">👉 ${esc(tr(tip[0], tip[1]))}</div>
     <p class="small muted">${esc(
       tr(
-        "Made from the scams ScamSense caught for everyone this week. Only the kind of scam is counted, never anyone's messages.",
-        "Se basa en las estafas que ScamSense detectó para todos esta semana. Solo se cuenta el tipo de estafa, nunca los mensajes de nadie."
+        "Made from the scams ScamOwl caught for everyone this week. Only the kind of scam is counted, never anyone's messages.",
+        "Se basa en las estafas que ScamOwl detectó para todos esta semana. Solo se cuenta el tipo de estafa, nunca los mensajes de nadie."
       )
     )}</p>
     <button class="gate-btn primary-btn" type="button" id="wx-ok">${esc(tr("Got it", "Entendido"))}</button>

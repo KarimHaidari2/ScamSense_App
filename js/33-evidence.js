@@ -1,13 +1,13 @@
 /*
- * ScamSense · Evidence
- * Before calling anything a scam, ScamSense gathers proof that's hard for scammers to fake:
+ * ScamOwl · Evidence
+ * Before calling anything a scam, ScamOwl gathers proof that's hard for scammers to fake:
  *   1. Sender history: have you received real email from this exact address before (2+ weeks ago)?
  *   2. Address age: when was the sender's (or link's) web address created? Scammers use brand-new ones.
  * The AI then makes the final call with this evidence (see decideLevel in 02-scam-rules.js).
  */
 "use strict";
 
-/* Asks the ScamSense server how many days old each web address is. */
+/* Asks the ScamOwl server how many days old each web address is. */
 async function domainAgesFor(domains) {
   const list = [...new Set(domains.filter(Boolean))].slice(0, 12);
   if (!list.length || !cfg().mahiUrl) return {};

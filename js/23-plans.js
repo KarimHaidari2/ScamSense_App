@@ -1,5 +1,5 @@
 /*
- * ScamSense · Plans
+ * ScamOwl · Plans
  * Plans and prices (no payments in the prototype).
  */
 "use strict";

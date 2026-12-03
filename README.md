@@ -1,4 +1,4 @@
-# ScamSense
+# ScamOwl
 
 A scam checker for email, texts, calls, and crypto, made for older adults and everyone.
 Live: https://scamowl.app/ (old address https://karimhaidari2.github.io/ScamSense_App/ forwards there)
@@ -49,9 +49,9 @@ Live: https://scamowl.app/ (old address https://karimhaidari2.github.io/ScamSens
 | 26-today-shortcuts.js | The three big buttons on Home |
 | 27-navigation-and-start.js | Moving between screens, Ask Mahi button, start-up |
 | 28-outlook.js | Outlook / Hotmail / Microsoft 365 email (read-only, Microsoft sign-in). Setup: docs/outlook-setup.md |
-| 29-send-to-scamsense.js | Send a text to ScamSense: ?check= links, Android Share, iPhone Shortcut steps |
+| 29-send-to-scamsense.js | Send a text to ScamOwl: ?check= links, Android Share, iPhone Shortcut steps |
 | 30-report-sync.js | Daily report link: sends check/pause results (never the message) to the daily report script |
-| 32-account.js | Your account on the ScamSense server: name, confirmed email, daily report, danger alerts, Mahi "email me" |
+| 32-account.js | Your account on the ScamOwl server: name, confirmed email, daily report, danger alerts, Mahi "email me" |
 | 31-email-actions.js | Move to Spam and Block sender for Gmail and Outlook, plus the blocked senders list |
 
 Run it on your Mac: `python3 -m http.server 8000`, then open http://localhost:8000
@@ -61,7 +61,7 @@ Run it on your Mac: `python3 -m http.server 8000`, then open http://localhost:80
 `node tests/run.js` runs every email in `tests/emails.json` (real company emails and real scam patterns)
 through the same checks the app and the daily report use, without the AI. It must show
 **0 real emails called scam** and **0 scams missed** before any change to the rules ships.
-When ScamSense gets an email wrong, add it to `tests/emails.json` so it can never break again.
+When ScamOwl gets an email wrong, add it to `tests/emails.json` so it can never break again.
 
 
 ## What's new (for customers)

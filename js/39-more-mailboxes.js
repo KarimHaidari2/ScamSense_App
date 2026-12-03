@@ -1,5 +1,5 @@
 /*
- * ScamSense · More than one mailbox
+ * ScamOwl · More than one mailbox
  * Someone with two Gmail addresses and a work Outlook can connect all of them. Every scan checks
  * each one, and the email list shows which mailbox each email came from.
  *
@@ -88,7 +88,7 @@ function showBoxNames(after) {
   m.className = "onb onb-gate onb-about";
   m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="bn-h"><section class="gate-body">
     <h1 id="bn-h">${tr("Short names", "Nombres cortos")}</h1>
-    <p class="about-lead">${tr('ScamSense shows these names instead of the long addresses, for example "Karim" or "Homa".', 'ScamSense muestra estos nombres en lugar de las direcciones largas, por ejemplo "Karim" o "Homa".')}</p>
+    <p class="about-lead">${tr('ScamOwl shows these names instead of the long addresses, for example "Karim" or "Homa".', 'ScamOwl muestra estos nombres en lugar de las direcciones largas, por ejemplo "Karim" o "Homa".')}</p>
     <div class="group bn-list">${all
       .map(
         ([e, k], i) =>

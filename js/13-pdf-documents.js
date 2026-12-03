@@ -1,5 +1,5 @@
 /*
- * ScamSense · PDF documents
+ * ScamOwl · PDF documents
  * Makes the case file and one document per office, on this device (jsPDF).
  */
 "use strict";
@@ -181,8 +181,8 @@ function pdfKit(title, subtitle, example) {
       doc.text(
         pdfSafe(
           tr(
-            "Prepared with ScamSense. Facts as reported by the person filing.",
-            "Preparado con ScamSense. Hechos según la persona que reporta."
+            "Prepared with ScamOwl. Facts as reported by the person filing.",
+            "Preparado con ScamOwl. Hechos según la persona que reporta."
           )
         ),
         M,
@@ -485,7 +485,7 @@ function getCaseFile(P) {
   try {
     return downloadDoc(
       makeCaseFilePDF(P),
-      `ScamSense-My-Case-File-${P.s.date || "today"}${P.example ? "-EXAMPLE" : ""}.pdf`
+      `ScamOwl-My-Case-File-${P.s.date || "today"}${P.example ? "-EXAMPLE" : ""}.pdf`
     );
   } catch (e) {
     toast(tr("The PDF couldn't be made on this device.", "No se pudo crear el PDF en este dispositivo."));
@@ -498,7 +498,7 @@ function getOfficeDoc(P, i) {
   try {
     return downloadDoc(
       makeOfficePDF(P, x),
-      `ScamSense-For-${fileSlug(shortName(x))}-${P.s.date || "today"}${P.example ? "-EXAMPLE" : ""}.pdf`
+      `ScamOwl-For-${fileSlug(shortName(x))}-${P.s.date || "today"}${P.example ? "-EXAMPLE" : ""}.pdf`
     );
   } catch (e) {
     toast(tr("The PDF couldn't be made on this device.", "No se pudo crear el PDF en este dispositivo."));
@@ -878,7 +878,7 @@ function buildPlan(makePdf) {
       const blob = new Blob([document.getElementById("reporttxt").value], { type: "text/plain" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "ScamSense-report-" + (s.date || "today") + ".txt";
+      a.download = "ScamOwl-report-" + (s.date || "today") + ".txt";
       document.body.appendChild(a);
       a.click();
       a.remove();

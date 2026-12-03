@@ -1,5 +1,5 @@
 /*
- * ScamSense · Home
+ * ScamOwl · Home
  * Top: a navy welcome panel with the owl, "Got something strange?", and today's email status.
  * Then: the check box right on Home (paste or say it), the two "help now" tiles, and the small links.
  * Family and Settings use the same navy panel at the top (heroHead).
@@ -56,7 +56,7 @@ function isNight() {
 function homeHeadline(rep) {
   if (!rep) return tr("Let's keep you safe.", "Vamos a protegerle.");
   const n = { scam: 0, warn: 0, safe: 0 };
-  // Scams already in Spam or Trash (put there by Gmail/Outlook, or moved by ScamSense) need nothing from them.
+  // Scams already in Spam or Trash (put there by Gmail/Outlook, or moved by ScamOwl) need nothing from them.
   rep.items
     .filter(i => !(typeof awayAlready === "function" && awayAlready(i)) && !i.autoMoved)
     .forEach(i => n[i.level]++);
@@ -78,9 +78,9 @@ function homeStatus(rep) {
   const ao = typeof alwaysOnStatusHTML === "function" ? alwaysOnStatusHTML() : "";
   if (ao) return ao;
   if (!rep)
-    return `<button class="nw-status off" data-home="connect"><i>${ic("mail")}</i><span><b>${tr("Let ScamSense watch your email", "Deje que ScamSense vigile su correo")}</b><small>${tr("Connect Gmail or Outlook, or try the demo", "Conecte Gmail u Outlook, o pruebe la demostración")}</small></span>${ic("chev", "chev")}</button>`;
+    return `<button class="nw-status off" data-home="connect"><i>${ic("mail")}</i><span><b>${tr("Let ScamOwl watch your email", "Deje que ScamOwl vigile su correo")}</b><small>${tr("Connect Gmail or Outlook, or try the demo", "Conecte Gmail u Outlook, o pruebe la demostración")}</small></span>${ic("chev", "chev")}</button>`;
   // Only what's still in the inbox (or other normal folders) needs them. Scams Gmail/Outlook already put in
-  // Spam or Trash, and scams ScamSense moved for them, are counted apart.
+  // Spam or Trash, and scams ScamOwl moved for them, are counted apart.
   const isAway = i => typeof awayAlready === "function" && awayAlready(i);
   const n = { scam: 0, warn: 0, safe: 0 };
   rep.items.filter(i => !isAway(i) && !i.autoMoved).forEach(i => n[i.level]++);

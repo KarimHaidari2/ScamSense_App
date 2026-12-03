@@ -1,5 +1,5 @@
 /*
- * ScamSense · Styles
+ * ScamOwl · Styles
  * Colors and sizes are set once at the top (:root), then each part of the app has its own section.
  */
 /* Layout: one phone-width column, app header on top, tab bar fixed at the bottom. */
@@ -3183,7 +3183,7 @@ details.fold > ol {
   color: var(--muted);
 }
 
-/* ===== Send a text to ScamSense: numbered steps ===== */
+/* ===== Send a text to ScamOwl: numbered steps ===== */
 .howto p {
   margin: 0 0 10px;
 }
@@ -5048,7 +5048,7 @@ nav.tabs [data-tab="settings"] {
   margin-top: 18px;
 }
 
-/* ----- Talk to the ScamSense team ----- */
+/* ----- Talk to the ScamOwl team ----- */
 #suplog {
   height: auto;
   min-height: 120px;

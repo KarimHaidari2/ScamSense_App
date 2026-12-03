@@ -1,5 +1,5 @@
 /*
- * ScamSense · Settings tab
+ * ScamOwl · Settings tab
  * Gmail, look (light or dark), PIN lock, plan, privacy. AI key and scan options are under Advanced.
  */
 "use strict";
@@ -50,7 +50,7 @@ function renderSettings() {
       "mail",
       tr("Your email is checked", "Su correo se revisa"),
       "connect",
-      tr("Let ScamSense check your email", "Deje que ScamSense revise su correo")
+      tr("Let ScamOwl check your email", "Deje que ScamOwl revise su correo")
     ],
     [
       helpersN > 0,
@@ -83,7 +83,7 @@ function renderSettings() {
       .join("")}</ul></section>
 
 
-  <section class="sect"><div class="group">${newsRowHTML()}${serverOn() ? `<button class="grow linkrow" data-go="support"><span class="lead-ic l-green">${ic("user")}</span><span class="gl"><b>${tr("Talk to the ScamSense team", "Hable con el equipo de ScamSense")}</b><span>${tr("A real person answers, with words and photos", "Una persona real responde, con palabras y fotos")}</span></span>${ic("chev", "chev")}</button>` : ""}</div></section>
+  <section class="sect"><div class="group">${newsRowHTML()}${serverOn() ? `<button class="grow linkrow" data-go="support"><span class="lead-ic l-green">${ic("user")}</span><span class="gl"><b>${tr("Talk to the ScamOwl team", "Hable con el equipo de ScamOwl")}</b><span>${tr("A real person answers, with words and photos", "Una persona real responde, con palabras y fotos")}</span></span>${ic("chev", "chev")}</button>` : ""}</div></section>
 
   <section class="sect"><h2 class="sect-h">${tr("Email", "Correo")}</h2><div class="group">
     ${emailAccountsHTML()}
@@ -93,7 +93,7 @@ function renderSettings() {
   ${typeof securityHTML === "function" ? securityHTML() : ""}
 
   <section class="sect"><h2 class="sect-h">${tr("Texts and calls", "Textos y llamadas")}</h2><div class="group">
-    <button class="grow linkrow" data-go="share">${lead("msg", "l-green")}<span class="gl"><b>${tr("Send a text to ScamSense", "Enviar un texto a ScamSense")}</b><span>${tr("Check a suspicious text in 2 taps, on iPhone or Android.", "Revise un texto sospechoso en 2 toques, en iPhone o Android.")}</span></span>${ic("chev", "chev")}</button>
+    <button class="grow linkrow" data-go="share">${lead("msg", "l-green")}<span class="gl"><b>${tr("Send a text to ScamOwl", "Enviar un texto a ScamOwl")}</b><span>${tr("Check a suspicious text in 2 taps, on iPhone or Android.", "Revise un texto sospechoso en 2 toques, en iPhone o Android.")}</span></span>${ic("chev", "chev")}</button>
     <button class="grow linkrow" data-go="preview">${lead("phone", "l-green")}<span class="gl"><b>${tr("Automatic blocking", "Bloqueo automático")}</b><span>${tr("Coming with the iPhone app.", "Llega con la app de iPhone.")}</span></span>${ic("chev", "chev")}</button></div></section>
 
   <section class="sect"><h2 class="sect-h">${tr("Look", "Apariencia")}</h2><div class="group">
@@ -108,7 +108,7 @@ function renderSettings() {
   ${
     pinOn
       ? `<section class="sect"><h2 class="sect-h">${tr("App PIN", "PIN de la app")}</h2><div class="group">
-    <div class="grow">${lead("lock", "l-teal")}<span class="gl"><b>${tr("Lock ScamSense with a PIN", "Bloquear ScamSense con un PIN")}</b><span>${tr("Asks for your PIN when you open the app or come back after 2 minutes.", "Pide su PIN al abrir la app o al volver después de 2 minutos.")}</span></span>${switchHTML("applock", pinOn, "")}</div>${pinOn ? `<button class="grow linkrow" id="chpin">${lead("key", "l-teal")}<span class="gl"><b>${tr("Change PIN", "Cambiar PIN")}</b><span>${tr("6 numbers. 5 wrong tries makes the app wait.", "6 números. Tras 5 intentos fallidos, la app hace esperar.")}</span></span>${ic("chev", "chev")}</button>` : ""}</div></section>`
+    <div class="grow">${lead("lock", "l-teal")}<span class="gl"><b>${tr("Lock ScamOwl with a PIN", "Bloquear ScamOwl con un PIN")}</b><span>${tr("Asks for your PIN when you open the app or come back after 2 minutes.", "Pide su PIN al abrir la app o al volver después de 2 minutos.")}</span></span>${switchHTML("applock", pinOn, "")}</div>${pinOn ? `<button class="grow linkrow" id="chpin">${lead("key", "l-teal")}<span class="gl"><b>${tr("Change PIN", "Cambiar PIN")}</b><span>${tr("6 numbers. 5 wrong tries makes the app wait.", "6 números. Tras 5 intentos fallidos, la app hace esperar.")}</span></span>${ic("chev", "chev")}</button>` : ""}</div></section>`
       : ""
   }
 
@@ -116,9 +116,9 @@ function renderSettings() {
     <button class="grow linkrow" data-go="plans">${lead("shield", "l-purple")}<span class="gl"><b>${tr("Plans and pricing", "Planes y precios")}</b><span>${tr("Personal $9.99/month · Family $15.99/month", "Personal $9.99/mes · Familia $15.99/mes")}</span></span>${ic("chev", "chev")}</button></div></section>
 
   <section class="sect"><h2 class="sect-h">${t("set_priv")}</h2><div class="group">
-    <details class="grow col fold"><summary>${lead("info", "l-gray")}<span class="gl"><b>${tr("How ScamSense keeps you private", "Cómo ScamSense protege su privacidad")}</b></span>${ic("chev", "chev")}</summary><p>${t("priv1")}</p><p>${t("priv2")}</p></details>
+    <details class="grow col fold"><summary>${lead("info", "l-gray")}<span class="gl"><b>${tr("How ScamOwl keeps you private", "Cómo ScamOwl protege su privacidad")}</b></span>${ic("chev", "chev")}</summary><p>${t("priv1")}</p><p>${t("priv2")}</p></details>
     <div class="grow">${lead("user", "l-gray")}<a class="gl" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener"><b>${tr("Remove Gmail access in Google", "Quitar el acceso de Gmail en Google")}</b><span>myaccount.google.com/permissions</span></a>${ic("chev", "chev")}</div>
-    <div class="grow">${lead("info", "l-gray")}<a class="gl" href="privacy.html" target="_blank" rel="noopener"><b>${tr("Privacy Policy", "Política de privacidad")}</b><span>${tr("What ScamSense reads, what it sends, and what it never does", "Qué lee ScamSense, qué envía y qué nunca hace")}</span></a>${ic("chev", "chev")}</div>
+    <div class="grow">${lead("info", "l-gray")}<a class="gl" href="privacy.html" target="_blank" rel="noopener"><b>${tr("Privacy Policy", "Política de privacidad")}</b><span>${tr("What ScamOwl reads, what it sends, and what it never does", "Qué lee ScamOwl, qué envía y qué nunca hace")}</span></a>${ic("chev", "chev")}</div>
     <div class="grow">${lead("info", "l-gray")}<a class="gl" href="terms.html" target="_blank" rel="noopener"><b>${tr("Terms of Use", "Términos de uso")}</b><span>${tr("Warnings, not guarantees", "Avisos, no garantías")}</span></a>${ic("chev", "chev")}</div>
     <button class="grow linkrow danger" id="wipe">${lead("trash", "l-red")}<span class="gl"><b>${t("wipe")}</b></span></button></div></section>
 

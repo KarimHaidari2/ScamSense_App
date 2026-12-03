@@ -1,6 +1,6 @@
 /*
- * ScamSense Owner · phone alerts (service worker, only for owner.html)
- * The server sends an empty "tap" through Apple's or Google's push service. This asks the ScamSense
+ * ScamOwl Owner · phone alerts (service worker, only for owner.html)
+ * The server sends an empty "tap" through Apple's or Google's push service. This asks the ScamOwl
  * server what's new, using this phone's own device key, and shows it as a notification.
  * Tapping the notification opens that case in the Owner app.
  */
@@ -19,7 +19,7 @@ async function deviceInfo() {
 }
 
 async function showAlert() {
-  let title = "ScamSense: someone needs help";
+  let title = "ScamOwl: someone needs help";
   let body = "Open the Owner app to see the case.";
   let url = "owner.html#cases";
   let tag = "ss-case";

@@ -1,5 +1,5 @@
 /*
- * ScamSense · Scanning
+ * ScamOwl · Scanning
  * Runs a full scan: reads emails, checks each one, saves the daily report.
  */
 "use strict";
@@ -21,7 +21,7 @@ function cachedResults(source, box) {
       (it.box || "") === (box || "") &&
       it.checkedAt &&
       Date.now() - it.checkedAt < RESULT_KEEP_DAYS * 864e5 &&
-      // ScamSense's own emails are always checked again (an older version could flag the new sender).
+      // ScamOwl's own emails are always checked again (an older version could flag the new sender).
       !OWN_SENDERS.includes(String(it.fromEmail || "").toLowerCase())
     )
       map[it.id] = it;
@@ -146,7 +146,7 @@ async function finishScan(items, source) {
         level: "warn",
         score: 4,
         reasons: [
-          tr("ScamSense couldn't read this email fully.", "ScamSense no pudo leer este correo por completo.")
+          tr("ScamOwl couldn't read this email fully.", "ScamOwl no pudo leer este correo por completo.")
         ],
         kind: ""
       };

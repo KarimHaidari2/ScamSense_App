@@ -1,6 +1,6 @@
 /*
- * ScamSense · Automatic protection
- * "Move scams to Spam for me": after each scan, emails ScamSense is very sure are scams
+ * ScamOwl · Automatic protection
+ * "Move scams to Spam for me": after each scan, emails ScamOwl is very sure are scams
  * (Scam, 90%+ risk, not from a sender they know) are moved out of the inbox to Spam / Junk
  * without anyone tapping. Each one can be put back with one tap, and that sender is then
  * never moved automatically again.
@@ -20,7 +20,7 @@ function autoProtectHTML() {
   const gmailOn = !!S.get("connected", false),
     outlookOn = outlookConnected();
   if (!gmailOn && !outlookOn) return "";
-  return `<div class="grow"><span class="lead-ic l-green">${ic("shield")}</span><span class="gl"><b>${tr("Move scams to Spam for me", "Mover estafas a Spam por mí")}</b><span>${tr("When ScamSense is very sure an email is a scam, it moves it out of your inbox by itself. You can put any one back with one tap.", "Cuando ScamSense está muy seguro de que un correo es estafa, lo saca de su bandeja por sí solo. Puede devolver cualquiera con un toque.")}</span></span>${switchHTML("autosp", autoSpamOn(), tr("Move scams to Spam for me", "Mover estafas a Spam por mí"))}</div>`;
+  return `<div class="grow"><span class="lead-ic l-green">${ic("shield")}</span><span class="gl"><b>${tr("Move scams to Spam for me", "Mover estafas a Spam por mí")}</b><span>${tr("When ScamOwl is very sure an email is a scam, it moves it out of your inbox by itself. You can put any one back with one tap.", "Cuando ScamOwl está muy seguro de que un correo es estafa, lo saca de su bandeja por sí solo. Puede devolver cualquiera con un toque.")}</span></span>${switchHTML("autosp", autoSpamOn(), tr("Move scams to Spam for me", "Mover estafas a Spam por mí"))}</div>`;
 }
 function bindAutoProtect(rerender) {
   const sw = document.getElementById("autosp");
@@ -30,7 +30,7 @@ function bindAutoProtect(rerender) {
     if (typeof syncAlwaysOnSpam === "function") setTimeout(syncAlwaysOnSpam, 1500);
     if (!sw.checked) {
       S.set("autoSpam", false);
-      toast(tr("Turned off. ScamSense will only warn you.", "Desactivado. ScamSense solo le avisará."));
+      toast(tr("Turned off. ScamOwl will only warn you.", "Desactivado. ScamOwl solo le avisará."));
       return;
     }
     S.set("autoSpam", true);
@@ -63,8 +63,8 @@ function bindAutoProtect(rerender) {
     }
     toast(
       tr(
-        "On. ScamSense will move clear scams to Spam for you.",
-        "Activado. ScamSense moverá las estafas claras a Spam por usted."
+        "On. ScamOwl will move clear scams to Spam for you.",
+        "Activado. ScamOwl moverá las estafas claras a Spam por usted."
       )
     );
     if (typeof rerender === "function") rerender();
@@ -136,8 +136,8 @@ async function putBack(it) {
   it.folder = "Inbox";
   toast(
     tr(
-      "Put back in your inbox. ScamSense won't move this sender again.",
-      "Devuelto a su bandeja. ScamSense no moverá a este remitente otra vez."
+      "Put back in your inbox. ScamOwl won't move this sender again.",
+      "Devuelto a su bandeja. ScamOwl no moverá a este remitente otra vez."
     )
   );
   return true;

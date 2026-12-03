@@ -1,5 +1,5 @@
 /*
- * ScamSense · Clean up my info
+ * ScamOwl · Clean up my info
  * Scammers get your name, phone, and home address from "people-search" sites and data brokers.
  * This screen helps you find yourself on the biggest ones, ask each one to remove you (always free),
  * check back later (some add you again), check your email for data leaks, and turn on the free
@@ -292,7 +292,7 @@ function siteHTML(s, st) {
     body = `<p>${ready ? tr("It's been long enough. Search yourself again. Is your listing gone?", "Ya pasó suficiente tiempo. Búsquese otra vez. ¿Ya no aparece?") : tr(`Sent on ${shortDate(r.at)}. Removals take about ${s.days} days. Check again after ${shortDate(due)}.`, `Enviado el ${shortDate(r.at)}. Tarda unos ${s.days} días. Revise otra vez después del ${shortDate(due)}.`)}</p>
       <div class="btnrow">${s.direct ? "" : a(s.search || s.remove, tr("Look again", "Buscar otra vez"))}${b("gone", s.direct ? tr("Mark as done", "Marcar como listo") : tr("It's gone", "Ya no aparece"), true)}${s.direct ? "" : b("found", tr("Still there", "Sigue ahí"))}</div>`;
   } else {
-    body = `<p>${status === "gone" ? tr("Nice work. ", "¡Bien hecho! ") : ""}${tr(`ScamSense will remind you to check again after ${shortDate((r.at || Date.now()) + RECHECK_DAYS * 864e5)}.`, `ScamSense le recordará revisar otra vez después del ${shortDate((r.at || Date.now()) + RECHECK_DAYS * 864e5)}.`)}</p>
+    body = `<p>${status === "gone" ? tr("Nice work. ", "¡Bien hecho! ") : ""}${tr(`ScamOwl will remind you to check again after ${shortDate((r.at || Date.now()) + RECHECK_DAYS * 864e5)}.`, `ScamOwl le recordará revisar otra vez después del ${shortDate((r.at || Date.now()) + RECHECK_DAYS * 864e5)}.`)}</p>
       <div class="btnrow">${b("reset", tr("Start over", "Empezar de nuevo"))}</div>`;
   }
   const open = status === "found" || (status === "sent" && Date.now() >= (r.at || 0) + s.days * 864e5);
@@ -353,7 +353,7 @@ function renderCleanup() {
     </details>
   </div></section>
 
-  <p class="footnote">${ic("lock")}<span>${tr("ScamSense only checks the email you type, and never saves the result on our server for more than a day.", "ScamSense solo revisa el correo que escribe y nunca guarda el resultado en el servidor más de un día.")}</span></p>
+  <p class="footnote">${ic("lock")}<span>${tr("ScamOwl only checks the email you type, and never saves the result on our server for more than a day.", "ScamOwl solo revisa el correo que escribe y nunca guarda el resultado en el servidor más de un día.")}</span></p>
   <dialog class="ci-pop" id="ci-pop" aria-labelledby="ci-pop-h"></dialog>`;
   bindBack();
   bindCleanup();
@@ -463,7 +463,7 @@ async function runInfoCheck() {
   try {
     if (!serverOn())
       throw new Error(
-        tr("The ScamSense server isn't set up.", "El servidor de ScamSense no está configurado.")
+        tr("The ScamOwl server isn't set up.", "El servidor de ScamOwl no está configurado.")
       );
     const j = await serverPost({ mode: "breach", email: v });
     if (!j || !j.ok)
@@ -611,7 +611,7 @@ function showInfoPop(res) {
     <div class="ci-meter"><i></i></div>
     <h2 id="ci-pop-h">${n ? tr(`Your email was found in ${n} data ${n === 1 ? "leak" : "leaks"}`, `Su correo aparece en ${n} ${n === 1 ? "filtración" : "filtraciones"}`) : tr("Good news: no leaks found", "Buenas noticias: no hay filtraciones")}</h2>
     <p class="ci-email">${esc(res.email)}</p></div>`;
-  const watch = `<label class="ci-watch"><input type="checkbox" id="ci-watchbox" ${st.watch ? "checked" : ""}><span><b>${tr("Watch this email for me", "Vigilar este correo por mí")}</b><span>${tr("ScamSense checks again every month and tells you only if there's a new leak.", "ScamSense revisa cada mes y le avisa solo si hay una filtración nueva.")}</span></span></label>`;
+  const watch = `<label class="ci-watch"><input type="checkbox" id="ci-watchbox" ${st.watch ? "checked" : ""}><span><b>${tr("Watch this email for me", "Vigilar este correo por mí")}</b><span>${tr("ScamOwl checks again every month and tells you only if there's a new leak.", "ScamOwl revisa cada mes y le avisa solo si hay una filtración nueva.")}</span></span></label>`;
   if (!n) {
     openPop(
       head +
@@ -691,7 +691,7 @@ function bindLeakPop(res) {
       saveCleanup(st);
       toast(
         w.checked
-          ? tr("ScamSense will check this email every month.", "ScamSense revisará este correo cada mes.")
+          ? tr("ScamOwl will check this email every month.", "ScamOwl revisará este correo cada mes.")
           : tr("Stopped watching this email.", "Dejó de vigilar este correo.")
       );
     };
@@ -731,7 +731,7 @@ async function leakWatchTick() {
 setTimeout(leakWatchTick, 8000);
 function showPhonePop(v) {
   openPop(`<div class="ci-pop-head mid"><h2 id="ci-pop-h">${tr("Phone check is coming soon", "La revisión por teléfono llega pronto")}</h2><p class="ci-email">${esc(v)}</p></div>
-    <p>${tr("To show what's public about a phone number, ScamSense first has to text you a code, so nobody can look up someone else's number. We're adding this.", "Para mostrar lo que es público sobre un teléfono, ScamSense primero debe enviarle un código por texto, para que nadie busque el número de otra persona. Lo estamos agregando.")}</p>
+    <p>${tr("To show what's public about a phone number, ScamOwl first has to text you a code, so nobody can look up someone else's number. We're adding this.", "Para mostrar lo que es público sobre un teléfono, ScamOwl primero debe enviarle un código por texto, para que nadie busque el número de otra persona. Lo estamos agregando.")}</p>
     <p><b>${tr("What you can do today", "Qué puede hacer hoy")}</b></p>
     <ol class="ci-todo">
       <li>${tr("Check your email above. It's the most common leak.", "Revise su correo arriba. Es la filtración más común.")}</li>
@@ -846,7 +846,7 @@ function showPhoneResult(j) {
       <p class="ci-email">${esc(j.phone)}</p></div>
     <p>${tr("This is what data companies sell about your number. Scammers buy it to sound real when they call or text you.", "Esto es lo que las empresas de datos venden sobre su número. Los estafadores lo compran para parecer reales al llamarle.")}</p>
     ${owners.length ? `<h3>${tr("What anyone can buy", "Lo que cualquiera puede comprar")}</h3><ul class="ci-blist">${people}</ul>` : ""}
-    ${j.needName ? `<p class="ci-note">${tr("Add your first and last name in Settings → Your account, then check again. ScamSense only shows names that match yours.", "Agregue su nombre y apellido en Configuración → Su cuenta y revise otra vez. ScamSense solo muestra nombres que coinciden con el suyo.")}</p>` : !owners.length && j.hidden ? `<p class="ci-note">${tr("We couldn't confirm your name on this number. The records may still list a past owner, so we're not showing them.", "No pudimos confirmar su nombre en este número. Los registros pueden mostrar a un dueño anterior, así que no los mostramos.")}</p>` : ""}
+    ${j.needName ? `<p class="ci-note">${tr("Add your first and last name in Settings → Your account, then check again. ScamOwl only shows names that match yours.", "Agregue su nombre y apellido en Configuración → Su cuenta y revise otra vez. ScamOwl solo muestra nombres que coinciden con el suyo.")}</p>` : !owners.length && j.hidden ? `<p class="ci-note">${tr("We couldn't confirm your name on this number. The records may still list a past owner, so we're not showing them.", "No pudimos confirmar su nombre en este número. Los registros pueden mostrar a un dueño anterior, así que no los mostramos.")}</p>` : ""}
     <h3>${tr("Your phone line", "Su línea")}</h3>
     <div class="ci-bcard">${row(tr("Phone company", "Compañía"), j.carrier)}${row(tr("Type", "Tipo"), (LINE_TYPES[j.lineType] || (() => j.lineType))())}</div>
     <h3>${tr("What to do now", "Qué hacer ahora")}</h3>
@@ -855,8 +855,8 @@ function showPhoneResult(j) {
       <li>${tr("Freeze your credit (free) so nobody can open accounts in your name.", "Congele su crédito (gratis) para que nadie abra cuentas a su nombre.")}</li>
       <li>${tr("If a caller knows your address, that doesn't prove they're real. Hang up and call back on a number you trust.", "Si quien llama sabe su dirección, eso no prueba que sea real. Cuelgue y llame a un número de confianza.")}</li>
     </ol>
-    <p class="ci-note">${tr("Removing your info takes a few weeks and lowers scam calls and texts, but it can't stop them all: some scammers already have your number. Keep using ScamSense to check calls and messages.", "Quitar sus datos toma unas semanas y reduce las llamadas y textos de estafa, pero no los detiene todos: algunos estafadores ya tienen su número. Siga usando ScamSense para revisar llamadas y mensajes.")}</p>
-    <p class="muted small">${tr(`Data from ${esc(j.source)}. ScamSense doesn't save it. ${j.left} phone ${j.left === 1 ? "check" : "checks"} left this month.`, `Datos de ${esc(j.source)}. ScamSense no los guarda. Le quedan ${j.left} revisiones este mes.`)}</p>`,
+    <p class="ci-note">${tr("Removing your info takes a few weeks and lowers scam calls and texts, but it can't stop them all: some scammers already have your number. Keep using ScamOwl to check calls and messages.", "Quitar sus datos toma unas semanas y reduce las llamadas y textos de estafa, pero no los detiene todos: algunos estafadores ya tienen su número. Siga usando ScamOwl para revisar llamadas y mensajes.")}</p>
+    <p class="muted small">${tr(`Data from ${esc(j.source)}. ScamOwl doesn't save it. ${j.left} phone ${j.left === 1 ? "check" : "checks"} left this month.`, `Datos de ${esc(j.source)}. ScamOwl no los guarda. Le quedan ${j.left} revisiones este mes.`)}</p>`,
     true
   );
 }
@@ -891,7 +891,7 @@ function removalStep() {
     const sent = CLEANUP_SITES.filter(x => siteStatus(x, st) === "sent").length;
     d.innerHTML = `<div class="ci-pop-head low"><h2 id="ci-pop-h">${tr("You went through every site", "Revisó todos los sitios")}</h2><p class="ci-email">${tr(`${CLEANUP_SITES.length} of ${CLEANUP_SITES.length}`, `${CLEANUP_SITES.length} de ${CLEANUP_SITES.length}`)}</p></div>
       ${bar}
-      <p>${sent ? tr(`You asked ${sent} ${sent === 1 ? "site" : "sites"} to remove you. Removals take a few days to a few weeks. ScamSense will remind you when it's time to check that they're gone.`, `Pidió a ${sent} sitios que le quiten. Tarda de unos días a unas semanas. ScamSense le recordará cuándo revisar.`) : tr("Nice work. ScamSense will remind you to check again in a few months, because some sites add people back.", "Bien hecho. ScamSense le recordará revisar otra vez en unos meses, porque algunos sitios vuelven a agregar a las personas.")}</p>
+      <p>${sent ? tr(`You asked ${sent} ${sent === 1 ? "site" : "sites"} to remove you. Removals take a few days to a few weeks. ScamOwl will remind you when it's time to check that they're gone.`, `Pidió a ${sent} sitios que le quiten. Tarda de unos días a unas semanas. ScamOwl le recordará cuándo revisar.`) : tr("Nice work. ScamOwl will remind you to check again in a few months, because some sites add people back.", "Bien hecho. ScamOwl le recordará revisar otra vez en unos meses, porque algunos sitios vuelven a agregar a las personas.")}</p>
       <div class="btnrow ci-pop-end"><button class="btn primary" id="ci-close">${tr("Done", "Listo")}</button></div>`;
     document.getElementById("ci-close").onclick = () => d.close();
   } else {

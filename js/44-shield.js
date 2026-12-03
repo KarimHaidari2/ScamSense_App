@@ -1,5 +1,5 @@
 /*
- * ScamSense · Shield (the app side)
+ * ScamOwl · Shield (the app side)
  * The server's Shield watches for anyone trying to break in (see mahi-server, section 20).
  * Here in the app:
  *  - Safety code: a risky change (a new account email, turning off automatic protection, making a
@@ -25,8 +25,8 @@ function shieldStepUpAsk(j) {
         "Este dispositivo inició sesión hace poco, así que antes de este cambio enviamos un código de 6 dígitos a "
       )}<b>${esc(j.sentTo || tr("your email", "su correo"))}</b>.</p>
       <p class="small muted">${tr(
-        "This stops someone who got into your account from taking it over. ScamSense will never call or text you for this code.",
-        "Esto evita que alguien que entró a su cuenta se apodere de ella. ScamSense nunca le llamará ni le enviará mensajes para pedir este código."
+        "This stops someone who got into your account from taking it over. ScamOwl will never call or text you for this code.",
+        "Esto evita que alguien que entró a su cuenta se apodere de ella. ScamOwl nunca le llamará ni le enviará mensajes para pedir este código."
       )}</p>
       <form id="su-form" novalidate>
         <label>${tr("6-digit code", "Código de 6 dígitos")}<input id="su-c" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
@@ -60,8 +60,8 @@ function shieldActivityRowHTML() {
     "Recent activity",
     "Actividad reciente"
   )}</b><span>${tr(
-    "Sign-ins, changes, and anyone ScamSense Shield stopped",
-    "Inicios de sesión, cambios y quien ScamSense Shield detuvo"
+    "Sign-ins, changes, and anyone ScamOwl Shield stopped",
+    "Inicios de sesión, cambios y quien ScamOwl Shield detuvo"
   )}</span></span>${ic("chev", "chev")}</button>`;
 }
 function shieldWhen(t) {
@@ -75,8 +75,8 @@ async function showShieldActivity() {
   m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="sa-h"><section class="gate-body">
     <h1 id="sa-h">${tr("Recent activity", "Actividad reciente")}</h1>
     <p class="small muted">${tr(
-      "ScamSense Shield watches your account day and night. If someone tries to get in, we stop them and email you.",
-      "ScamSense Shield vigila su cuenta día y noche. Si alguien intenta entrar, lo detenemos y le enviamos un correo."
+      "ScamOwl Shield watches your account day and night. If someone tries to get in, we stop them and email you.",
+      "ScamOwl Shield vigila su cuenta día y noche. Si alguien intenta entrar, lo detenemos y le enviamos un correo."
     )}</p>
     <div id="sa-list" class="sa-list"><p class="muted">${tr("Loading…", "Cargando…")}</p></div>
     <button class="gate-btn primary-btn" type="button" id="sa-close">${tr("Done", "Listo")}</button>
@@ -149,8 +149,8 @@ async function shieldNotMeFromLink() {
   } catch (e) {
     j = {
       error: tr(
-        "Couldn't reach ScamSense. Check your internet and tap the button in the email again.",
-        "No se pudo conectar con ScamSense. Revise su internet y toque otra vez el botón del correo."
+        "Couldn't reach ScamOwl. Check your internet and tap the button in the email again.",
+        "No se pudo conectar con ScamOwl. Revise su internet y toque otra vez el botón del correo."
       )
     };
   }
@@ -162,14 +162,14 @@ async function shieldNotMeFromLink() {
     ${
       j && j.ok
         ? `<p>${tr(
-            "Done. Everyone was signed out of your ScamSense account, including whoever it was, and the old password no longer works.",
-            "Listo. Se cerró la sesión de todos en su cuenta de ScamSense, incluida la persona que no era usted, y la contraseña anterior ya no funciona."
+            "Done. Everyone was signed out of your ScamOwl account, including whoever it was, and the old password no longer works.",
+            "Listo. Se cerró la sesión de todos en su cuenta de ScamOwl, incluida la persona que no era usted, y la contraseña anterior ya no funciona."
           )}</p><p>${tr(
             "To get back in, tap “I already have an account”, then “Forgot password”. We'll email a code to ",
             "Para volver a entrar, toque “Ya tengo una cuenta” y luego “Olvidé mi contraseña”. Enviaremos un código a "
           )}<b>${esc(j.email || tr("your email", "su correo"))}</b>.</p><p class="small muted">${tr(
-            "Your trusted people were told too. ScamSense will never call you or ask for a code.",
-            "También se avisó a sus personas de confianza. ScamSense nunca le llamará ni le pedirá un código."
+            "Your trusted people were told too. ScamOwl will never call you or ask for a code.",
+            "También se avisó a sus personas de confianza. ScamOwl nunca le llamará ni le pedirá un código."
           )}</p>`
         : `<p>${esc((j && j.error) || "")}</p>`
     }

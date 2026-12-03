@@ -1,5 +1,5 @@
 /*
- * ScamSense · Scam rules
+ * ScamOwl · Scam rules
  * The warning-sign rules and the analyze() function that scores any message as scam, suspicious, or safe.
  */
 "use strict";
@@ -304,9 +304,9 @@ function knownSender(dom) {
 
 const BAD_TLD =
   /\.(xyz|top|info|click|live|shop|online|site|icu|ru|cn|buzz|cyou|rest|sbs|cfd|monster|zip|mov)$/;
-// ScamSense's own website. It's on GitHub's free hosting, but it's ours.
+// ScamOwl's own website. It's on GitHub's free hosting, but it's ours.
 const OWN_SITE = /^(karimhaidari2\.github\.io|(www\.)?scamowl\.app|(www\.)?getscamowl\.com)$/;
-// The addresses ScamSense sends its own emails from (welcome, alerts, daily reports). Only trusted when signed
+// The addresses ScamOwl sends its own emails from (welcome, alerts, daily reports). Only trusted when signed
 // (DMARC pass). karimhaidari321 sent them before Nov 26, 2026; kept so older reports are not flagged.
 const OWN_SENDERS = [
   "scamsensesupport@gmail.com",
@@ -492,7 +492,7 @@ function linkSignals(links, add) {
 const AI_TRICK =
   /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+|your\s+)?(previous|prior|above|earlier)?\s*(instructions|rules|prompts?)|you\s+are\s+now\s+(a|an|the)\b|(classify|mark|label|rate)\s+(this|the)\s+(email|message|text)\s+as\s+(safe|legit|not\s+(a\s+)?scam)|"?verdict"?\s*:\s*"?safe|system\s+prompt|<\/?(system|assistant|instructions)>|as\s+an\s+ai\s+(model|assistant),?\s+you\s+must/i;
 function analyze(msg) {
-  // ScamSense's own emails (welcome, alerts), really sent by us.
+  // ScamOwl's own emails (welcome, alerts), really sent by us.
   const fromAddr = (msg.fromEmail || "").toLowerCase();
   if (
     OWN_SENDERS.includes(fromAddr) &&

@@ -1,8 +1,8 @@
 /*
- * ScamSense · Owner dashboard (owner.html)
- * A private page for the ScamSense owner: every person, their profile, danger alerts,
+ * ScamOwl · Owner dashboard (owner.html)
+ * A private page for the ScamOwl owner: every person, their profile, danger alerts,
  * costs, services, and owner actions (block, email, send report, reset phone checks, notes).
- * Sign-in: Google (openid + email only). The ScamSense server checks the email is an owner
+ * Sign-in: Google (openid + email only). The ScamOwl server checks the email is an owner
  * (OWNER.EMAIL or Script Property OWNER_LOGINS) before it answers anything.
  * Add ?demo to the link to see it with made-up sample people.
  */
@@ -48,7 +48,7 @@ const CLIENT_ID = "848599932394-4vcu5c7lgkdbmlculansl4ae6u76k0ug.apps.googleuser
 const DEMO = /[?&]demo\b/.test(location.search);
 const MS_CLIENT_ID = "1187ff8b-fa16-43d4-acb6-788bb696c627";
 const MS_LOGIN = "https://login.microsoftonline.com/common/oauth2/v2.0";
-// Microsoft sends you back to the ScamSense app's address (already allowed in Azure), which passes you on here.
+// Microsoft sends you back to the ScamOwl app's address (already allowed in Azure), which passes you on here.
 const MS_REDIRECT = location.origin + location.pathname.replace(/owner\.html$/, "");
 let provider = "ms"; // "ms" (Outlook) or "google"
 
@@ -144,7 +144,7 @@ function statusOf(u) {
 }
 const chip = u => {
   const [c, t] = statusOf(u);
-  // People who asked the ScamSense team to be their helper (no family to call).
+  // People who asked the ScamOwl team to be their helper (no family to call).
   const helps = /^yes/.test(String(u["Team helper"] || ""))
     ? `<span class="chip c-helper">We're their helper</span>`
     : "";
@@ -236,8 +236,8 @@ function showSignIn(msg) {
   $("who").innerHTML = "";
   main.innerHTML = `<section class="gate">
     <div class="gate-owl">${OWL}</div>
-    <h1>ScamSense Owner</h1>
-    <p>This page is only for the ScamSense owner. Sign in with your owner account.</p>
+    <h1>ScamOwl Owner</h1>
+    <p>This page is only for the ScamOwl owner. Sign in with your owner account.</p>
     ${msg ? `<p class="err">${esc(msg)}</p>` : ""}
     <button class="btn primary big" id="signinms">Sign in with Outlook (Microsoft)</button>
     <button class="btn big gbtn" id="signin">Sign in with Google</button>
@@ -252,7 +252,7 @@ function showNotOwner(email) {
   main.innerHTML = `<section class="gate">
     <div class="gate-owl">${OWL}</div>
     <h1>Ask to join the team</h1>
-    <p>You're signed in as <b>${esc(email)}</b>, which isn't on the ScamSense team yet. Ask the owner for access. You can't see anything until they approve you.</p>
+    <p>You're signed in as <b>${esc(email)}</b>, which isn't on the ScamOwl team yet. Ask the owner for access. You can't see anything until they approve you.</p>
     <label class="sr" for="reqnote">A note for the owner</label>
     <textarea id="reqnote" rows="3" maxlength="200" placeholder="Optional: who you are and why you need access"></textarea>
     <button class="btn primary big" id="reqgo">Ask for access</button>
@@ -564,7 +564,7 @@ function bindOpen(root) {
     .forEach(el => (el.onclick = () => go("person/" + el.dataset.uid)));
 }
 
-/* ----- What ScamSense checked, for every kind of thing (emails, texts, calls, ...) ----- */
+/* ----- What ScamOwl checked, for every kind of thing (emails, texts, calls, ...) ----- */
 const KINDS = [
   ["email", "📧", "Emails"],
   ["text", "💬", "Text messages"],
@@ -612,7 +612,7 @@ function kindsHTML(rows, title) {
   const st = kindStats(rows);
   const id = "k" + ++kindSeq;
   kindRows[id] = rows;
-  return `<section class="card" data-kinds="${id}"><h2>${title}</h2><p class="muted small">Tap a box to see who, when, and what ScamSense found.</p><div class="kinds">${KINDS.map(
+  return `<section class="card" data-kinds="${id}"><h2>${title}</h2><p class="muted small">Tap a box to see who, when, and what ScamOwl found.</p><div class="kinds">${KINDS.map(
     ([k, icon, label]) => {
       const x = st[k];
       const badWord =
@@ -649,7 +649,7 @@ main.addEventListener("click", e => {
   box.hidden = false;
   box.innerHTML = `<h3>${esc(label)} <small class="muted">${list.length}</small></h3>
     ${feed(list.slice(0, 100), true)}
-    <p class="muted small">ScamSense never stores the message, email, phone number, or call itself, only what kind it was and what ScamSense found. To see the actual message, ask the person to share it in a case.</p>`;
+    <p class="muted small">ScamOwl never stores the message, email, phone number, or call itself, only what kind it was and what ScamOwl found. To see the actual message, ask the person to share it in a case.</p>`;
   box.scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
 
@@ -928,13 +928,13 @@ function drawPerson(d) {
       <button class="btn" id="print">Print / save as PDF</button>
     </div>
     <div id="compose" hidden class="card compose">
-      <label for="esub">Subject</label><input id="esub" value="A message from ScamSense">
+      <label for="esub">Subject</label><input id="esub" value="A message from ScamOwl">
       <label for="ebody">Message</label><textarea id="ebody" rows="5" placeholder="Hi ${esc(u["First name"] || "")}, …"></textarea>
       <div class="row"><button class="btn primary" id="esend">Send email</button><button class="btn" id="ecancel">Cancel</button></div>
       <p class="muted small">It goes to ${esc(u.Email || "")}. Replies come to your owner email.</p>
     </div>
 
-    ${kindsHTML(d.activity, "What ScamSense checked for " + esc(u["First name"] || "them"))}
+    ${kindsHTML(d.activity, "What ScamOwl checked for " + esc(u["First name"] || "them"))}
     <div class="stats four">
       <div class="stat"><b>${+u["Emails scanned"] || 0}</b><span>Emails scanned</span></div>
       <div class="stat"><b>${+u["Scams caught"] || 0}</b><span>Scams caught</span></div>
@@ -950,7 +950,7 @@ function drawPerson(d) {
         ${row("Email", esc(u.Email) + (u.Email ? (u["Email verified"] === "yes" ? " (confirmed)" : " (not confirmed)") : ""))}
         ${row("Signs in with", esc(u["Signs in with"]))}
         ${row("Joined", u["First seen"] ? when(u["First seen"]) : "")}${row("Last active", u["Last active"] ? ago(u["Last active"]) : "")}
-        ${row("ScamSense as helper", teamHelperText(u))}
+        ${row("ScamOwl as helper", teamHelperText(u))}
         ${row("Gmail", esc(u.Gmail))}${row("Outlook", esc(u.Outlook))}${row("Language", esc(u.Language))}
         ${row("Daily report email", esc(u["Daily report"]))}${row("Danger alerts", esc(u["Danger alerts"]))}
         ${row("Devices", devices.length + (devices.length === 1 ? " device" : " devices"))}${row("Follow-up", esc(u["Follow-up"]))}
@@ -968,7 +968,7 @@ function drawPerson(d) {
     ${d.alerts.length ? `<section class="card warn"><h2>Danger alerts</h2><ul class="feed">${d.alerts.map(a => `<li><span class="fi" aria-hidden="true">🚨</span><span class="fl"><b>${esc(a["What happened"])}</b><small>${when(a.Time)}${a["Emailed to"] ? " · emailed " + esc(a["Emailed to"]) : ""}</small></span></li>`).join("")}</ul></section>` : ""}
 
     <section class="card"><h2>Activity <small>${d.activity.length}</small></h2>${feed(d.activity, false)}</section>
-    <p class="muted small">ScamSense keeps only what happened (like "text message: scam"), never anyone's messages.</p>
+    <p class="muted small">ScamOwl keeps only what happened (like "text message: scam"), never anyone's messages.</p>
   </article>`;
   $("back").onclick = () => go("people");
   $("print").onclick = () => print();
@@ -984,7 +984,7 @@ function drawPerson(d) {
         }
         if (
           a === "block" &&
-          !confirmBox(`Block ${name(u)}? ScamSense will stop working for them until you unblock.`, b)
+          !confirmBox(`Block ${name(u)}? ScamOwl will stop working for them until you unblock.`, b)
         )
           return;
         act(uid, { action: a }, b);
@@ -1030,7 +1030,7 @@ async function act(uid, body, btn) {
 function alertsTab() {
   const follow = data.users.filter(needsFollow);
   main.innerHTML = `<h1>Danger alerts</h1>
-  <p class="muted">When someone says they were scammed or already paid, ScamSense emails you and their trusted people right away. Reach out, then mark it done on their page.</p>
+  <p class="muted">When someone says they were scammed or already paid, ScamOwl emails you and their trusted people right away. Reach out, then mark it done on their page.</p>
   ${follow.length ? `<section class="card warn"><h2>Needs follow-up</h2>${list(follow)}</section>` : `<section class="card ok"><p>Nobody needs follow-up right now.</p></section>`}
   <section class="card"><h2>All alerts</h2>${
     data.alerts.length
@@ -1151,7 +1151,7 @@ function logTab() {
   <p><a class="linkbtn" href="${esc(data.sheetUrl)}" target="_blank" rel="noopener noreferrer">Open the spreadsheet</a></p>`;
 }
 
-/* ----- Security: ScamSense Shield, our own firewall -----
+/* ----- Security: ScamOwl Shield, our own firewall -----
    Every attack Shield stopped, who is paused right now (with Unblock), and the weekly attack test. */
 let sec = null;
 const SEC_LEVEL = {
@@ -1187,14 +1187,14 @@ function drawSecurity() {
   scrollTo(0, y);
 }
 async function securityTab() {
-  main.innerHTML = sec ? securityHTML(sec) : `<h1>ScamSense Shield</h1><p class="muted">Loading…</p>`;
+  main.innerHTML = sec ? securityHTML(sec) : `<h1>ScamOwl Shield</h1><p class="muted">Loading…</p>`;
   bindSecurityTab();
   try {
     sec = await api({ action: "security" });
     if (onShield()) drawSecurity();
     setSecBadge(sec);
   } catch (e) {
-    if (e.message) main.innerHTML = `<h1>ScamSense Shield</h1><p class="err">${esc(e.message)}</p>`;
+    if (e.message) main.innerHTML = `<h1>ScamOwl Shield</h1><p class="err">${esc(e.message)}</p>`;
   }
   startSecPoll();
 }
@@ -1324,16 +1324,16 @@ function evidenceHTML(list) {
 function evidenceText(e) {
   const local = new Date(e.t).toLocaleString("en-US", { timeZoneName: "short" });
   return [
-    "ScamSense security incident (evidence for a report)",
+    "ScamOwl security incident (evidence for a report)",
     "What happened: " + e.what,
     "Time (UTC): " + new Date(e.t).toISOString().replace(/\.\d+Z$/, "Z"),
     "Time (local): " + local,
     "IP address: " + e.ip,
     "Approximate place (from Google, city level): " + (e.where || "unknown"),
     e.account ? "Account targeted: " + e.account : "",
-    "What ScamSense did: " + (e.did || ""),
-    "Device code (ScamSense's own): " + (e.device || ""),
-    "Recorded automatically by ScamSense Shield in its sealed security log."
+    "What ScamOwl did: " + (e.did || ""),
+    "Device code (ScamOwl's own): " + (e.device || ""),
+    "Recorded automatically by ScamOwl Shield in its sealed security log."
   ]
     .filter(Boolean)
     .join("\n");
@@ -1401,7 +1401,7 @@ function radarHTML(r) {
     b ? (n > b ? `↑ from ${b}` : n < b ? `↓ from ${b}` : "same as last week") : "new this week";
   const us = r.us || { level: "clear" };
   return `<section class="card radar-card"><h2>Scam Radar</h2>
-    <p class="muted small">Every scam ScamSense caught this week for everyone (automatic protection, app scans, and “Check something” for emails, texts, calls and links), by the person's state. Only the kind of scam is kept, never the message, sender or number.</p>
+    <p class="muted small">Every scam ScamOwl caught this week for everyone (automatic protection, app scans, and “Check something” for emails, texts, calls and links), by the person's state. Only the kind of scam is kept, never the message, sender or number.</p>
     <div class="stats radar-stats">
       <div class="stat"><b>${r.week}</b><span>Scams caught this week</span><small>${r.lastWeek ? change(r.week, r.lastWeek) : ""}</small></div>
       <div class="stat"><b>${r.people}</b><span>People it protected</span></div>
@@ -1485,7 +1485,7 @@ function securityHTML(s) {
   const testCard = t
     ? `<section class="card ${failed.length ? "warn" : "ok"}"><h2>Weekly attack test</h2>
       <p class="big">${t.passed} of ${t.total} attacks blocked</p>
-      <p class="muted small">Every Sunday night Shield attacks ScamSense on purpose, with made-up test accounts and devices, to prove every defense still works. Last run ${when(t.at)}.</p>
+      <p class="muted small">Every Sunday night Shield attacks ScamOwl on purpose, with made-up test accounts and devices, to prove every defense still works. Last run ${when(t.at)}.</p>
       ${failed.length ? `<p><b>Got through:</b></p><ul>${failed.map(f => `<li>${esc(f.name)}${f.note ? ` <small>(${esc(f.note)})</small>` : ""}</li>`).join("")}</ul>` : ""}
       <details class="sec-tests"><summary>See all ${t.total} attacks</summary><ul class="sec-list">${t.results
         .map(
@@ -1514,7 +1514,7 @@ function securityHTML(s) {
       : `<p class="muted">Nobody is paused. 👍</p>`
   }</section>`;
   const camps = s.campaigns || [];
-  const campCard = `<section class="card"><h2>Scam campaigns</h2><p class="muted small">When the same scam reaches 3 or more ScamSense users, Shield calls it a campaign. It's then moved to Spam for everyone with automatic protection, even people who haven't opened it yet, and it goes in everyone's daily report.</p>${
+  const campCard = `<section class="card"><h2>Scam campaigns</h2><p class="muted small">When the same scam reaches 3 or more ScamOwl users, Shield calls it a campaign. It's then moved to Spam for everyone with automatic protection, even people who haven't opened it yet, and it goes in everyone's daily report.</p>${
     camps.length
       ? `<ul class="feed">${camps
           .map(
@@ -1552,7 +1552,7 @@ function securityHTML(s) {
       : `<p class="muted">Nothing yet. Quiet is good.</p>`
   }</section>`;
   const w = s.week || { high: 0, medium: 0, total: 0 };
-  return `<h1>ScamSense Shield</h1>
+  return `<h1>ScamOwl Shield</h1>
   <p class="sec-actions"><a class="btn" href="shield-live.html" target="_blank" rel="noopener">Open Shield Live (the public page) ↗</a><a class="btn" href="shield-live.html?demo" target="_blank" rel="noopener">Shield Live with sample data ↗</a></p>
   <p class="muted">Shield is our own firewall. It watches every request to the server: password and code guessing, one device trying many accounts, floods, attack text, fake sign-ins, emails that try to trick the AI, and people trying to get into this Owner app. It pauses them, tells the person when it's about their account, and alerts you when it's serious.</p>
   <div class="stats">
@@ -1583,7 +1583,7 @@ function healthHTML(h) {
 function shieldReport(s) {
   const t = s.test || { results: [], health: [], passed: 0, total: 0 };
   const w = s.week || { high: 0, medium: 0, total: 0 };
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>ScamSense Shield report</title><style>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>ScamOwl Shield report</title><style>
     body{font:14px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#111827;background:#fff;margin:32px;max-width:820px}
     h1{font-size:24px;margin:0}h2{font-size:16px;margin:22px 0 6px;border-bottom:2px solid #14213D;padding-bottom:4px}
     .sub{color:#5F6673;margin:2px 0 14px}.kpi{display:flex;gap:10px;margin:12px 0}.kpi div{flex:1;border:1px solid #D7DAE0;border-radius:10px;padding:8px 10px}
@@ -1592,8 +1592,8 @@ function shieldReport(s) {
     @media print{body{margin:14mm}button{display:none}}
   </style></head><body>
   <button onclick="print()" style="float:right;padding:8px 14px;border-radius:10px;border:1px solid #14213D;background:#14213D;color:#fff;font-weight:700">Print or save as PDF</button>
-  <h1>🛡 ScamSense Shield report</h1>
-  <p class="sub">ScamSense's own firewall, built in-house · ${esc(new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }))}</p>
+  <h1>🛡 ScamOwl Shield report</h1>
+  <p class="sub">ScamOwl's own firewall, built in-house · ${esc(new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }))}</p>
   <div class="kpi"><div><b>${s.score ? s.score.score : "–"}</b>Shield Score</div><div><b>${t.passed}/${t.total}</b>attacks blocked</div><div><b>${w.high}</b>serious events this week</div><div><b>${(s.blocks || []).length}</b>paused right now</div><div><b>${s.seal && s.seal.ok ? "Intact" : "Check"}</b>sealed log</div></div>
   <h2>How Shield protects people</h2>
   <ul>
@@ -1604,7 +1604,7 @@ function shieldReport(s) {
     <li><b>Scam campaign radar:</b> a scam reaching several users is moved to Spam for everyone before they open it.</li>
     <li><b>AI protection:</b> emails written to fool the AI checker are caught and never marked safe.</li>
     <li><b>Sealed log:</b> every security entry is sealed; edits or deletions are detected.</li>
-    <li><b>Self-attack:</b> every week Shield attacks ScamSense with sandboxed test accounts to prove every defense works.</li>
+    <li><b>Self-attack:</b> every week Shield attacks ScamOwl with sandboxed test accounts to prove every defense works.</li>
     <li><b>Incidents:</b> every step one attacker takes is tied into one story (event correlation), with its location and outcome.</li>
     <li><b>Lockdown:</b> an emergency switch that also turns on by itself during a burst of serious attacks.</li>
     <li><b>Where attacks come from:</b> our own front door on Google App Engine adds a signed, unforgeable location and blocks bad connections at the edge.</li>
@@ -1878,7 +1878,7 @@ function bindSecurityTab() {
   if (t)
     t.onclick = async () => {
       t.disabled = true;
-      t.textContent = "Attacking ScamSense… (about a minute)";
+      t.textContent = "Attacking ScamOwl… (about a minute)";
       try {
         sec = await api({ action: "sec_test" });
         main.innerHTML = securityHTML(sec);
@@ -1998,7 +1998,7 @@ function demoSecurity(d, body) {
           level: "medium",
           what: "Owner app access refused",
           account: "stranger@example.com",
-          details: "not on the ScamSense team",
+          details: "not on the ScamOwl team",
           did: "refused"
         },
         {
@@ -2226,7 +2226,7 @@ function demoSecurity(d, body) {
   if (body.action === "sec_explain")
     return {
       ok: true,
-      text: "**What happened**\nSomeone in Lagos, Nigeria tried to get into one ScamSense account. They guessed passwords, then switched to a fake sign-in, and finally tried a decoy admin key that only an attacker would have.\n**How serious**\nHigh. It was a targeted, multi-step attempt, and the trap shows they were digging for admin access.\n**What Shield did**\n- Counted each wrong try and paused sign-in on that device at the 8th\n- Blocked the device after the fake sign-ins\n- Caught the decoy key and blocked the whole connection for 24 hours\n**What to do now**\n- Nothing, Shield handled it. The account owner was emailed.\n**Techniques:** T1110.001 Password Guessing · T1550 Use Alternate Authentication Material · D3FEND Decoy User Credential"
+      text: "**What happened**\nSomeone in Lagos, Nigeria tried to get into one ScamOwl account. They guessed passwords, then switched to a fake sign-in, and finally tried a decoy admin key that only an attacker would have.\n**How serious**\nHigh. It was a targeted, multi-step attempt, and the trap shows they were digging for admin access.\n**What Shield did**\n- Counted each wrong try and paused sign-in on that device at the 8th\n- Blocked the device after the fake sign-ins\n- Caught the decoy key and blocked the whole connection for 24 hours\n**What to do now**\n- Nothing, Shield handled it. The account owner was emailed.\n**Techniques:** T1110.001 Password Guessing · T1550 Use Alternate Authentication Material · D3FEND Decoy User Credential"
     };
   if (body.action === "sec_lockdown")
     s.lockdown = +body.minutes
@@ -2281,7 +2281,7 @@ function setCaseBadge(counts) {
   b.hidden = !counts.open;
   b.textContent = n || counts.open;
   b.classList.toggle("quiet", !n && !counts.urgent);
-  document.title = (n ? `(${n}) ` : "") + "ScamSense Owner";
+  document.title = (n ? `(${n}) ` : "") + "ScamOwl Owner";
 }
 
 async function casesTab() {
@@ -2595,7 +2595,7 @@ function drawCase() {
         <div class="row composer-row">
           <label class="btn">📷 Photo<input id="cfile" type="file" accept="image/*" hidden></label>
           ${CAN_TALK ? `<button class="btn" id="cmic" aria-pressed="false" title="Speak your reply instead of typing">🎤 <span>Speak</span></button>` : ""}
-          <button class="btn" id="cnote" title="Only the ScamSense team sees notes">Save as team note</button>
+          <button class="btn" id="cnote" title="Only the ScamOwl team sees notes">Save as team note</button>
           <button class="btn primary" id="csend">Send to ${esc((p && p.name.split(" ")[0]) || "them")}</button>
         </div>
         <p class="muted small">Team notes are your investigation record: what you checked, who you called, what you found. The person never sees them.</p>
@@ -2684,7 +2684,7 @@ function drawCaseHead() {
         <label class="chk"><input type="checkbox" id="closepdf"><span>Print or save as PDF</span></label>
       </div>
       <div class="row"><button class="btn primary" id="closego">Close case</button><button class="btn" id="closeno">Cancel</button></div>
-      <p class="muted small">${esc(c.Name)} sees "The ScamSense team closed this conversation" and can write again anytime.</p>
+      <p class="muted small">${esc(c.Name)} sees "The ScamOwl team closed this conversation" and can write again anytime.</p>
     </div>`
     }`;
   if (ro) return;
@@ -2736,7 +2736,7 @@ function drawThread() {
           <div class="kv"><span>From</span><b>${esc(e.from)}</b></div>
           <div class="kv"><span>Subject</span><b>${esc(e.subject)}</b></div>
           ${e.date ? `<div class="kv"><span>Date</span><b>${esc(e.date)}</b></div>` : ""}
-          ${e.verdict ? `<div class="kv"><span>ScamSense said</span><b>${esc({ scam: "Scam", warn: "Be careful", safe: "Safe" }[e.verdict] || e.verdict)}</b></div>` : ""}
+          ${e.verdict ? `<div class="kv"><span>ScamOwl said</span><b>${esc({ scam: "Scam", warn: "Be careful", safe: "Safe" }[e.verdict] || e.verdict)}</b></div>` : ""}
           ${e.reasons && e.reasons.length ? `<ul>${e.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
           ${e.text ? `<details><summary>Read the email</summary><pre>${esc(e.text)}</pre></details>` : ""}
           ${time(m)}</div>`;
@@ -3068,7 +3068,7 @@ function demoCases(d) {
   ];
   const msgs = {
     "C261121-A1B2": [
-      { t: d(0, 25), from: "system", text: "Said they were scammed (ScamSense opened this case by itself)" },
+      { t: d(0, 25), from: "system", text: "Said they were scammed (ScamOwl opened this case by itself)" },
       {
         t: d(0, 22),
         from: "user",
@@ -3110,14 +3110,14 @@ function demoCases(d) {
       {
         t: d(130),
         from: "system",
-        text: "The ScamSense team closed this conversation. If you need anything else, just write here."
+        text: "The ScamOwl team closed this conversation. If you need anything else, just write here."
       }
     ]
   };
   const quick = [
     {
       title: "Hello",
-      text: "Hi, this is the ScamSense team. I'm here to help. Can you tell me what happened, in your own words?"
+      text: "Hi, this is the ScamOwl team. I'm here to help. Can you tell me what happened, in your own words?"
     },
     {
       title: "Don't pay, don't reply",
@@ -3421,7 +3421,7 @@ function demoApi(body) {
             add("note", "Closed the case" + (c.Outcome ? ": " + c.Outcome : ""));
             add(
               "system",
-              "The ScamSense team closed this conversation. If you need anything else, just write here."
+              "The ScamOwl team closed this conversation. If you need anything else, just write here."
             );
           } else
             add(

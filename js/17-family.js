@@ -1,5 +1,5 @@
 /*
- * ScamSense · Family tab
+ * ScamOwl · Family tab
  * Trusted people: add, call, invite, remove, and what they are told.
  */
 "use strict";
@@ -47,7 +47,7 @@ function renderFamily() {
     }</section>
   ${teamHelpHTML(helpers.length)}
   <section class="sect"><h2 class="sect-h">${tr("Call before you pay", "Llame antes de pagar")}</h2>
-    <div class="group"><div class="grow"><span class="gl"><b>${tr('Show a "Call" button when a payment is paused', 'Mostrar botón "Llamar" al pausar un pago')}</b><span>${tr("When ScamSense stops a payment, you can call your trusted person with one tap.", "Cuando ScamSense detiene un pago, puede llamar a su persona de confianza con un toque.")}</span></span>${switchHTML("pcbp", p.callBeforePay, "")}</div></div></section>
+    <div class="group"><div class="grow"><span class="gl"><b>${tr('Show a "Call" button when a payment is paused', 'Mostrar botón "Llamar" al pausar un pago')}</b><span>${tr("When ScamOwl stops a payment, you can call your trusted person with one tap.", "Cuando ScamOwl detiene un pago, puede llamar a su persona de confianza con un toque.")}</span></span>${switchHTML("pcbp", p.callBeforePay, "")}</div></div></section>
   <section class="sect"><h2 class="sect-h">${tr("What they'll be told", "Qué se les avisará")}</h2>
     <div class="group">${[
       ["scam", t("fam_s1")],
@@ -63,19 +63,19 @@ function renderFamily() {
     <p class="footnote">${ic("bell")}${
       serverOn()
         ? tr(
-            "Trusted people with an email address get an email when ScamSense sees danger.",
-            "Las personas de confianza con correo reciben un aviso cuando ScamSense ve peligro."
+            "Trusted people with an email address get an email when ScamOwl sees danger.",
+            "Las personas de confianza con correo reciben un aviso cuando ScamOwl ve peligro."
           )
         : tr(
-            "Automatic alerts start when the ScamSense server is ready. For now, use Call or Invite.",
+            "Automatic alerts start when the ScamOwl server is ready. For now, use Call or Invite.",
             "Las alertas automáticas empiezan cuando el servidor esté listo. Por ahora use Llamar o Invitar."
           )
     }</p></section>
   <section class="sect"><h2 class="sect-h">${tr("What your trusted person will see", "Lo que verá su persona de confianza")}</h2>
     <div class="lockscreen" aria-label="${esc(tr("Sample alerts on their phone", "Alertas de ejemplo en su teléfono"))}">
       <p class="ls-time" aria-hidden="true">9:41</p>
-      <div class="fnotif n-scam"><img src="icon-192.png" alt=""><div><p class="n-top"><b>ScamSense</b><span>${t("fam_t1")}</span></p><p class="n-title">${tr("Scam stopped", "Estafa detenida")}</p><p>${tr("Your mom got a fake PayPal email. ScamSense marked it as a scam. She didn't click it.", "Su mamá recibió un correo falso de PayPal. ScamSense lo marcó como estafa. No hizo clic.")}</p></div></div>
-      <div class="fnotif n-warn"><img src="icon-192.png" alt=""><div><p class="n-top"><b>ScamSense</b><span>${t("fam_t2")}</span></p><p class="n-title">${tr("Payment paused. Give her a call", "Pago pausado. Llámela")}</p><p>${tr("Your mom paused a $500 gift card payment. ScamSense explained it was a tech support scam. Give her a call.", "Su mamá pausó un pago de $500 en tarjetas de regalo. ScamSense explicó que era una estafa de soporte técnico. Llámela.")}</p></div></div>
+      <div class="fnotif n-scam"><img src="icon-192.png" alt=""><div><p class="n-top"><b>ScamOwl</b><span>${t("fam_t1")}</span></p><p class="n-title">${tr("Scam stopped", "Estafa detenida")}</p><p>${tr("Your mom got a fake PayPal email. ScamOwl marked it as a scam. She didn't click it.", "Su mamá recibió un correo falso de PayPal. ScamOwl lo marcó como estafa. No hizo clic.")}</p></div></div>
+      <div class="fnotif n-warn"><img src="icon-192.png" alt=""><div><p class="n-top"><b>ScamOwl</b><span>${t("fam_t2")}</span></p><p class="n-title">${tr("Payment paused. Give her a call", "Pago pausado. Llámela")}</p><p>${tr("Your mom paused a $500 gift card payment. ScamOwl explained it was a tech support scam. Give her a call.", "Su mamá pausó un pago de $500 en tarjetas de regalo. ScamOwl explicó que era una estafa de soporte técnico. Llámela.")}</p></div></div>
     </div><p class="footnote">${tr("Sample alerts.", "Alertas de ejemplo.")}</p></section>`;
   document.getElementById("addp").onclick = showAddForm;
   view.querySelectorAll("[data-rm]").forEach(
@@ -107,8 +107,8 @@ function renderFamily() {
       (b.onclick = async () => {
         const h = S.get("helpers", [])[+b.dataset.inv];
         const msg = tr(
-          `Hi ${h.name}, I'm using ScamSense to protect me from scams. I added you as my trusted person, so I may call you before I send money to anyone. Here's the app: https://scamowl.app/`,
-          `Hola ${h.name}, uso ScamSense para protegerme de estafas. Le agregué como mi persona de confianza, así que puedo llamarle antes de enviar dinero a alguien. La app: https://scamowl.app/`
+          `Hi ${h.name}, I'm using ScamOwl to protect me from scams. I added you as my trusted person, so I may call you before I send money to anyone. Here's the app: https://scamowl.app/`,
+          `Hola ${h.name}, uso ScamOwl para protegerme de estafas. Le agregué como mi persona de confianza, así que puedo llamarle antes de enviar dinero a alguien. La app: https://scamowl.app/`
         );
         try {
           if (navigator.share) {
@@ -142,7 +142,7 @@ function renderFamily() {
   bindTeamHelp();
 }
 
-/* ----- No one to ask? The ScamSense team can be their helper (only if they turn it on). ----- */
+/* ----- No one to ask? The ScamOwl team can be their helper (only if they turn it on). ----- */
 const teamHelp = () => S.get("teamHelp", null) || { on: false, phone: "", time: "" };
 const HELP_TIMES = () => [
   ["", tr("Any time", "Cualquier hora")],
@@ -156,7 +156,7 @@ function teamHelpHTML(hasHelpers) {
     `<div class="grow"><span class="lead-ic l-blue">${ic("phone")}</span><span class="gl"><b>${name}</b><span>${note}</span></span><a class="btn sm ghost" href="tel:${num.replace(/[^\d+]/g, "")}">${esc(num)}</a></div>`;
   return `<section class="sect" id="teamhelp"><h2 class="sect-h">${hasHelpers ? tr("More help", "Más ayuda") : tr("No one to ask?", "¿No tiene a quién preguntar?")}</h2>
     <div class="group">
-      <div class="grow"><span class="lead-ic l-green">${ic("shield")}</span><span class="gl"><b>${tr("Let the ScamSense team be my helper", "Que el equipo de ScamSense sea mi ayuda")}</b><span>${tr("If ScamSense sees danger, like you say you were scammed or you stop a payment, a real person from the team reaches out to you. They see alerts, never your messages.", "Si ScamSense ve peligro, como cuando dice que lo estafaron o detiene un pago, una persona del equipo se comunica con usted. Ven alertas, nunca sus mensajes.")}</span></span>${switchHTML("tmh", th.on, tr("Let the ScamSense team be my helper", "Que el equipo de ScamSense sea mi ayuda"))}</div>
+      <div class="grow"><span class="lead-ic l-green">${ic("shield")}</span><span class="gl"><b>${tr("Let the ScamOwl team be my helper", "Que el equipo de ScamOwl sea mi ayuda")}</b><span>${tr("If ScamOwl sees danger, like you say you were scammed or you stop a payment, a real person from the team reaches out to you. They see alerts, never your messages.", "Si ScamOwl ve peligro, como cuando dice que lo estafaron o detiene un pago, una persona del equipo se comunica con usted. Ven alertas, nunca sus mensajes.")}</span></span>${switchHTML("tmh", th.on, tr("Let the ScamOwl team be my helper", "Que el equipo de ScamOwl sea mi ayuda"))}</div>
       <div class="tmhform" id="tmhform" ${th.on ? "" : "hidden"}>
         <div class="two"><div class="field"><label for="tmhp">${tr("A phone number we can call (optional)", "Un número al que podamos llamar (opcional)")}</label><input id="tmhp" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" value="${esc(th.phone)}" placeholder="(918) 555-0100"></div>
         <div class="field"><label for="tmht">${tr("Best time to reach you", "Mejor hora para llamarle")}</label><select id="tmht">${HELP_TIMES()
@@ -190,8 +190,8 @@ function bindTeamHelp() {
     toast(
       sw.checked
         ? tr(
-            "The ScamSense team will reach out if you're in danger.",
-            "El equipo de ScamSense se comunicará si está en peligro."
+            "The ScamOwl team will reach out if you're in danger.",
+            "El equipo de ScamOwl se comunicará si está en peligro."
           )
         : tr("Turned off.", "Desactivado.")
     );

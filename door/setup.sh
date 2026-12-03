@@ -1,11 +1,11 @@
 #!/bin/bash
-# ScamSense Shield · sets up (or updates) the front door on Google App Engine.
+# ScamOwl Shield · sets up (or updates) the front door on Google App Engine.
 # Run in Google Cloud Shell:  bash <(curl -fsSL https://raw.githubusercontent.com/KarimHaidari2/ScamSense_App/main/door/setup.sh)
 set -e
 PROJECT=scamsense-514006
 PUBLIC="https://script.google.com/macros/s/AKfycbz_Lw2GX89fmcu1Dq2T_ueiPwPD8-JkvKHiCmqDqlkY01GmiR7Cw9wE5iV1GIgUWnZg/exec"
 RAW=https://raw.githubusercontent.com/KarimHaidari2/ScamSense_App/main/door
-echo "== ScamSense Shield front door =="
+echo "== ScamOwl Shield front door =="
 mkdir -p ~/scamsense-door && cd ~/scamsense-door
 curl -fsSL "$RAW/server.js" -o server.js
 curl -fsSL "$RAW/package.json" -o package.json

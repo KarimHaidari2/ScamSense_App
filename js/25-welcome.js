@@ -1,5 +1,5 @@
 /*
- * ScamSense · Welcome and sign-in
+ * ScamOwl · Welcome and sign-in
  * The first screen: "Create an account" or "I already have an account".
  * - Continue with Google or Outlook: one tap, no password (Google or Microsoft confirm who you are).
  * - Or with an email: a 6-digit code goes to that email, then a password
@@ -50,7 +50,7 @@ function showOnboarding(step, note) {
   };
 
   const hero = (title, sub) => `<section class="gate-hero">
-        <div class="gate-top"><span class="gate-brand">ScamSense</span>
+        <div class="gate-top"><span class="gate-brand">ScamOwl</span>
           <label class="gate-lang">${ic("globe")}<span class="sr">${tr("Language", "Idioma")}</span>
             <select id="onb-lang">${Object.entries(LANGS)
               .map(
@@ -89,16 +89,16 @@ function showOnboarding(step, note) {
   const screens = {
     home: () =>
       hero(
-        tr("Welcome to ScamSense", "Bienvenido a ScamSense"),
+        tr("Welcome to ScamOwl", "Bienvenido a ScamOwl"),
         tr(
-          "ScamSense watches your email for scams and helps you stay safe.",
-          "ScamSense vigila su correo y le ayuda a estar seguro."
+          "ScamOwl watches your email for scams and helps you stay safe.",
+          "ScamOwl vigila su correo y le ayuda a estar seguro."
         )
       ) +
       `<section class="gate-body">${err()}
         <button class="gate-btn primary-btn" id="ob-create">${tr("Create an account", "Crear una cuenta")}</button>
         <button class="gate-btn" id="ob-signin">${tr("I already have an account", "Ya tengo una cuenta")}</button>
-        <p class="gate-note">${ic("lock")}<span>${tr("ScamSense never sells your information and will never ask for your password by phone or text.", "ScamSense nunca vende su información y nunca le pedirá su contraseña por teléfono o texto.")}</span></p>
+        <p class="gate-note">${ic("lock")}<span>${tr("ScamOwl never sells your information and will never ask for your password by phone or text.", "ScamOwl nunca vende su información y nunca le pedirá su contraseña por teléfono o texto.")}</span></p>
         <button class="gate-demo" id="ob-demo">${tr("Try the demo first", "Probar la demostración primero")}</button>
         ${fine}</section>`,
     create: () =>
@@ -151,7 +151,7 @@ function showOnboarding(step, note) {
           <button class="gate-btn primary-btn" type="submit">${tr("Sign in", "Iniciar sesión")}</button>
         </form>
         <button class="gate-demo" id="ob-forgot">${tr("Forgot password?", "¿Olvidó su contraseña?")}</button>
-        <p class="gate-swap">${tr("New to ScamSense?", "¿Nuevo en ScamSense?")} <button class="linkbtn" id="ob-to-create">${tr("Create an account", "Crear una cuenta")}</button></p></section>`,
+        <p class="gate-swap">${tr("New to ScamOwl?", "¿Nuevo en ScamOwl?")} <button class="linkbtn" id="ob-to-create">${tr("Create an account", "Crear una cuenta")}</button></p></section>`,
     signin_code: () =>
       hero(
         tr("One more step", "Un paso más"),
@@ -249,7 +249,7 @@ function showOnboarding(step, note) {
     try {
       if (!serverOn())
         throw new Error(
-          tr("Accounts need the ScamSense server.", "Las cuentas necesitan el servidor de ScamSense.")
+          tr("Accounts need the ScamOwl server.", "Las cuentas necesitan el servidor de ScamOwl.")
         );
       j = await serverPost(Object.assign({ mode: "auth", device: deviceLabel() }, body));
       st.last = j;

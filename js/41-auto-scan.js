@@ -1,7 +1,7 @@
 /*
- * ScamSense · Checks email by itself
+ * ScamOwl · Checks email by itself
  * When the app is opened (or comes back to the screen) and the last check was more than
- * AUTO_SCAN_HOURS ago, ScamSense checks every connected mailbox without anyone tapping.
+ * AUTO_SCAN_HOURS ago, ScamOwl checks every connected mailbox without anyone tapping.
  *
  * Outlook keeps a renewable sign-in, so it is always checked quietly.
  * Gmail's key from Google lasts about an hour and can only be renewed by a tap (browsers block

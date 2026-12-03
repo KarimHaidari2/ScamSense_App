@@ -1,12 +1,12 @@
 /*
- * ScamSense · Ask Mahi (AI helper)
+ * ScamOwl · Ask Mahi (AI helper)
  * The chat helper: built-in quick answers, plus the AI when a key is set.
  */
 "use strict";
 
 let chatLog = [];
 const HELPER_SYSTEM = () =>
-  `You are Mahi, the friendly assistant inside ScamSense, an app that protects people (especially older adults) from scams. Answer ANY question the person asks, helpfully and honestly, not only scam questions; your specialty is staying safe from scams, fraud, and identity theft. Answer in ${LANGS[langCode()].ai}. Use short, plain sentences a 75-year-old can follow, under 8 short lines unless they ask for more. Never ask for passwords, codes, card numbers, or Social Security numbers, and remind people never to share them. If they may have lost money or shared private details, tell them to call their bank right away and to use the "I was scammed" button on the Home screen. If they want a real person, suggest a trusted family member, the AARP Fraud Watch Network Helpline 877-908-3360, or (age 60+) the National Elder Fraud Hotline 1-833-372-8311. If someone is in danger, tell them to call 911. If you're not sure, say so.`;
+  `You are Mahi, the friendly assistant inside ScamOwl, an app that protects people (especially older adults) from scams. Answer ANY question the person asks, helpfully and honestly, not only scam questions; your specialty is staying safe from scams, fraud, and identity theft. Answer in ${LANGS[langCode()].ai}. Use short, plain sentences a 75-year-old can follow, under 8 short lines unless they ask for more. Never ask for passwords, codes, card numbers, or Social Security numbers, and remind people never to share them. If they may have lost money or shared private details, tell them to call their bank right away and to use the "I was scammed" button on the Home screen. If they want a real person, suggest a trusted family member, the AARP Fraud Watch Network Helpline 877-908-3360, or (age 60+) the National Elder Fraud Hotline 1-833-372-8311. If someone is in danger, tell them to call 911. If you're not sure, say so.`;
 
 /* Shows Mahi's **bold** words in bold and "- " lines as bullets (everything else stays plain text). */
 function fmtMahi(text) {
@@ -32,10 +32,10 @@ async function callMahiServer(messages) {
 /* Built-in answers so Mahi always replies, even with no AI key or no internet */
 const AGENT_FAQ = () => [
   {
-    re: /what is scam ?sense|about (this|the) app|what (does|can) (this app|scam ?sense|mahi|you) do|who are you|qué es scam ?sense|scamsense چیست|اسکم‌سنس|ما هو scamsense|什么是 ?scamsense|scamsense(가| 는|는) 뭐|scamsense là gì|ano ang scamsense|что такое scam ?sense|qu.est-ce que scam ?sense|o que é (o )?scam ?sense|kisa scam ?sense ye/i,
+    re: /what is scam ?(sense|owl)|about (this|the) app|what (does|can) (this app|scam ?(sense|owl)|mahi|you) do|who are you|qué es scam ?(sense|owl)|scamsense چیست|اسکم‌سنس|ما هو scamsense|什么是 ?scamsense|scamsense(가| 는|는) 뭐|scamsense là gì|ano ang scamsense|что такое scam ?sense|qu.est-ce que scam ?sense|o que é (o )?scam ?sense|kisa scam ?sense ye/i,
     a: tr(
-      "ScamSense protects you from scams. It checks your email (Gmail, every folder), text messages, phone numbers, and crypto websites, and tells you in plain words what's safe and what to do. It also has Pause before you pay, a step-by-step plan if you were scammed, short lessons, and a Family tab for people you trust. I'm Mahi, its helper. Your messages are checked on your device and never sold.",
-      "ScamSense lo protege de estafas. Revisa su correo (Gmail, todas las carpetas), textos, números de teléfono y sitios de cripto, y le dice en palabras simples qué es seguro y qué hacer. También tiene Pause antes de pagar, un plan paso a paso si lo estafaron, lecciones cortas y una pestaña Familia. Soy Mahi, su asistente. Sus mensajes se revisan en su dispositivo y nunca se venden."
+      "ScamOwl protects you from scams. It checks your email (Gmail, every folder), text messages, phone numbers, and crypto websites, and tells you in plain words what's safe and what to do. It also has Pause before you pay, a step-by-step plan if you were scammed, short lessons, and a Family tab for people you trust. I'm Mahi, its helper. Your messages are checked on your device and never sold.",
+      "ScamOwl lo protege de estafas. Revisa su correo (Gmail, todas las carpetas), textos, números de teléfono y sitios de cripto, y le dice en palabras simples qué es seguro y qué hacer. También tiene Pause antes de pagar, un plan paso a paso si lo estafaron, lecciones cortas y una pestaña Familia. Soy Mahi, su asistente. Sus mensajes se revisan en su dispositivo y nunca se venden."
     )
   },
   {
@@ -50,8 +50,8 @@ const AGENT_FAQ = () => [
     re: /scammed|\bi (already |just )?(paid|sent|gave|wired|transferred)\b|already (paid|sent|gave)|sent (them |the )?(\$|money|cash)|lost (my )?money|me estafaron|ya pagu|ya envi|envi[eé] dinero|کلاهبرداری شدم|پول فرستادم|پرداخت کردم|تعرضت للاحتيال|أرسلت المال|دفعت|被骗|已经付|사기를 당|이미 보냈|bị lừa|đã chuyển|na-scam|nagbayad na|меня обманули|я (уже )?заплатил|отправил(а)? деньги|on m.a arnaqué|j.ai (déjà )?payé|j.ai envoyé de l.argent|caí (num|em um) golpe|já paguei|enviei dinheiro|yo fè m arnak|mwen (deja )?peye|mwen voye lajan/i,
     go: "scammed",
     a: tr(
-      "I'm sorry this happened. It's not your fault. Act fast: call your bank or card company now using the number on the back of your card, stop all contact with the scammer, and report it at ReportFraud.ftc.gov. Tap below and ScamSense will build your full recovery plan and documents.",
-      "Lamento lo ocurrido. No es su culpa. Actúe rápido: llame a su banco con el número al reverso de su tarjeta, corte todo contacto con el estafador y repórtelo en ReportFraud.ftc.gov. Toque abajo y ScamSense hará su plan de recuperación y documentos."
+      "I'm sorry this happened. It's not your fault. Act fast: call your bank or card company now using the number on the back of your card, stop all contact with the scammer, and report it at ReportFraud.ftc.gov. Tap below and ScamOwl will build your full recovery plan and documents.",
+      "Lamento lo ocurrido. No es su culpa. Actúe rápido: llame a su banco con el número al reverso de su tarjeta, corte todo contacto con el estafador y repórtelo en ReportFraud.ftc.gov. Toque abajo y ScamOwl hará su plan de recuperación y documentos."
     )
   },
   {
@@ -206,7 +206,7 @@ const AGENT_GO = {
   settings: () => tr("Turn on Mahi's AI in Settings", "Activar la IA de Mahi en Ajustes")
 };
 /* ----- A real person joins the Mahi chat (like "talk to a live agent" at a bank) -----
-   While mahiLive is set, the person's messages go to the ScamSense team instead of the AI,
+   While mahiLive is set, the person's messages go to the ScamOwl team instead of the AI,
    and the team's answers show up right here in the same chat. Closing the case hands back to Mahi. */
 let mahiLive = S.get("mahi_live", null); // { caseId, since, joined, seen: [times] }
 let helperLive = null; // hooks into the open Mahi screen
@@ -261,8 +261,8 @@ async function livePoll() {
         out.push({
           role: "sys",
           content: tr(
-            "A person from the ScamSense team joined the chat.",
-            "Una persona del equipo de ScamSense se unió al chat."
+            "A person from the ScamOwl team joined the chat.",
+            "Una persona del equipo de ScamOwl se unió al chat."
           )
         });
       }
@@ -273,8 +273,8 @@ async function livePoll() {
     out.push({
       role: "sys",
       content: tr(
-        "The ScamSense team ended the chat. Mahi is back to help.",
-        "El equipo de ScamSense terminó el chat. Mahi vuelve a ayudarle."
+        "The ScamOwl team ended the chat. Mahi is back to help.",
+        "El equipo de ScamOwl terminó el chat. Mahi vuelve a ayudarle."
       )
     });
     mahiLive = null;
@@ -291,7 +291,7 @@ function renderHelper() {
     m.role === "sys"
       ? `<p class="sysmsg" dir="auto">${esc(m.content)}</p>`
       : m.role === "team"
-        ? `<div class="bubble ai teamb" dir="auto"><b class="who">${tr("ScamSense team · a real person", "Equipo de ScamSense · una persona real")}</b>${esc(m.content)}${m.photo ? `<img class="chatimg" data-photo="${esc(m.photo)}" alt="${esc(tr("Photo", "Foto"))}">` : ""}</div>`
+        ? `<div class="bubble ai teamb" dir="auto"><b class="who">${tr("ScamOwl team · a real person", "Equipo de ScamOwl · una persona real")}</b>${esc(m.content)}${m.photo ? `<img class="chatimg" data-photo="${esc(m.photo)}" alt="${esc(tr("Photo", "Foto"))}">` : ""}</div>`
         : `<div class="bubble ${m.role === "user" ? "me" : "ai"}" dir="auto">${m.role === "user" ? esc(m.content) : fmtMahi(m.content)}${m.go && AGENT_GO[m.go] ? `<button class="btn ghost sm bgo" data-go="${m.go}">${esc(AGENT_GO[m.go]())} ${ic("chev", "chev")}</button>` : ""}${(
             m.actions || []
           )
@@ -303,8 +303,8 @@ function renderHelper() {
   const hello = {
     role: "assistant",
     content: tr(
-      "Hi! I'm Mahi, your ScamSense helper. Ask me about any message, call, or payment, or paste a phone number, email, or website and I'll check it.",
-      "¡Hola! Soy Mahi, su asistente de ScamSense. Pregúnteme sobre cualquier mensaje, llamada o pago, o pegue un teléfono, correo o sitio web y lo reviso."
+      "Hi! I'm Mahi, your ScamOwl helper. Ask me about any message, call, or payment, or paste a phone number, email, or website and I'll check it.",
+      "¡Hola! Soy Mahi, su asistente de ScamOwl. Pregúnteme sobre cualquier mensaje, llamada o pago, o pegue un teléfono, correo o sitio web y lo reviso."
     )
   };
   view.innerHTML = `${pageHead(tr("Ask Mahi", "Pregúntele a Mahi"), "", "today")}
@@ -354,10 +354,10 @@ function renderHelper() {
         ? ` <span class="small">${tr("Case", "Caso")} <b>${esc(mahiLive.caseId)}</b></span>`
         : "";
     bar.innerHTML = mahiLive
-      ? `<div class="livebar"><span class="livedot ${mahiLive.joined ? "on" : ""}"></span><span>${mahiLive.joined ? tr("You're talking to a real person on the ScamSense team.", "Está hablando con una persona real del equipo de ScamSense.") : tr("Waiting for a person from the ScamSense team… You can leave this screen. We'll let you know when they answer.", "Esperando a una persona del equipo de ScamSense… Puede salir de esta pantalla. Le avisaremos cuando respondan.")}${num}</span><span class="row"><button class="ctool" id="livephoto">${ic("camera")}<span>${tr("Send a photo", "Enviar una foto")}</span></button><button class="ctool" id="liveleave">${tr("Leave for now", "Salir por ahora")}</button><button class="ctool" id="liveend">${tr("End chat", "Terminar chat")}</button></span></div>`
+      ? `<div class="livebar"><span class="livedot ${mahiLive.joined ? "on" : ""}"></span><span>${mahiLive.joined ? tr("You're talking to a real person on the ScamOwl team.", "Está hablando con una persona real del equipo de ScamOwl.") : tr("Waiting for a person from the ScamOwl team… You can leave this screen. We'll let you know when they answer.", "Esperando a una persona del equipo de ScamOwl… Puede salir de esta pantalla. Le avisaremos cuando respondan.")}${num}</span><span class="row"><button class="ctool" id="livephoto">${ic("camera")}<span>${tr("Send a photo", "Enviar una foto")}</span></button><button class="ctool" id="liveleave">${tr("Leave for now", "Salir por ahora")}</button><button class="ctool" id="liveend">${tr("End chat", "Terminar chat")}</button></span></div>`
       : "";
     inp.placeholder = mahiLive
-      ? tr("Write to the ScamSense team…", "Escriba al equipo de ScamSense…")
+      ? tr("Write to the ScamOwl team…", "Escriba al equipo de ScamOwl…")
       : tr("Type or tap the mic to talk…", "Escriba o toque el micrófono para hablar…");
     if (!mahiLive) return;
     const note = text => {
@@ -373,8 +373,8 @@ function renderHelper() {
       saveLive();
       note(
         tr(
-          `You're back with Mahi. Your case ${id || ""} stays open: the team can still answer you in Settings → Talk to the ScamSense team.`,
-          `Volvió con Mahi. Su caso ${id || ""} sigue abierto: el equipo aún puede responderle en Ajustes → Hable con el equipo de ScamSense.`
+          `You're back with Mahi. Your case ${id || ""} stays open: the team can still answer you in Settings → Talk to the ScamOwl team.`,
+          `Volvió con Mahi. Su caso ${id || ""} sigue abierto: el equipo aún puede responderle en Ajustes → Hable con el equipo de ScamOwl.`
         )
       );
       liveBar();
@@ -432,8 +432,8 @@ function renderHelper() {
     const wait = {
       role: "sys",
       content: tr(
-        "Connecting you to a person on the ScamSense team… They'll answer right here.",
-        "Conectándole con una persona del equipo de ScamSense… Le responderán aquí mismo."
+        "Connecting you to a person on the ScamOwl team… They'll answer right here.",
+        "Conectándole con una persona del equipo de ScamOwl… Le responderán aquí mismo."
       )
     };
     try {
@@ -524,8 +524,8 @@ function renderHelper() {
           const m = {
             role: "sys",
             content: tr(
-              "Connecting you to a person on the ScamSense team… They'll answer right here.",
-              "Conectándole con una persona del equipo de ScamSense… Le responderán aquí mismo."
+              "Connecting you to a person on the ScamOwl team… They'll answer right here.",
+              "Conectándole con una persona del equipo de ScamOwl… Le responderán aquí mismo."
             )
           };
           chatLog.push(m);
@@ -658,16 +658,16 @@ function renderHelper() {
   };
   document.getElementById("chatsave").onclick = () => {
     const txt =
-      `ScamSense chat · ${new Date().toLocaleString()}\n\n` +
+      `ScamOwl chat · ${new Date().toLocaleString()}\n\n` +
       chatLog
         .map(
           m =>
-            `${m.role === "user" ? tr("Me", "Yo") : m.role === "team" ? tr("ScamSense team", "Equipo de ScamSense") : m.role === "sys" ? "—" : "Mahi"}: ${m.content}`
+            `${m.role === "user" ? tr("Me", "Yo") : m.role === "team" ? tr("ScamOwl team", "Equipo de ScamOwl") : m.role === "sys" ? "—" : "Mahi"}: ${m.content}`
         )
         .join("\n\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain;charset=utf-8" }));
-    a.download = `ScamSense-chat-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.download = `ScamOwl-chat-${new Date().toISOString().slice(0, 10)}.txt`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -690,7 +690,7 @@ const MAHI_SCREENS = {
   pause: "Pause before you pay",
   scammed: "I was scammed: recovery plan and reports",
   learn: "Short scam lessons",
-  whatsnew: "What's new: every update to ScamSense, newest first",
+  whatsnew: "What's new: every update to ScamOwl, newest first",
   cleanup:
     "Is my info out there?: type an email to see if it was in data leaks (what leaked, where, what to do), remove your name, address, and phone from people-search sites, and free steps that stop scam calls and mail (Do Not Call, carrier blocking, credit freeze)",
   monthly: "Monthly report",
@@ -903,7 +903,7 @@ const MAHI_TOOLS = [
   {
     name: "talk_to_team",
     description:
-      "Connect the person with a real person on the ScamSense team (a live chat in the app; the team gets a phone alert right away). Call it RIGHT AWAY, without trying to answer first, whenever they ask for a real person, a human, a live agent, customer service or support, Karim, the owner, or the ScamSense team, or say they want someone to help them personally. Also offer it when they were scammed or are scared. Do NOT call it when they ask how to reach their bank, a company, or an agency, or ask whether a caller is a real person.",
+      "Connect the person with a real person on the ScamOwl team (a live chat in the app; the team gets a phone alert right away). Call it RIGHT AWAY, without trying to answer first, whenever they ask for a real person, a human, a live agent, customer service or support, Karim, the owner, or the ScamOwl team, or say they want someone to help them personally. Also offer it when they were scammed or are scared. Do NOT call it when they ask how to reach their bank, a company, or an agency, or ask whether a caller is a real person.",
     input_schema: {
       type: "object",
       properties: {
@@ -923,7 +923,7 @@ const MAHI_TOOLS = [
   {
     name: "open_screen",
     description:
-      "Open a screen in the ScamSense app for the person. Screens: " + JSON.stringify(MAHI_SCREENS),
+      "Open a screen in the ScamOwl app for the person. Screens: " + JSON.stringify(MAHI_SCREENS),
     input_schema: {
       type: "object",
       properties: { screen: { type: "string", enum: Object.keys(MAHI_SCREENS) } },
@@ -1224,11 +1224,11 @@ async function runMahiTool(name, input, ui) {
       return { opening: i.topic };
     case "talk_to_team": {
       if (!serverOn())
-        return { error: "Talking to the team needs the ScamSense server, which is off on this device." };
+        return { error: "Talking to the team needs the ScamOwl server, which is off on this device." };
       if (!mahiLive && !haveName()) {
         mahiAskName = { summary: i.summary, urgent: !!i.urgent, first: cfg().name || "" };
         return {
-          done: "Not connected yet: ScamSense doesn't know their name. In one short, friendly sentence, ask for their first and last name so you can connect them. The connection happens as soon as they answer."
+          done: "Not connected yet: ScamOwl doesn't know their name. In one short, friendly sentence, ask for their first and last name so you can connect them. The connection happens as soon as they answer."
         };
       }
       try {
@@ -1238,7 +1238,7 @@ async function runMahiTool(name, input, ui) {
       }
       ui.after = () => helperLive && helperLive.start(i.summary, true); // Mahi already says it's connecting
       return {
-        done: "Connected. The ScamSense team got a phone alert with a summary and this whole chat. A real person will join THIS chat soon and answer right here; until then, messages they type go to the team. Tell them that in one or two short sentences, and that they can tap Send a photo to share a screenshot."
+        done: "Connected. The ScamOwl team got a phone alert with a summary and this whole chat. A real person will join THIS chat soon and answer right here; until then, messages they type go to the team. Tell them that in one or two short sentences, and that they can tap Send a photo to share a screenshot."
       };
     }
     case "open_screen":

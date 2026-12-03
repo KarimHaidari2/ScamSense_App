@@ -1,5 +1,5 @@
 /*
- * ScamSense · Screen basics
+ * ScamOwl · Screen basics
  * Shared screen helpers: levels (scam/suspicious/safe), read aloud, small building blocks.
  */
 "use strict";

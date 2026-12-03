@@ -1,5 +1,5 @@
 /*
- * ScamSense · Icons
+ * ScamOwl · Icons
  * The line icons used everywhere, plus small page helpers (page title, back button, switch).
  */
 "use strict";

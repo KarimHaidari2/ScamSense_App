@@ -1,5 +1,5 @@
 /*
- * ScamSense · Shield Live (public page)
+ * ScamOwl · Shield Live (public page)
  * Shows what Shield stopped in the last 7 days: a world map, a few numbers, and a feed.
  * The server sends only the kind of attack, the city and what Shield did. Never who.
  * ?demo shows sample data.
@@ -304,7 +304,7 @@
           .slice(0, 14)
           .map(
             (e, i) =>
-              `<li data-i="${i}" class="${e.test ? "is-test" : e.level === "high" ? "is-high" : ""}"><span class="ic lv-${e.test ? "test" : e.level === "high" ? "high" : e.level === "low" ? "low" : "med"}" aria-hidden="true"></span><span class="tx"><b>${esc(e.test ? "Test attack (a demo, not real)" : e.what)}</b><span>${new Date(e.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${e.c ? flagOf(e.c) + " " : ""}${esc(e.where || "Unknown place")} → ScamSense${e.did ? " · " + esc(e.did) : ""}</span></span></li>`
+              `<li data-i="${i}" class="${e.test ? "is-test" : e.level === "high" ? "is-high" : ""}"><span class="ic lv-${e.test ? "test" : e.level === "high" ? "high" : e.level === "low" ? "low" : "med"}" aria-hidden="true"></span><span class="tx"><b>${esc(e.test ? "Test attack (a demo, not real)" : e.what)}</b><span>${new Date(e.t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${e.c ? flagOf(e.c) + " " : ""}${esc(e.where || "Unknown place")} → ScamOwl${e.did ? " · " + esc(e.did) : ""}</span></span></li>`
           )
           .join("")
       : `<li class="muted">Quiet right now. Shield is watching.</li>`;
@@ -321,7 +321,7 @@
       ? j.kinds.map(k => `<li><b>${esc(k.name)}</b><span class="n">${k.n}</span></li>`).join("")
       : `<li class="muted">None yet this week.</li>`;
     $("n-test").textContent = j.test ? j.test.passed + " of " + j.test.total + " blocked" : "–";
-    // Replay: recent attacks fly to ScamSense one after another.
+    // Replay: recent attacks fly to ScamOwl one after another.
     const day = Date.now() - 864e5;
     replayList = ev.filter(e => e.ll && Date.parse(e.t) > day);
     if (!replayList.length) replayList = ev.filter(e => e.ll).slice(0, 12);
@@ -377,7 +377,7 @@
               `<li><span class="ic" aria-hidden="true">${CH[f.ch] || "⚠️"}</span><span class="tx"><b>${esc(cap(f.kindName))}</b><span>${esc(f.where)} · ${esc(ago(f.t))}</span></span></li>`
           )
           .join("")
-      : `<li class="muted">Quiet right now. ScamSense is watching.</li>`;
+      : `<li class="muted">Quiet right now. ScamOwl is watching.</li>`;
   }
   // United States / World
   document.querySelectorAll("[data-rv]").forEach(b => {

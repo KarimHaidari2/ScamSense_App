@@ -1,17 +1,30 @@
 {
-  "note": "What's new in ScamSense. Newest first. Each item: date, kind (new | better | fixed), icon, en, es. The app shows a 'New' badge for items newer than the last time the person opened this page.",
+  "note": "What's new in ScamOwl. Newest first. Each item: date, kind (new | better | fixed), icon, en, es. The app shows a 'New' badge for items newer than the last time the person opened this page.",
   "items": [
     {
       "date": "2026-12-02",
       "kind": "new",
       "icon": "shield",
       "en": {
+        "title": "ScamSense is now ScamOwl",
+        "text": "Same app, same protection, new name and a new home: scamowl.app. Old links and bookmarks still work and bring you here. If you added the app to your Home Screen, remove the old icon and add it again from scamowl.app."
+      },
+      "es": {
+        "title": "ScamSense ahora es ScamOwl",
+        "text": "La misma app y la misma protección, con un nombre nuevo y una dirección nueva: scamowl.app. Los enlaces antiguos siguen funcionando y le traen aquí. Si agregó la app a su pantalla de inicio, quite el ícono viejo y vuelva a agregarla desde scamowl.app."
+      }
+    },
+    {
+      "date": "2026-12-02",
+      "kind": "new",
+      "icon": "shield",
+      "en": {
         "title": "Scam Weather: your local scam forecast",
-        "text": "Home now shows today's Scam Weather for your state: ☀️ Clear, 🌤 Watch, or ⛈ Stormy, with one simple tip about the scam going around. It's made from the scams ScamSense caught for everyone, never from anyone's messages. Add your state in Settings → About you."
+        "text": "Home now shows today's Scam Weather for your state: ☀️ Clear, 🌤 Watch, or ⛈ Stormy, with one simple tip about the scam going around. It's made from the scams ScamOwl caught for everyone, never from anyone's messages. Add your state in Settings → About you."
       },
       "es": {
         "title": "Clima de estafas: su pronóstico local",
-        "text": "Inicio ahora muestra el Clima de estafas de hoy para su estado: ☀️ Despejado, 🌤 Atención o ⛈ Tormenta, con un consejo sencillo sobre la estafa que circula. Se basa en las estafas que ScamSense detectó para todos, nunca en los mensajes de nadie. Agregue su estado en Ajustes → Sobre usted."
+        "text": "Inicio ahora muestra el Clima de estafas de hoy para su estado: ☀️ Despejado, 🌤 Atención o ⛈ Tormenta, con un consejo sencillo sobre la estafa que circula. Se basa en las estafas que ScamOwl detectó para todos, nunca en los mensajes de nadie. Agregue su estado en Ajustes → Sobre usted."
       }
     },
     {
@@ -20,11 +33,11 @@
       "icon": "shield",
       "en": {
         "title": "Shield knows where attacks come from",
-        "text": "If someone signs in to your account from a country you've never used, ScamSense emails you right away with a \"This wasn't me\" button. Attackers are now stopped at our front door, even when they switch phones."
+        "text": "If someone signs in to your account from a country you've never used, ScamOwl emails you right away with a \"This wasn't me\" button. Attackers are now stopped at our front door, even when they switch phones."
       },
       "es": {
         "title": "Shield sabe de dónde vienen los ataques",
-        "text": "Si alguien inicia sesión en su cuenta desde un país que usted nunca ha usado, ScamSense le envía un correo de inmediato con un botón \"Esto no fui yo\". Ahora los atacantes se detienen en nuestra puerta de entrada, aunque cambien de teléfono."
+        "text": "Si alguien inicia sesión en su cuenta desde un país que usted nunca ha usado, ScamOwl le envía un correo de inmediato con un botón \"Esto no fui yo\". Ahora los atacantes se detienen en nuestra puerta de entrada, aunque cambien de teléfono."
       }
     },
     {
@@ -33,11 +46,11 @@
       "icon": "shield",
       "en": {
         "title": "Shield now protects your family too",
-        "text": "If someone tries to get into your account, your trusted people are told as well. Every Shield email has a \"This wasn't me\" button that locks your account in one tap. And when a scam reaches several ScamSense users, it's moved to Spam for everyone before they open it."
+        "text": "If someone tries to get into your account, your trusted people are told as well. Every Shield email has a \"This wasn't me\" button that locks your account in one tap. And when a scam reaches several ScamOwl users, it's moved to Spam for everyone before they open it."
       },
       "es": {
         "title": "Shield ahora también protege a su familia",
-        "text": "Si alguien intenta entrar a su cuenta, también se avisa a sus personas de confianza. Cada correo de Shield tiene un botón \"Esto no fui yo\" que protege su cuenta con un toque. Y cuando una estafa llega a varios usuarios de ScamSense, se mueve a Spam para todos antes de que la abran."
+        "text": "Si alguien intenta entrar a su cuenta, también se avisa a sus personas de confianza. Cada correo de Shield tiene un botón \"Esto no fui yo\" que protege su cuenta con un toque. Y cuando una estafa llega a varios usuarios de ScamOwl, se mueve a Spam para todos antes de que la abran."
       }
     },
     {
@@ -45,12 +58,12 @@
       "kind": "new",
       "icon": "shield",
       "en": {
-        "title": "ScamSense Shield guards your account",
-        "text": "If someone tries to guess your password or take over your account, ScamSense stops them and emails you. Important changes from a phone that just signed in need a code from your email. See everything in Settings → Sign-in and security → Recent activity."
+        "title": "ScamOwl Shield guards your account",
+        "text": "If someone tries to guess your password or take over your account, ScamOwl stops them and emails you. Important changes from a phone that just signed in need a code from your email. See everything in Settings → Sign-in and security → Recent activity."
       },
       "es": {
-        "title": "ScamSense Shield protege su cuenta",
-        "text": "Si alguien intenta adivinar su contraseña o apoderarse de su cuenta, ScamSense lo detiene y le envía un correo. Los cambios importantes desde un teléfono que acaba de iniciar sesión necesitan un código de su correo. Vea todo en Ajustes → Inicio de sesión y seguridad → Actividad reciente."
+        "title": "ScamOwl Shield protege su cuenta",
+        "text": "Si alguien intenta adivinar su contraseña o apoderarse de su cuenta, ScamOwl lo detiene y le envía un correo. Los cambios importantes desde un teléfono que acaba de iniciar sesión necesitan un código de su correo. Vea todo en Ajustes → Inicio de sesión y seguridad → Actividad reciente."
       }
     },
     {
@@ -58,12 +71,12 @@
       "kind": "new",
       "icon": "shield",
       "en": {
-        "title": "ScamSense now checks your email by itself",
-        "text": "Tap \"Turn on automatic protection\" once on Home. ScamSense then checks your email every hour, even when the app is closed, emails you right away if a scam arrives, and your morning report shows real numbers. ScamSense never keeps your emails."
+        "title": "ScamOwl now checks your email by itself",
+        "text": "Tap \"Turn on automatic protection\" once on Home. ScamOwl then checks your email every hour, even when the app is closed, emails you right away if a scam arrives, and your morning report shows real numbers. ScamOwl never keeps your emails."
       },
       "es": {
-        "title": "ScamSense ahora revisa su correo por sí solo",
-        "text": "Toque \"Active la protección automática\" una vez en Inicio. ScamSense revisará su correo cada hora, aunque la app esté cerrada, le avisará por correo enseguida si llega una estafa, y su reporte de la mañana mostrará números reales. ScamSense nunca guarda sus correos."
+        "title": "ScamOwl ahora revisa su correo por sí solo",
+        "text": "Toque \"Active la protección automática\" una vez en Inicio. ScamOwl revisará su correo cada hora, aunque la app esté cerrada, le avisará por correo enseguida si llega una estafa, y su reporte de la mañana mostrará números reales. ScamOwl nunca guarda sus correos."
       }
     },
     {
@@ -72,11 +85,11 @@
       "icon": "refresh",
       "en": {
         "title": "Your email is checked by itself",
-        "text": "When you open ScamSense and your last check was more than 6 hours ago, it checks all your email accounts without you tapping. If Google needs you to tap once, Home shows \"Check for new emails\". Your daily report email now shows each email account on its own line, so you know which inbox got the scam."
+        "text": "When you open ScamOwl and your last check was more than 6 hours ago, it checks all your email accounts without you tapping. If Google needs you to tap once, Home shows \"Check for new emails\". Your daily report email now shows each email account on its own line, so you know which inbox got the scam."
       },
       "es": {
         "title": "Su correo se revisa solo",
-        "text": "Cuando abre ScamSense y la última revisión fue hace más de 6 horas, revisa todas sus cuentas de correo sin que toque nada. Si Google necesita un toque, Inicio muestra \"Revisar correos nuevos\". Su reporte diario ahora muestra cada cuenta de correo en su propia línea, para que sepa qué bandeja recibió la estafa."
+        "text": "Cuando abre ScamOwl y la última revisión fue hace más de 6 horas, revisa todas sus cuentas de correo sin que toque nada. Si Google necesita un toque, Inicio muestra \"Revisar correos nuevos\". Su reporte diario ahora muestra cada cuenta de correo en su propia línea, para que sepa qué bandeja recibió la estafa."
       }
     },
     {
@@ -84,12 +97,12 @@
       "kind": "new",
       "icon": "shield",
       "en": {
-        "title": "ScamSense can move scams to Spam for you",
-        "text": "Turn on \"Move scams to Spam for me\" in Settings, under Email. When ScamSense is very sure an email is a scam, it moves it out of your inbox by itself. Not a scam? Put it back with one tap, and that sender won't be moved again."
+        "title": "ScamOwl can move scams to Spam for you",
+        "text": "Turn on \"Move scams to Spam for me\" in Settings, under Email. When ScamOwl is very sure an email is a scam, it moves it out of your inbox by itself. Not a scam? Put it back with one tap, and that sender won't be moved again."
       },
       "es": {
-        "title": "ScamSense puede mover estafas a Spam por usted",
-        "text": "Active \"Mover estafas a Spam por mí\" en Ajustes, en Correo. Cuando ScamSense está muy seguro de que un correo es estafa, lo saca de su bandeja por sí solo. ¿No es estafa? Devuélvalo con un toque, y ese remitente no se moverá otra vez."
+        "title": "ScamOwl puede mover estafas a Spam por usted",
+        "text": "Active \"Mover estafas a Spam por mí\" en Ajustes, en Correo. Cuando ScamOwl está muy seguro de que un correo es estafa, lo saca de su bandeja por sí solo. ¿No es estafa? Devuélvalo con un toque, y ese remitente no se moverá otra vez."
       }
     },
     {
@@ -98,11 +111,11 @@
       "icon": "shield",
       "en": {
         "title": "Leaks now come with a plan",
-        "text": "When your email shows up in data leaks, ScamSense now gives you a short plan, most important first: which passwords to change, whether to freeze your credit, and what scammers might know. Tick each step off. Turn on \"Watch this email\" and it checks every month, telling you only about new leaks."
+        "text": "When your email shows up in data leaks, ScamOwl now gives you a short plan, most important first: which passwords to change, whether to freeze your credit, and what scammers might know. Tick each step off. Turn on \"Watch this email\" and it checks every month, telling you only about new leaks."
       },
       "es": {
         "title": "Las filtraciones ahora traen un plan",
-        "text": "Cuando su correo aparece en filtraciones, ScamSense ahora le da un plan corto, lo más importante primero: qué contraseñas cambiar, si congelar su crédito y qué podrían saber los estafadores. Marque cada paso. Active \"Vigilar este correo\" y revisará cada mes, avisándole solo de filtraciones nuevas."
+        "text": "Cuando su correo aparece en filtraciones, ScamOwl ahora le da un plan corto, lo más importante primero: qué contraseñas cambiar, si congelar su crédito y qué podrían saber los estafadores. Marque cada paso. Active \"Vigilar este correo\" y revisará cada mes, avisándole solo de filtraciones nuevas."
       }
     },
     {
@@ -111,11 +124,11 @@
       "icon": "user",
       "en": {
         "title": "Ads folded away, and help if you have no one to ask",
-        "text": "Safe ads and newsletters are still checked, but grouped at the bottom of your email list so real mail stands out. No family to call? On the Family screen you can let the ScamSense team be your helper, and see free helplines with real people."
+        "text": "Safe ads and newsletters are still checked, but grouped at the bottom of your email list so real mail stands out. No family to call? On the Family screen you can let the ScamOwl team be your helper, and see free helplines with real people."
       },
       "es": {
         "title": "Anuncios agrupados, y ayuda si no tiene a quién preguntar",
-        "text": "Los anuncios y boletines seguros se siguen revisando, pero se agrupan al final de la lista para que el correo real se destaque. ¿No tiene familia a quien llamar? En Familia puede pedir que el equipo de ScamSense sea su ayuda, y ver líneas gratuitas con personas reales."
+        "text": "Los anuncios y boletines seguros se siguen revisando, pero se agrupan al final de la lista para que el correo real se destaque. ¿No tiene familia a quien llamar? En Familia puede pedir que el equipo de ScamOwl sea su ayuda, y ver líneas gratuitas con personas reales."
       }
     },
     {
@@ -137,11 +150,11 @@
       "icon": "mail",
       "en": {
         "title": "Bigger inboxes, and a scam risk %",
-        "text": "Scans now handle up to 500 emails. If Gmail or Outlook is busy, ScamSense waits and tries again instead of stopping, and emails checked this week aren't read again, so the next scan is quick. Every email now shows its scam risk as a percentage."
+        "text": "Scans now handle up to 500 emails. If Gmail or Outlook is busy, ScamOwl waits and tries again instead of stopping, and emails checked this week aren't read again, so the next scan is quick. Every email now shows its scam risk as a percentage."
       },
       "es": {
         "title": "Buzones más grandes y riesgo en %",
-        "text": "Las revisiones ahora aceptan hasta 500 correos. Si Gmail u Outlook están ocupados, ScamSense espera y lo intenta otra vez en lugar de detenerse, y los correos revisados esta semana no se vuelven a leer, así que la siguiente revisión es rápida. Cada correo muestra su riesgo de estafa en porcentaje."
+        "text": "Las revisiones ahora aceptan hasta 500 correos. Si Gmail u Outlook están ocupados, ScamOwl espera y lo intenta otra vez en lugar de detenerse, y los correos revisados esta semana no se vuelven a leer, así que la siguiente revisión es rápida. Cada correo muestra su riesgo de estafa en porcentaje."
       }
     },
     {
@@ -176,11 +189,11 @@
       "icon": "user",
       "en": {
         "title": "About you",
-        "text": "After signing in, add your name, date of birth, and your state and ZIP code, so the ScamSense team knows who you are and can warn you about scams near you."
+        "text": "After signing in, add your name, date of birth, and your state and ZIP code, so the ScamOwl team knows who you are and can warn you about scams near you."
       },
       "es": {
         "title": "Sobre usted",
-        "text": "Después de iniciar sesión, agregue su nombre, fecha de nacimiento, estado y código postal, para que el equipo de ScamSense sepa quién es y le avise de estafas cerca de usted."
+        "text": "Después de iniciar sesión, agregue su nombre, fecha de nacimiento, estado y código postal, para que el equipo de ScamOwl sepa quién es y le avise de estafas cerca de usted."
       }
     },
     {
@@ -189,11 +202,11 @@
       "icon": "msg",
       "en": {
         "title": "Talk to a real person",
-        "text": "Ask Mahi for a live agent and a real person from the ScamSense team joins your chat, like at a bank. Send a photo or screenshot too. When they're done, Mahi is back to help."
+        "text": "Ask Mahi for a live agent and a real person from the ScamOwl team joins your chat, like at a bank. Send a photo or screenshot too. When they're done, Mahi is back to help."
       },
       "es": {
         "title": "Hable con una persona real",
-        "text": "Pídale a Mahi un agente en vivo y una persona real del equipo de ScamSense se une a su chat, como en un banco. También puede enviar una foto o captura. Al terminar, Mahi vuelve a ayudarle."
+        "text": "Pídale a Mahi un agente en vivo y una persona real del equipo de ScamOwl se une a su chat, como en un banco. También puede enviar una foto o captura. Al terminar, Mahi vuelve a ayudarle."
       }
     },
     {
@@ -202,11 +215,11 @@
       "icon": "shield",
       "en": {
         "title": "Catches more hidden scams",
-        "text": "ScamSense now spots fake \"storage full\" warnings, fake package tracking, job offers you never applied for, romance scams, and surprise credit card offers. It also catches emails that fake your own address."
+        "text": "ScamOwl now spots fake \"storage full\" warnings, fake package tracking, job offers you never applied for, romance scams, and surprise credit card offers. It also catches emails that fake your own address."
       },
       "es": {
         "title": "Detecta más estafas escondidas",
-        "text": "ScamSense ahora detecta avisos falsos de \"almacenamiento lleno\", seguimientos de paquetes falsos, ofertas de trabajo que no solicitó, estafas románticas y ofertas sorpresa de tarjetas de crédito. También detecta correos que falsifican su propia dirección."
+        "text": "ScamOwl ahora detecta avisos falsos de \"almacenamiento lleno\", seguimientos de paquetes falsos, ofertas de trabajo que no solicitó, estafas románticas y ofertas sorpresa de tarjetas de crédito. También detecta correos que falsifican su propia dirección."
       }
     },
     {
@@ -241,11 +254,11 @@
       "icon": "lock",
       "en": {
         "title": "Sign in with Google or Outlook",
-        "text": "ScamSense now starts with a secure sign-in. Google or Microsoft confirm it's you, and ScamSense never sees your password. You can change the language right on that screen."
+        "text": "ScamOwl now starts with a secure sign-in. Google or Microsoft confirm it's you, and ScamOwl never sees your password. You can change the language right on that screen."
       },
       "es": {
         "title": "Inicie sesión con Google u Outlook",
-        "text": "ScamSense ahora empieza con un inicio de sesión seguro. Google o Microsoft confirman que es usted y ScamSense nunca ve su contraseña. Puede cambiar el idioma en esa misma pantalla."
+        "text": "ScamOwl ahora empieza con un inicio de sesión seguro. Google o Microsoft confirman que es usted y ScamOwl nunca ve su contraseña. Puede cambiar el idioma en esa misma pantalla."
       }
     },
     {
@@ -267,11 +280,11 @@
       "icon": "phone",
       "en": {
         "title": "Phone number check",
-        "text": "ScamSense texts you a code first, so only you can check your own number. It never shows a past owner's information."
+        "text": "ScamOwl texts you a code first, so only you can check your own number. It never shows a past owner's information."
       },
       "es": {
         "title": "Revisión del teléfono",
-        "text": "ScamSense primero le envía un código por texto, para que solo usted pueda revisar su propio número. Nunca muestra la información de un dueño anterior."
+        "text": "ScamOwl primero le envía un código por texto, para que solo usted pueda revisar su propio número. Nunca muestra la información de un dueño anterior."
       }
     },
     {
@@ -293,11 +306,11 @@
       "icon": "spark",
       "en": {
         "title": "Proof before a warning",
-        "text": "Before calling an email a scam, ScamSense now checks proof that's hard to fake: whether you've had mail from that sender before, and how old the sender's website is."
+        "text": "Before calling an email a scam, ScamOwl now checks proof that's hard to fake: whether you've had mail from that sender before, and how old the sender's website is."
       },
       "es": {
         "title": "Pruebas antes de avisar",
-        "text": "Antes de llamar estafa a un correo, ScamSense revisa pruebas difíciles de falsificar: si ya recibió correo de ese remitente y qué tan antiguo es su sitio web."
+        "text": "Antes de llamar estafa a un correo, ScamOwl revisa pruebas difíciles de falsificar: si ya recibió correo de ese remitente y qué tan antiguo es su sitio web."
       }
     },
     {
@@ -306,11 +319,11 @@
       "icon": "mail",
       "en": {
         "title": "Safer automatic blocking",
-        "text": "ScamSense never moves signed company mail by itself, and the AI must agree before anything is moved to Spam. If you mark an email real, it learns."
+        "text": "ScamOwl never moves signed company mail by itself, and the AI must agree before anything is moved to Spam. If you mark an email real, it learns."
       },
       "es": {
         "title": "Bloqueo automático más seguro",
-        "text": "ScamSense nunca mueve por sí solo el correo firmado de una empresa, y la IA debe estar de acuerdo antes de mover algo a Spam. Si marca un correo como real, aprende."
+        "text": "ScamOwl nunca mueve por sí solo el correo firmado de una empresa, y la IA debe estar de acuerdo antes de mover algo a Spam. Si marca un correo como real, aprende."
       }
     },
     {
@@ -319,11 +332,11 @@
       "icon": "bell",
       "en": {
         "title": "Daily report and danger alerts",
-        "text": "Every morning you get a short email with what ScamSense caught. If you say you were scammed, your trusted people get an email right away."
+        "text": "Every morning you get a short email with what ScamOwl caught. If you say you were scammed, your trusted people get an email right away."
       },
       "es": {
         "title": "Reporte diario y alertas de peligro",
-        "text": "Cada mañana recibe un correo corto con lo que ScamSense detectó. Si dice que le estafaron, sus personas de confianza reciben un correo enseguida."
+        "text": "Cada mañana recibe un correo corto con lo que ScamOwl detectó. Si dice que le estafaron, sus personas de confianza reciben un correo enseguida."
       }
     },
     {

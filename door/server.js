@@ -1,6 +1,6 @@
 /*
- * ScamSense Shield · Front door (Google App Engine)
- * Every request from the ScamSense apps comes here first. The door:
+ * ScamOwl Shield · Front door (Google App Engine)
+ * Every request from the ScamOwl apps comes here first. The door:
  *  - learns where the visitor is (Google adds country, region, city and map position to every request),
  *  - turns the IP address into a private code for blocking and maps. The raw IP goes on, signed, to the
  *    Mahi Server, which writes it down only for serious attacks (evidence for the police, 90 days).
@@ -64,7 +64,7 @@ http
     if (req.method === "GET")
       return send(res, 200, {
         ok: true,
-        door: "ScamSense Shield",
+        door: "ScamOwl Shield",
         ready: !!(MAHI && SECRET),
         hidden: HIDDEN
       });
@@ -82,7 +82,7 @@ http
     const now = Date.now();
     if ((blocked.get(h) || 0) > now)
       return send(res, 403, {
-        error: "For your safety, ScamSense paused this connection for a while.",
+        error: "For your safety, ScamOwl paused this connection for a while.",
         shield: true
       });
     const f = hits.get(h);
@@ -140,9 +140,9 @@ http
           blocked.set(String(j._doorBlock.h), now + Math.min(+j._doorBlock.min || 60, 1440) * 60000);
           delete j._doorBlock;
         }
-        send(res, r.ok ? 200 : 502, j || { error: "The ScamSense server didn't answer. Please try again." });
+        send(res, r.ok ? 200 : 502, j || { error: "The ScamOwl server didn't answer. Please try again." });
       } catch (e) {
-        send(res, 502, { error: "The ScamSense server didn't answer. Please try again." });
+        send(res, 502, { error: "The ScamOwl server didn't answer. Please try again." });
       }
     });
   })

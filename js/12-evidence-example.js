@@ -1,5 +1,5 @@
 /*
- * ScamSense · Evidence and example case
+ * ScamOwl · Evidence and example case
  * Screenshots the user adds, the example case, and where to send each report.
  */
 "use strict";

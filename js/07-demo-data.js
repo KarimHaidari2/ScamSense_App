@@ -1,5 +1,5 @@
 /*
- * ScamSense · Demo inbox
+ * ScamOwl · Demo inbox
  * Made-up emails with sample AI answers, so the app can be tried without signing in.
  */
 "use strict";

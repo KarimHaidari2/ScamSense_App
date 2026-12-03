@@ -1,10 +1,10 @@
 /*
- * ScamSense · Sign-in and security
+ * ScamOwl · Sign-in and security
  * - After signing in: remember until when this device stays signed in (60 days with
  *   "Keep me signed in", otherwise 1 day). After that, the welcome screen asks again.
  * - Settings → Sign-in and security: change password (or make one), change email (code to the new
  *   email), sign out, sign out of all devices, delete my account (code by email).
- * - Signing out removes this person's information from this device. Language and the ScamSense
+ * - Signing out removes this person's information from this device. Language and the ScamOwl
  *   server address stay, so the next person sees the right language.
  */
 "use strict";
@@ -68,7 +68,7 @@ function signOutLocal(reason) {
 }
 
 /* ----- Whose mailbox is this? -----
-   A ScamSense account only ever scans mailboxes its owner says are theirs. If the Gmail or Outlook that
+   A ScamOwl account only ever scans mailboxes its owner says are theirs. If the Gmail or Outlook that
    connects has a different address than the account (say, a family member's phone that still remembers
    someone else's Google sign-in), we ask first. "No" disconnects it right away. */
 function myAcctEmail() {
@@ -88,8 +88,8 @@ function mailboxAllowed(box, kind) {
     m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="mb-h"><section class="gate-body">
       <h1 id="mb-h">${tr("Is this your mailbox?", "¿Es su correo?")}</h1>
       <p class="about-lead">${tr(
-        `You're signed in to ScamSense as <b>${esc(me)}</b>, but this ${esc(kind)} is <b>${esc(box)}</b>.`,
-        `Inició sesión en ScamSense como <b>${esc(me)}</b>, pero este ${esc(kind)} es <b>${esc(box)}</b>.`
+        `You're signed in to ScamOwl as <b>${esc(me)}</b>, but this ${esc(kind)} is <b>${esc(box)}</b>.`,
+        `Inició sesión en ScamOwl como <b>${esc(me)}</b>, pero este ${esc(kind)} es <b>${esc(box)}</b>.`
       )}</p>
       <p class="about-lead">${tr(
         'Only connect a mailbox that belongs to you. If this is someone else\'s, tap "No" and then choose your own account.',
@@ -130,8 +130,8 @@ const SIGNOUT_NOTES = {
     ),
   expired: () =>
     tr(
-      "For your safety, please sign in again. ScamSense asks every 60 days.",
-      "Por su seguridad, inicie sesión de nuevo. ScamSense lo pide cada 60 días."
+      "For your safety, please sign in again. ScamOwl asks every 60 days.",
+      "Por su seguridad, inicie sesión de nuevo. ScamOwl lo pide cada 60 días."
     ),
   deleted: () =>
     tr(
@@ -349,7 +349,7 @@ function deleteAccountFlow() {
   let sent = false;
   acctDialog(
     tr("Delete your account?", "¿Eliminar su cuenta?"),
-    `<p>${tr("This deletes your account, your details, your activity, and your conversations with the ScamSense team. It can't be undone.", "Esto elimina su cuenta, sus datos, su actividad y sus conversaciones con el equipo de ScamSense. No se puede deshacer.")}</p>
+    `<p>${tr("This deletes your account, your details, your activity, and your conversations with the ScamOwl team. It can't be undone.", "Esto elimina su cuenta, sus datos, su actividad y sus conversaciones con el equipo de ScamOwl. No se puede deshacer.")}</p>
      <p class="small muted">${tr("To be sure it's you, we'll email you a code.", "Para confirmar que es usted, le enviaremos un código por correo.")}</p>
      <div id="dl-code" hidden><label>${tr("6-digit code from the email", "Código de 6 dígitos del correo")}<input id="dl-c" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label></div>`,
     async (m, err) => {

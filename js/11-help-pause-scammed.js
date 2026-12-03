@@ -1,5 +1,5 @@
 /*
- * ScamSense · Help: Pause and I was scammed
+ * ScamOwl · Help: Pause and I was scammed
  * Pause before you pay, and the I was scammed recovery plan with trusted contacts.
  */
 "use strict";
@@ -11,7 +11,7 @@ let pauseByVoice = false;
 function renderPause() {
   const p = pauseState;
   const mic = canListenHere();
-  view.innerHTML = `${pageHead(t("p_title"), tr("Tell ScamSense what's happening, in your own words. It tells you if it's safe to pay.", "Cuéntele a ScamSense qué está pasando, con sus palabras. Le dirá si es seguro pagar."), "today")}
+  view.innerHTML = `${pageHead(t("p_title"), tr("Tell ScamOwl what's happening, in your own words. It tells you if it's safe to pay.", "Cuéntele a ScamOwl qué está pasando, con sus palabras. Le dirá si es seguro pagar."), "today")}
   <section class="card voicecard">
     ${mic ? `<button class="bigmic" id="pmic" aria-pressed="false">${ic("mic")}<span>${tr("Tap and tell me what's happening", "Toque y cuénteme qué pasa")}</span></button><p class="small muted center">${tr("Or type it below.", "O escríbalo abajo.")}</p>` : ""}
     <div class="field"><label for="pn">${tr("What is happening?", "¿Qué está pasando?")}</label><textarea id="pn" dir="auto" placeholder="${esc(t("p_note_ph"))}">${esc(p.note)}</textarea></div>
@@ -73,7 +73,7 @@ function guessHow(x) {
 function assessPayment(p) {
   let score = 0;
   const reasons = [];
-  // Answers the person picked count fully. Answers ScamSense guessed from their words count half,
+  // Answers the person picked count fully. Answers ScamOwl guessed from their words count half,
   // and only the strong ones, so "my daughter paid me back with Zelle" isn't flagged.
   const add = (n, k, guessed) => {
     if (guessed && n < 6) return;
@@ -182,10 +182,10 @@ async function runPause() {
       const h = S.get("helpers", []).find(x => x.phone);
       if (h && famPrefs().callBeforePay && level !== "safe")
         return `<a class="btn callhelper" href="tel:${esc(h.phone.replace(/[^\d+]/g, ""))}">${ic("phone")}<span>${tr(`Call ${h.name} before you pay`, `Llame a ${h.name} antes de pagar`)}</span></a>`;
-      // No trusted person, but the ScamSense team is their helper: one tap to a real person.
+      // No trusted person, but the ScamOwl team is their helper: one tap to a real person.
       const th = S.get("teamHelp", null);
       return !h && th && th.on && level !== "safe"
-        ? `<button class="btn callhelper" data-go="support">${ic("msg")}<span>${tr("Ask the ScamSense team before you pay", "Pregunte al equipo de ScamSense antes de pagar")}</span></button>`
+        ? `<button class="btn callhelper" data-go="support">${ic("msg")}<span>${tr("Ask the ScamOwl team before you pay", "Pregunte al equipo de ScamOwl antes de pagar")}</span></button>`
         : "";
     })()}
     <div class="row"><button class="btn primary" id="pwont">${t("p_wont")}</button><button class="btn ghost" id="ppaid">${t("p_paid")}</button></div>
@@ -193,7 +193,7 @@ async function runPause() {
     <p id="pmsg" class="small" style="margin:0" hidden></p>
     <button class="btn ghost" id="pread">${t("read_aloud")}</button></div>`;
   const pmsg = document.getElementById("pmsg");
-  bindGo(); // "Ask the ScamSense team" button
+  bindGo(); // "Ask the ScamOwl team" button
   document.getElementById("pwont").onclick = () => {
     pmsg.hidden = false;
     pmsg.textContent = t("p_good");
@@ -219,7 +219,7 @@ async function runPause() {
     speak(
       `${t(head[0])} ${t(head[1])} ${ai && ai.explanation ? ai.explanation : ""} ${reasons.slice(0, 4).join(" ")} ${t("p_before")}: ${t("p_b1")} ${t("p_b2")} ${t("p_b3")}`
     );
-  // Spoke to ScamSense? Then it answers out loud too.
+  // Spoke to ScamOwl? Then it answers out loud too.
   if (pauseByVoice) document.getElementById("pread").click();
   // the "I still want to pay" button unlocks only after a 10-second pause
   clearInterval(stillTimer);
@@ -520,7 +520,7 @@ function renderScammed() {
   const chk = k =>
     `<label class="checkrow"><input type="checkbox" value="${k}" ${s.what.includes(k) ? "checked" : ""}> ${t("w_" + k)}</label>`;
   view.innerHTML = `${pageHead(t("s_title"), t("s_sub"), "today")}
-  ${serverOn() ? `<section class="card teamcard"><div><b>${tr("Talk to a real person", "Hable con una persona real")}</b><span class="small">${tr("The ScamSense team has been told. Write to them here, with photos if you have them.", "El equipo de ScamSense ya lo sabe. Escríbales aquí, con fotos si tiene.")}</span></div><button class="btn primary sm" id="steam">${tr("Talk to the team", "Hablar con el equipo")}</button></section>` : ""}
+  ${serverOn() ? `<section class="card teamcard"><div><b>${tr("Talk to a real person", "Hable con una persona real")}</b><span class="small">${tr("The ScamOwl team has been told. Write to them here, with photos if you have them.", "El equipo de ScamOwl ya lo sabe. Escríbales aquí, con fotos si tiene.")}</span></div><button class="btn primary sm" id="steam">${tr("Talk to the team", "Hablar con el equipo")}</button></section>` : ""}
   <section class="card">
     <div class="example-box"><div><b>${tr("See how it works", "Vea cómo funciona")}</b><span class="small">${tr('Fill in a made-up case: a fake "Chase Fraud Department" call, with sample screenshots.', 'Llene un caso inventado: una llamada falsa del "Departamento de Fraude de Chase", con capturas de ejemplo.')}</span></div>
       <button class="btn ghost sm" id="sexample">${tr("Try an example", "Probar un ejemplo")}</button></div>

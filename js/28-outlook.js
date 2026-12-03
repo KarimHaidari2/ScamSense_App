@@ -1,6 +1,6 @@
 /*
- * ScamSense · Outlook email (Outlook.com, Hotmail, Live, Microsoft 365)
- * Connects with Microsoft's own sign-in page (OAuth with PKCE). ScamSense never sees the password,
+ * ScamOwl · Outlook email (Outlook.com, Hotmail, Live, Microsoft 365)
+ * Connects with Microsoft's own sign-in page (OAuth with PKCE). ScamOwl never sees the password,
  * and asks only to READ mail (Mail.Read). It can't send, delete, or change anything.
  *
  * Setup (one time): register a free app in Microsoft Entra and paste its "Application (client) ID"
@@ -227,7 +227,7 @@ async function msGet(path, method, body) {
   }
   return r.status === 204 ? {} : r.json();
 }
-/* Outlook folder names → the names ScamSense shows (and translates). */
+/* Outlook folder names → the names ScamOwl shows (and translates). */
 const MS_FOLDER = {
   inbox: "Inbox",
   junkemail: "Spam",
@@ -238,7 +238,7 @@ const MS_FOLDER = {
 };
 const MS_SELECT =
   "id,subject,from,replyTo,receivedDateTime,body,bodyPreview,hasAttachments,parentFolderId,webLink";
-/* Turns one Graph message into the same shape ScamSense uses for Gmail. */
+/* Turns one Graph message into the same shape ScamOwl uses for Gmail. */
 function parseOutlook(m, folders) {
   const H = {};
   (m.internetMessageHeaders || []).forEach(h => {

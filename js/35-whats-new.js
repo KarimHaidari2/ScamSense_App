@@ -1,6 +1,6 @@
 /*
- * ScamSense · What's new
- * Updates to ScamSense from whats-new.json (updated with each release).
+ * ScamOwl · What's new
+ * Updates to ScamOwl from whats-new.json (updated with each release).
  * Each update shows for one day (24 hours from when this device first sees it), then folds away
  * under "Older updates", so the page stays short. A "New" badge shows on Home and Settings until
  * the person opens this page.

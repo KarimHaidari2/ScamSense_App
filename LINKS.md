@@ -1,4 +1,4 @@
-# ScamSense: All Links in One Place
+# ScamOwl: All Links in One Place
 
 Everything you need, on one page. Passwords and keys are **not** here. They stay in your private cheat sheet.
 
@@ -6,7 +6,7 @@ Everything you need, on one page. Passwords and keys are **not** here. They stay
 
 | What | Link |
 |---|---|
-| ScamSense app (live) | https://scamowl.app/ |
+| ScamOwl app (live) | https://scamowl.app/ |
 | GitHub project | https://github.com/KarimHaidari2/ScamSense_App |
 | Privacy Policy | https://scamowl.app/privacy.html |
 | Terms of Use | https://scamowl.app/terms.html |
@@ -19,16 +19,16 @@ Open the **Copy the code** link, select all, copy, and paste it into that script
 
 | Script | Copy the code | See on GitHub |
 |---|---|---|
-| **ScamSense Daily Report** (morning report + Gmail blocking) | [Copy the code](https://raw.githubusercontent.com/KarimHaidari2/ScamSense_App/main/daily-report/Code.gs) | [daily-report/](https://github.com/KarimHaidari2/ScamSense_App/tree/main/daily-report) |
+| **ScamOwl Daily Report** (morning report + Gmail blocking) | [Copy the code](https://raw.githubusercontent.com/KarimHaidari2/ScamSense_App/main/daily-report/Code.gs) | [daily-report/](https://github.com/KarimHaidari2/ScamSense_App/tree/main/daily-report) |
 | **Mahi Server** (lets Mahi answer and search the web) | [Copy the code](https://raw.githubusercontent.com/KarimHaidari2/ScamSense_App/main/mahi-server/Code.gs) | [mahi-server/](https://github.com/KarimHaidari2/ScamSense_App/tree/main/mahi-server) |
 
 Where to paste the code: https://script.google.com (open the script with the matching name).
 
-## ScamSense Server (the "Mahi Server" script): what to run
+## ScamOwl Server (the "Mahi Server" script): what to run
 
 | Run this | What it does |
 |---|---|
-| `setupServer` | Run once. Makes your **ScamSense Owner Dashboard** Google Sheet (Users, Activity, Alerts) and the 8 AM report timer for every user. The log shows the Sheet's link. |
+| `setupServer` | Run once. Makes your **ScamOwl Owner Dashboard** Google Sheet (Users, Activity, Alerts) and the 8 AM report timer for every user. The log shows the Sheet's link. |
 | `sendReportsNow` | Sends every user their daily report right now (for testing) |
 | `sendWeeklyNow` | Sends you this week's owner summary right now (it also comes every Monday at 8 AM) |
 | `setupSupport` | Run once (asks for Google Drive). Makes the **Cases**, **Messages**, and **Quick replies** tabs and the private photo folder for live help |
@@ -47,8 +47,8 @@ Pick the function from the menu at the top of the script editor and click **Run*
 | `connectOutlook` | Adds Outlook to the report (follow the steps in the log) |
 | `finishOutlook` | Use this only if `connectOutlook` stopped waiting before you were done |
 | `showAppLink` | Shows the link to paste into the app: Settings → Advanced → Daily report link |
-| `auditInbox` | **Inbox check:** runs ScamSense on your last 500 Gmail and 500 Outlook emails without blocking anything, and lists every one it would flag in a Google Sheet ("ScamSense Inbox Check"). Mark each Real or Scam. Run it again if it pauses. |
-| `auditSpam` | **Spam check:** runs ScamSense on your Gmail Spam and Outlook Junk folders (last 30 days) and lists every email with what it would say, so you can see how many scams it catches |
+| `auditInbox` | **Inbox check:** runs ScamOwl on your last 500 Gmail and 500 Outlook emails without blocking anything, and lists every one it would flag in a Google Sheet ("ScamOwl Inbox Check"). Mark each Real or Scam. Run it again if it pauses. |
+| `auditSpam` | **Spam check:** runs ScamOwl on your Gmail Spam and Outlook Junk folders (last 30 days) and lists every email with what it would say, so you can see how many scams it catches |
 | `auditReset` | Starts the inbox and spam checks over with new sheets |
 | `stopDailyReport` / `stopBlocking` | Turns the report or the blocking off |
 
@@ -75,7 +75,7 @@ Pick the function from the menu at the top of the script editor and click **Run*
 
 The Mahi Server's real address is private: Apps Script → Deploy → Manage deployments → **Private (door only)**. It's never written here.
 
-## ScamSense Shield and the front door
+## ScamOwl Shield and the front door
 
 | What | Link |
 |---|---|

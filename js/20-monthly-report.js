@@ -1,5 +1,5 @@
 /*
- * ScamSense · Monthly report
+ * ScamOwl · Monthly report
  * The last 30 days on this device and lessons picked for the user.
  */
 "use strict";

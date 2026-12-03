@@ -1,5 +1,5 @@
 /*
- * ScamSense · iPhone preview
+ * ScamOwl · iPhone preview
  * A simulation of how the future iPhone app will catch texts and calls.
  */
 "use strict";
@@ -37,7 +37,7 @@ function renderPreview() {
   const isText = previewMode !== "call";
   view.innerHTML = `${pageHead(isText ? tr("How texts will be caught", "Cómo se atraparán los textos") : tr("How calls will be caught", "Cómo se atraparán las llamadas"), "", "check")}
   <section class="card"><div class="titlerow"><span class="tag">${tr("iPhone app preview", "Vista previa de la app")}</span></div>
-    <p class="muted small" style="margin:0">${tr("This is a simulation of the coming iPhone app. Tap a button and watch what happens on the phone and inside ScamSense.", "Esta es una simulación de la próxima app para iPhone. Toque un botón y vea qué pasa en el teléfono y dentro de ScamSense.")}</p>
+    <p class="muted small" style="margin:0">${tr("This is a simulation of the coming iPhone app. Tap a button and watch what happens on the phone and inside ScamOwl.", "Esta es una simulación de la próxima app para iPhone. Toque un botón y vea qué pasa en el teléfono y dentro de ScamOwl.")}</p>
     <div class="simbtns">${
       isText
         ? `<button class="chip" data-st="toll">${tr("Scam text: toll", "Texto falso: peaje")}</button><button class="chip" data-st="bank">${tr("Scam text: bank", "Texto falso: banco")}</button><button class="chip" data-st="safe">${tr("Real text: doctor", "Texto real: doctor")}</button>`
@@ -45,13 +45,13 @@ function renderPreview() {
     }</div></section>
   <div class="simgrid">
     <div class="phone" aria-live="polite"><div class="notch"></div><div class="screen" id="screen"></div></div>
-    <section class="card"><h2>${tr("What ScamSense does", "Qué hace ScamSense")}</h2><ol class="steps2" id="simsteps"><li class="muted">${tr("Tap a button above to start.", "Toque un botón arriba para empezar.")}</li></ol></section>
+    <section class="card"><h2>${tr("What ScamOwl does", "Qué hace ScamOwl")}</h2><ol class="steps2" id="simsteps"><li class="muted">${tr("Tap a button above to start.", "Toque un botón arriba para empezar.")}</li></ol></section>
   </div>
   <section class="card"><h2>${tr("How it works on a real iPhone", "Cómo funciona en un iPhone real")}</h2>
     <ul class="steps">
-      ${isText ? `<li><b>${tr("Texts:", "Textos:")}</b> ${tr("Apple lets one app act as a message filter. When a text comes from a number that isn't in your contacts, iPhone asks ScamSense. ScamSense checks it on the phone, and if it isn't sure, asks the AI through the ScamSense server. Scams go to the Junk folder in Messages.", "Apple permite que una app filtre mensajes. Cuando llega un texto de un número que no está en sus contactos, el iPhone le pregunta a ScamSense. ScamSense lo revisa en el teléfono y, si no está seguro, le pregunta a la IA por el servidor de ScamSense. Las estafas van a la carpeta de basura de Mensajes.")}</li>` : ""}
-      ${!isText ? `<li><b>${tr("Calls:", "Llamadas:")}</b> ${tr('ScamSense gives iPhone a list of reported scam numbers. iPhone shows "Scam Likely – ScamSense" when one calls, or blocks it. The list updates every day.', 'ScamSense le da al iPhone una lista de números de estafa reportados. El iPhone muestra "Posible estafa – ScamSense" cuando llaman, o los bloquea. La lista se actualiza cada día.')}</li>` : ""}
-      <li><b>${tr("Turn it on once:", "Actívelo una vez:")}</b> ${tr("Settings → Apps → Messages → Unknown & Spam → ScamSense, and Settings → Apps → Phone → Call Blocking & Identification → ScamSense.", "Configuración → Apps → Mensajes → Desconocidos y spam → ScamSense, y Configuración → Apps → Teléfono → Bloqueo e identificación → ScamSense.")}</li>
+      ${isText ? `<li><b>${tr("Texts:", "Textos:")}</b> ${tr("Apple lets one app act as a message filter. When a text comes from a number that isn't in your contacts, iPhone asks ScamOwl. ScamOwl checks it on the phone, and if it isn't sure, asks the AI through the ScamOwl server. Scams go to the Junk folder in Messages.", "Apple permite que una app filtre mensajes. Cuando llega un texto de un número que no está en sus contactos, el iPhone le pregunta a ScamOwl. ScamOwl lo revisa en el teléfono y, si no está seguro, le pregunta a la IA por el servidor de ScamOwl. Las estafas van a la carpeta de basura de Mensajes.")}</li>` : ""}
+      ${!isText ? `<li><b>${tr("Calls:", "Llamadas:")}</b> ${tr('ScamOwl gives iPhone a list of reported scam numbers. iPhone shows "Scam Likely – ScamOwl" when one calls, or blocks it. The list updates every day.', 'ScamOwl le da al iPhone una lista de números de estafa reportados. El iPhone muestra "Posible estafa – ScamOwl" cuando llaman, o los bloquea. La lista se actualiza cada día.')}</li>` : ""}
+      <li><b>${tr("Turn it on once:", "Actívelo una vez:")}</b> ${tr("Settings → Apps → Messages → Unknown & Spam → ScamOwl, and Settings → Apps → Phone → Call Blocking & Identification → ScamOwl.", "Configuración → Apps → Mensajes → Desconocidos y spam → ScamOwl, y Configuración → Apps → Teléfono → Bloqueo e identificación → ScamOwl.")}</li>
       <li><b>${tr("Apple's limits:", "Límites de Apple:")}</b> ${tr("no app can read texts from your contacts or iMessages, listen to calls, or read call history. For those, use the Check tab.", "ninguna app puede leer textos de sus contactos ni iMessages, escuchar llamadas ni leer el historial. Para eso use la pestaña Revisar.")}</li>
     </ul></section>`;
   bindBack();
@@ -88,11 +88,11 @@ function simText(k) {
       "A text arrives from a number not in your contacts.",
       "Llega un texto de un número que no está en sus contactos."
     ),
-    tr("iPhone asks ScamSense: is this junk?", "El iPhone le pregunta a ScamSense: ¿es basura?"),
-    tr("ScamSense checks it on the phone.", "ScamSense lo revisa en el teléfono."),
+    tr("iPhone asks ScamOwl: is this junk?", "El iPhone le pregunta a ScamOwl: ¿es basura?"),
+    tr("ScamOwl checks it on the phone.", "ScamOwl lo revisa en el teléfono."),
     tr(
-      "If it's not sure, the AI double-checks it through the ScamSense server.",
-      "Si no está seguro, la IA lo revisa por el servidor de ScamSense."
+      "If it's not sure, the AI double-checks it through the ScamOwl server.",
+      "Si no está seguro, la IA lo revisa por el servidor de ScamOwl."
     ),
     tr("iPhone puts it in the right place.", "El iPhone lo pone en el lugar correcto.")
   ]);
@@ -100,7 +100,7 @@ function simText(k) {
   simAt(300, () => {
     stepOn(0, `<span class="mono">${esc(m.from)}</span>`);
     document.getElementById("notifs").innerHTML =
-      `<div class="notif in"><b>💬 ${esc(m.from)}</b><span>${tr("Checking with ScamSense…", "Revisando con ScamSense…")}</span></div>`;
+      `<div class="notif in"><b>💬 ${esc(m.from)}</b><span>${tr("Checking with ScamOwl…", "Revisando con ScamOwl…")}</span></div>`;
   });
   simAt(1100, () => stepOn(1));
   simAt(1900, () =>
@@ -139,7 +139,7 @@ function simText(k) {
       <div class="msg-head"><b>${tr("Messages", "Mensajes")}</b></div>
       <div class="msg-tabs"><span class="${junk ? "" : "on"}">${tr("Known", "Conocidos")}</span><span>${tr("Unknown", "Desconocidos")}</span><span class="${junk ? "on" : ""}">${tr("Junk", "Basura")}${junk ? " · 1" : ""}</span></div>
       <div class="msg-row ${junk ? "junk" : ""}"><div class="av">${junk ? "!" : "✓"}</div><div><b>${esc(m.from)}</b><span>${esc(m.text)}</span>
-      ${junk ? `<em class="ss-tag">ScamSense: ${esc(cap(r.kind || tr("scam", "estafa")))}</em>` : `<em class="ss-tag ok">ScamSense: ${tr("looks safe", "parece seguro")}</em>`}</div></div>
+      ${junk ? `<em class="ss-tag">ScamOwl: ${esc(cap(r.kind || tr("scam", "estafa")))}</em>` : `<em class="ss-tag ok">ScamOwl: ${tr("looks safe", "parece seguro")}</em>`}</div></div>
       ${junk ? `<div class="msg-note">${tr("Links in Junk are turned off. You can still read it.", "Los enlaces en Basura están desactivados. Aún puede leerlo.")}</div>` : ""}`;
   });
 }
@@ -151,11 +151,11 @@ function simCall(k) {
   stepsInit([
     tr("A call is coming in.", "Está entrando una llamada."),
     tr(
-      "iPhone looks up the number in ScamSense's list on the phone (no call audio is shared).",
-      "El iPhone busca el número en la lista de ScamSense en el teléfono (no se comparte el audio)."
+      "iPhone looks up the number in ScamOwl's list on the phone (no call audio is shared).",
+      "El iPhone busca el número en la lista de ScamOwl en el teléfono (no se comparte el audio)."
     ) + "",
     tr("iPhone shows a label or blocks the call.", "El iPhone muestra una etiqueta o bloquea la llamada."),
-    tr("ScamSense adds it to your Daily Safety Report.", "ScamSense lo agrega a su Reporte diario.")
+    tr("ScamOwl adds it to your Daily Safety Report.", "ScamOwl lo agrega a su Reporte diario.")
   ]);
   simAt(300, () => stepOn(0, `<span class="mono">${esc(c.num)}</span>`));
   simAt(1100, () =>
@@ -176,18 +176,18 @@ function simCall(k) {
         `<b class="red">${tr("Blocked. Your phone didn't ring.", "Bloqueada. Su teléfono no sonó.")}</b>`
       );
       document.getElementById("notifs").innerHTML =
-        `<div class="notif in"><b>🚫 ScamSense</b><span>${tr(`Blocked a call from ${c.num} (known scam number).`, `Bloqueó una llamada de ${c.num} (número de estafa conocido).`)}</span></div>`;
+        `<div class="notif in"><b>🚫 ScamOwl</b><span>${tr(`Blocked a call from ${c.num} (known scam number).`, `Bloqueó una llamada de ${c.num} (número de estafa conocido).`)}</span></div>`;
       return;
     }
     stepOn(
       2,
       c.kind === "label"
-        ? `<b class="red">${tr('Labeled "Scam Likely – ScamSense".', 'Etiquetada "Posible estafa – ScamSense".')}</b>`
+        ? `<b class="red">${tr('Labeled "Scam Likely – ScamOwl".', 'Etiquetada "Posible estafa – ScamOwl".')}</b>`
         : `<b class="green">${tr("Rings normally.", "Suena normalmente.")}</b>`
     );
     sc.className = "screen call";
     sc.innerHTML = `<div class="sb light"><span>${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span><span>▮▮▮ 5G</span></div>
-      <div class="call-top">${c.kind === "label" ? `<div class="call-warn">⚠️ ${tr("Scam Likely – ScamSense", "Posible estafa – ScamSense")}</div>` : ""}<div class="call-num">${esc(c.num)}</div><div class="call-sub">${c.kind === "label" ? tr(`Reported ${c.reports} times`, `Reportado ${c.reports} veces`) : tr("mobile", "móvil")}</div></div>
+      <div class="call-top">${c.kind === "label" ? `<div class="call-warn">⚠️ ${tr("Scam Likely – ScamOwl", "Posible estafa – ScamOwl")}</div>` : ""}<div class="call-num">${esc(c.num)}</div><div class="call-sub">${c.kind === "label" ? tr(`Reported ${c.reports} times`, `Reportado ${c.reports} veces`) : tr("mobile", "móvil")}</div></div>
       <div class="call-btns"><div><span class="cb decline">✕</span><small>${tr("Decline", "Rechazar")}</small></div><div><span class="cb accept">✆</span><small>${tr("Accept", "Aceptar")}</small></div></div>`;
   });
   simAt(2900, () =>

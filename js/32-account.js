@@ -1,8 +1,8 @@
 /*
- * ScamSense · Your account (on the ScamSense server)
- * Signs the person up on the ScamSense server with their name and email, so they get a daily report,
+ * ScamOwl · Your account (on the ScamOwl server)
+ * Signs the person up on the ScamOwl server with their name and email, so they get a daily report,
  * danger alerts can reach their trusted people, and Mahi can email them. Then it sends short notes about
- * what ScamSense saw: the kind of check, the result, and the time. Never the message itself.
+ * what ScamOwl saw: the kind of check, the result, and the time. Never the message itself.
  * The email is confirmed by Google or Microsoft (the app's existing sign-in), so nobody can use someone else's.
  */
 "use strict";
@@ -41,7 +41,7 @@ async function serverPost(body) {
   return j;
 }
 
-/* If the ScamSense team turned this account off, say so plainly at the top of every screen. */
+/* If the ScamOwl team turned this account off, say so plainly at the top of every screen. */
 function showBlocked(msg) {
   S.set("suspended", true);
   let b = document.getElementById("suspended");
@@ -54,8 +54,8 @@ function showBlocked(msg) {
   b.textContent =
     msg ||
     tr(
-      "ScamSense is turned off for this account. Please contact the ScamSense team.",
-      "ScamSense está desactivado para esta cuenta. Comuníquese con el equipo de ScamSense."
+      "ScamOwl is turned off for this account. Please contact the ScamOwl team.",
+      "ScamOwl está desactivado para esta cuenta. Comuníquese con el equipo de ScamOwl."
     );
 }
 function hideBlocked() {
@@ -190,7 +190,7 @@ function serverScanEvent(items, source) {
 async function emailMe(subject, body) {
   if (!serverOn())
     throw new Error(
-      tr("The ScamSense server isn't set up.", "El servidor de ScamSense no está configurado.")
+      tr("The ScamOwl server isn't set up.", "El servidor de ScamOwl no está configurado.")
     );
   const acct = S.get("acct", null);
   if (!acct || !acct.verified) await registerUser();
@@ -216,10 +216,10 @@ function accountHTML() {
     <div class="grow col"><label for="uname" class="gl"><b>${tr("Your name", "Su nombre")}</b><span>${tr("Home says hello to you by first name. Your full name is shown to your trusted people in alerts.", "Inicio le saluda por su nombre. Su nombre completo aparece en las alertas a sus personas de confianza.")}</span></label><div class="namerow"><input id="uname" type="text" autocomplete="given-name" maxlength="30" placeholder="${esc(tr("First name", "Nombre"))}" aria-label="${esc(tr("First name", "Nombre"))}" value="${esc(c.name || "")}"><input id="ulname" type="text" autocomplete="family-name" maxlength="30" placeholder="${esc(tr("Last name", "Apellido"))}" aria-label="${esc(tr("Last name", "Apellido"))}" value="${esc(c.lastName || "")}"></div></div>
     <button class="grow linkrow" id="aboutedit">${lead("user", "l-green")}<span class="gl"><b>${tr("Date of birth and where you live", "Fecha de nacimiento y dónde vive")}</b><span>${c.dob ? esc([new Date(c.dob + "T12:00").toLocaleDateString(), [c.state, c.zip].filter(Boolean).join(" "), c.country].filter(Boolean).join(" · ")) : tr("Not filled in yet", "Aún no completado")}</span></span>${ic("chev", "chev")}</button>
     <div class="grow">${lead("mail", "l-blue")}<span class="gl"><b>${tr("Your email", "Su correo")}</b><span>${emailLine}</span></span></div>
-    <div class="grow">${lead("bell", "l-amber")}<span class="gl"><b>${tr("Daily report email", "Reporte diario por correo")}</b><span>${tr("Every morning: what ScamSense caught for you.", "Cada mañana: lo que ScamSense detectó para usted.")}</span></span>${switchHTML("drep", c.dailyReport !== false, "")}</div>
+    <div class="grow">${lead("bell", "l-amber")}<span class="gl"><b>${tr("Daily report email", "Reporte diario por correo")}</b><span>${tr("Every morning: what ScamOwl caught for you.", "Cada mañana: lo que ScamOwl detectó para usted.")}</span></span>${switchHTML("drep", c.dailyReport !== false, "")}</div>
     <div class="grow">${lead("alert", "l-red")}<span class="gl"><b>${tr("Danger alerts", "Alertas de peligro")}</b><span>${tr("If you say you were scammed or already paid, your trusted people get an email right away.", "Si dice que le estafaron o que ya pagó, sus personas de confianza reciben un correo enseguida.")}</span></span>${switchHTML("dalert", c.dangerAlerts !== false, "")}</div>
     ${acct && acct.owner ? `<a class="grow" href="owner.html" target="_blank" rel="noopener">${lead("shield", "l-blue")}<span class="gl"><b>${tr("Owner dashboard", "Panel del dueño")}</b><span>${tr("Only you see this: people, alerts, costs.", "Solo usted lo ve: personas, alertas, costos.")}</span></span>${ic("chev", "chev")}</a>` : ""}
-  </div><p class="footnote">${ic("lock")}<span>${tr('ScamSense saves your name, email, and what it finds (like "text message: scam"), never your messages. ', 'ScamSense guarda su nombre, correo y lo que encuentra (como "texto: estafa"), nunca sus mensajes. ')}<a href="privacy.html" target="_blank" rel="noopener">${tr("Privacy Policy", "Política de privacidad")}</a></span></p></section>`;
+  </div><p class="footnote">${ic("lock")}<span>${tr('ScamOwl saves your name, email, and what it finds (like "text message: scam"), never your messages. ', 'ScamOwl guarda su nombre, correo y lo que encuentra (como "texto: estafa"), nunca sus mensajes. ')}<a href="privacy.html" target="_blank" rel="noopener">${tr("Privacy Policy", "Política de privacidad")}</a></span></p></section>`;
 }
 function bindAccount() {
   const on = (id, fn) => {

@@ -1,12 +1,12 @@
 /* ========================================================================
-   ScamSense · Daily Safety Report and Automatic Blocking
+   ScamOwl · Daily Safety Report and Automatic Blocking
    (Google Apps Script. Runs inside your own Google account.)
 
    WHAT IT DOES
    - Every morning: emails you ONE report about everything from the last day:
        • Gmail      every email, in every folder
        • Outlook    every email, in every folder (after connectOutlook)
-       • The app    texts, calls, emails and websites you checked in ScamSense,
+       • The app    texts, calls, emails and websites you checked in ScamOwl,
                     payments you paused, and "I was scammed" (after linking the app)
    - Every 15 minutes: moves clear Gmail scams to Spam and sends you a short
      note saying what was blocked and why.
@@ -22,7 +22,7 @@
      2. Start and stop        setup, sendReportNow, stopDailyReport, stopBlocking
      3. Daily report          collects everything and sends the report
      3a. Outlook              connectOutlook, finishOutlook, disconnectOutlook
-     3b. App activity         what the ScamSense app sends here (no message text)
+     3b. App activity         what the ScamOwl app sends here (no message text)
      4. Automatic blocking    moves clear scams to Spam and tells you why
      5. Reading an email      turns a Gmail message into something we can check
      6. AI explanations       optional, only if you add an AI key
@@ -159,7 +159,7 @@ function sendDailyReport() {
     .filter(Boolean);
   GmailApp.sendEmail([...new Set(to)].join(","), reportSubject(d), plainReport(d), {
     htmlBody: htmlReport(d),
-    name: "ScamSense Daily Report"
+    name: "ScamOwl Daily Report"
   });
 }
 
@@ -495,7 +495,7 @@ function htmlText(html) {
 
 /* ========================================================================
    3b. APP ACTIVITY
-   The ScamSense app sends a short note here each time you check a text,
+   The ScamOwl app sends a short note here each time you check a text,
    call, email or website, pause a payment, or open "I was scammed".
    It sends only the kind, the result, and the time. Never the message itself.
 
@@ -503,7 +503,7 @@ function htmlText(html) {
      1. Deploy > New deployment > type "Web app"
         Execute as: Me · Who has access: Anyone > Deploy
      2. Run showAppLink and copy the link from the log.
-     3. In ScamSense: Settings > Advanced > Daily report link > paste.
+     3. In ScamOwl: Settings > Advanced > Daily report link > paste.
    ======================================================================== */
 
 // The secret key the app must send. Made once by setup (or here).
@@ -529,20 +529,20 @@ function showAppLink() {
         "Copy the Web app URL from Deploy > Manage deployments (it ends in /exec).",
         "Then add this to the end of it:",
         `   ?key=${key}`,
-        "Paste the whole thing into ScamSense > Settings > Advanced > Daily report link."
+        "Paste the whole thing into ScamOwl > Settings > Advanced > Daily report link."
       ].join("\n")
     );
     return;
   }
   console.log(
-    "Paste this into ScamSense > Settings > Advanced > Daily report link:\n\n" + url + "?key=" + key
+    "Paste this into ScamOwl > Settings > Advanced > Daily report link:\n\n" + url + "?key=" + key
   );
 }
 
 // Lets the app check that the link works.
 function doGet(e) {
   const ok = !!(e && e.parameter && e.parameter.key === reportKey());
-  return json(ok ? { ok, app: "ScamSense Daily Report", outlook: outlookConnected() } : { ok: false });
+  return json(ok ? { ok, app: "ScamOwl Daily Report", outlook: outlookConnected() } : { ok: false });
 }
 
 // Receives events from the app.
@@ -679,19 +679,19 @@ function blockScams() {
 /* ========================================================================
    INBOX CHECK — find false alarms before they happen
    Run auditInbox. It checks your recent Gmail (up to 500 emails, last 90 days) the same way the
-   report does, but it never moves or blocks anything. Every email ScamSense would flag goes into a
-   Google Sheet called "ScamSense Inbox Check" with the reason. Mark each one Real or Scam in the
+   report does, but it never moves or blocks anything. Every email ScamOwl would flag goes into a
+   Google Sheet called "ScamOwl Inbox Check" with the reason. Mark each one Real or Scam in the
    "Your answer" column, then tell Claude: those become tests, and the rules get fixed.
    It stops before Google's 6-minute limit; just run it again to continue. Run auditReset to start over.
    ======================================================================== */
-const AUDIT_COLS = ["Date", "From", "Email address", "Subject", "Gmail folder", "Rules say", "AI says", "ScamSense would show", "Why", "Sender checks", "Seen before", "Website age (days)", "Your answer", "Open in Gmail"];
+const AUDIT_COLS = ["Date", "From", "Email address", "Subject", "Gmail folder", "Rules say", "AI says", "ScamOwl would show", "Why", "Sender checks", "Seen before", "Website age (days)", "Your answer", "Open in Gmail"];
 function auditInbox() {
-  runAudit({ key: "AUDIT", title: "ScamSense Inbox Check", tab: "Flagged", query: "newer_than:90d -in:sent -in:drafts -in:chats -in:trash", all: false, limit: 500 });
+  runAudit({ key: "AUDIT", title: "ScamOwl Inbox Check", tab: "Flagged", query: "newer_than:90d -in:sent -in:drafts -in:chats -in:trash", all: false, limit: 500 });
 }
-// Checks your Spam folder (Gmail keeps the last 30 days) and Outlook's Junk folder and lists EVERY email with what ScamSense would say,
+// Checks your Spam folder (Gmail keeps the last 30 days) and Outlook's Junk folder and lists EVERY email with what ScamOwl would say,
 // so you can see how many scams it catches. Mark each one Scam, Just junk (ads), or Real.
 function auditSpam() {
-  runAudit({ key: "SPAM_AUDIT", title: "ScamSense Spam Check", tab: "Spam", query: "in:spam", all: true, limit: 300 });
+  runAudit({ key: "SPAM_AUDIT", title: "ScamOwl Spam Check", tab: "Spam", query: "in:spam", all: true, limit: 300 });
 }
 function runAudit(o) {
   const t0 = Date.now();
@@ -920,7 +920,7 @@ function aiConfirmsScam(it) {
   }
 }
 
-// Senders you rescued: if you move a blocked email back out of Spam, ScamSense remembers and never blocks them again.
+// Senders you rescued: if you move a blocked email back out of Spam, ScamOwl remembers and never blocks them again.
 function isSafeSender(email) {
   return safeSenders().indexOf(String(email || "").toLowerCase()) >= 0;
 }
@@ -957,16 +957,16 @@ function knownContact(email) {
 // The short email: what was blocked and why.
 function sendBlockedNotice(me, blocked) {
   const n = blocked.length;
-  const subject = `ScamSense blocked ${n} scam email${n > 1 ? "s" : ""}`;
+  const subject = `ScamOwl blocked ${n} scam email${n > 1 ? "s" : ""}`;
   const plain = [
-    `ScamSense blocked ${n} scam email${n > 1 ? "s" : ""} and moved ${n > 1 ? "them" : "it"} to Spam.`,
+    `ScamOwl blocked ${n} scam email${n > 1 ? "s" : ""} and moved ${n > 1 ? "them" : "it"} to Spam.`,
     ""
   ]
     .concat(blocked.map(b => `• ${b.fromName || b.fromEmail} — "${b.subject}"\n  Why: ${b.why}`))
     .concat([
       "",
       `You don't need to do anything. Don't open ${n > 1 ? "them" : "it"}.`,
-      'If one was a real email, open Spam in Gmail and tap "Not spam". ScamSense will remember that sender and never block them again.'
+      'If one was a real email, open Spam in Gmail and tap "Not spam". ScamOwl will remember that sender and never block them again.'
     ])
     .join("\n");
   const rows = blocked
@@ -980,14 +980,14 @@ function sendBlockedNotice(me, blocked) {
     .join("");
   const html = `<!doctype html><html><body style="margin:0;background:#F5F5F2;font-family:Arial,Helvetica,sans-serif;color:#111827">
     <div style="max-width:560px;margin:0 auto;padding:20px 14px">
-      <div style="font-size:20px;font-weight:800;margin:0 0 12px">&#129417; ScamSense</div>
+      <div style="font-size:20px;font-weight:800;margin:0 0 12px">&#129417; ScamOwl</div>
       <div style="background:#fff;border-radius:16px;border-top:6px solid #B42318;padding:16px 18px;margin-bottom:14px">
         <div style="font-size:22px;font-weight:800;line-height:1.25">&#128737; Blocked ${n} scam email${n > 1 ? "s" : ""}</div>
         <p style="font-size:15px;margin:8px 0 0">${n > 1 ? "They were" : "It was"} moved to Spam. You don't need to do anything. Don't open ${n > 1 ? "them" : "it"}.</p></div>
       ${rows}
-      <p style="color:#5F6673;font-size:13px;margin:12px 4px 0">If one was a real email, open <b>Spam</b> in Gmail and tap <b>Not spam</b>. ScamSense will remember that sender and never block them again.</p>
+      <p style="color:#5F6673;font-size:13px;margin:12px 4px 0">If one was a real email, open <b>Spam</b> in Gmail and tap <b>Not spam</b>. ScamOwl will remember that sender and never block them again.</p>
     </div></body></html>`;
-  GmailApp.sendEmail(me, subject, plain, { htmlBody: html, name: "ScamSense" });
+  GmailApp.sendEmail(me, subject, plain, { htmlBody: html, name: "ScamOwl" });
 }
 
 /* ========================================================================
@@ -1150,7 +1150,7 @@ function aiLevel(it, verdict) {
 // Asks Anthropic's AI to explain one risky email in plain words.
 function aiExplain(key, it) {
   const sys =
-    'You are ScamSense, protecting older adults from scams. Judge the email. Real, signed company mail (sender checks pass, sent from the company\'s own domain, like a pay or account notice from a gig app) is NOT a scam just because it mentions accounts, payments, or deadlines. Reply with ONLY JSON: {"verdict":"safe"|"suspicious"|"scam","confidence":0-100,"explanation":"2 short, plain sentences a 75-year-old can follow","what_to_do":["2-3 short steps"]}';
+    'You are ScamOwl, protecting older adults from scams. Judge the email. Real, signed company mail (sender checks pass, sent from the company\'s own domain, like a pay or account notice from a gig app) is NOT a scam just because it mentions accounts, payments, or deadlines. Reply with ONLY JSON: {"verdict":"safe"|"suspicious"|"scam","confidence":0-100,"explanation":"2 short, plain sentences a 75-year-old can follow","what_to_do":["2-3 short steps"]}';
   const user = [
     `From: ${it.fromName} <${it.fromEmail}>`,
     `Subject: ${it.subject}`,
@@ -1247,7 +1247,7 @@ const WORD = { scam: "Scam", warn: "Be careful", safe: "Safe" };
 const INBOX = {
   gmail: { name: "Gmail", fg: "#B3261E", bg: "#FCE8E6" },
   outlook: { name: "Outlook", fg: "#0F5CB5", bg: "#E3EEFB" },
-  app: { name: "ScamSense app", fg: "#14213D", bg: "#ECEEF3" }
+  app: { name: "ScamOwl app", fg: "#14213D", bg: "#ECEEF3" }
 };
 const CHANNEL = { email: "Email", text: "Text message", call: "Phone call", web: "Website", other: "Message" };
 const INK = "#111827",
@@ -1300,7 +1300,7 @@ function headline(d) {
       tone: "scam",
       icon: "!",
       head: "You started the “I was scammed” steps.",
-      sub: "Keep going, one step at a time: call your bank using the number on your card, then follow your recovery plan in ScamSense."
+      sub: "Keep going, one step at a time: call your bank using the number on your card, then follow your recovery plan in ScamOwl."
     };
   if (d.scams)
     return {
@@ -1329,17 +1329,17 @@ function coverage(d) {
 }
 
 function reportSubject(d) {
-  if (d.scammed) return "ScamSense: your next steps after a scam";
-  if (d.scams) return `ScamSense: ${plural(d.scams, "scam")} caught today — don't open ${d.scams === 1 ? "it" : "them"}`;
-  if (d.caught) return `ScamSense: ${plural(d.caught, "thing")} need${d.caught === 1 ? "s" : ""} a careful look`;
+  if (d.scammed) return "ScamOwl: your next steps after a scam";
+  if (d.scams) return `ScamOwl: ${plural(d.scams, "scam")} caught today — don't open ${d.scams === 1 ? "it" : "them"}`;
+  if (d.caught) return `ScamOwl: ${plural(d.caught, "thing")} need${d.caught === 1 ? "s" : ""} a careful look`;
   const emails = d.gmail.count + d.outlook.count;
-  return `ScamSense: all clear today (${plural(emails, "email")}${d.checks.length ? `, ${plural(d.checks.length, "check")}` : ""})`;
+  return `ScamOwl: all clear today (${plural(emails, "email")}${d.checks.length ? `, ${plural(d.checks.length, "check")}` : ""})`;
 }
 
 // Plain-text version of the report (for email apps that don't show HTML).
 function plainReport(d) {
   const h = headline(d);
-  const L = [`ScamSense Daily Safety Report — ${fmt(new Date())}`, "", h.head, coverage(d), ""];
+  const L = [`ScamOwl Daily Safety Report — ${fmt(new Date())}`, "", h.head, coverage(d), ""];
   L.push(
     `Gmail: ${plural(d.gmail.count, "email")}` +
       ` · Outlook: ${d.outlook.connected ? plural(d.outlook.count, "email") : "not connected"}` +
@@ -1360,7 +1360,7 @@ function plainReport(d) {
     L.push("", "CHECKED IN THE APP");
     appRows.forEach(r => L.push(`${fmtTime(r.at)}  ${r.what} — ${r.result}${r.detail ? " (" + r.detail + ")" : ""}`));
   }
-  L.push("", "Tip of the day: " + tipOfDay(), "", `Open ScamSense: ${CONFIG.APP_URL}`);
+  L.push("", "Tip of the day: " + tipOfDay(), "", `Open ScamOwl: ${CONFIG.APP_URL}`);
   return L.join("\n");
 }
 
@@ -1505,7 +1505,7 @@ function htmlReport(d) {
     : d.app.linked
       ? sectionTitle("Checked in the app") +
         box(
-          `<div style="padding:14px 18px;font-size:14px;color:${MUTED}">Nothing was checked in the app today. Got a strange text or call? Open ScamSense and tap <b>Check something</b>.</div>`
+          `<div style="padding:14px 18px;font-size:14px;color:${MUTED}">Nothing was checked in the app today. Got a strange text or call? Open ScamOwl and tap <b>Check something</b>.</div>`
         )
       : "";
 
@@ -1520,9 +1520,9 @@ function htmlReport(d) {
   const notes = [];
   if (d.outlook.error) notes.push(`Outlook couldn't be read: ${d.outlook.error}`);
   if (!d.outlook.connected)
-    notes.push("Outlook isn't connected. In the ScamSense script, run connectOutlook to add it.");
+    notes.push("Outlook isn't connected. In the ScamOwl script, run connectOutlook to add it.");
   if (!d.app.linked)
-    notes.push("Want your checked texts and calls here too? Link the app: run showAppLink in the ScamSense script.");
+    notes.push("Want your checked texts and calls here too? Link the app: run showAppLink in the ScamOwl script.");
 
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
 <body style="margin:0;padding:0;background:#F5F5F2;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${INK}">
@@ -1532,7 +1532,7 @@ function htmlReport(d) {
 
   <tr><td style="background:linear-gradient(150deg,#24375F,#0B1120);background-color:#14213D;border-radius:18px 18px 0 0;padding:18px 22px">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
-      <td style="font-size:20px;font-weight:800;color:#ffffff">&#129417; ScamSense</td>
+      <td style="font-size:20px;font-weight:800;color:#ffffff">&#129417; ScamOwl</td>
       <td align="right" style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#E8B85A">Daily Safety Report</td>
     </tr></table>
     <div style="font-size:14px;color:#B9C3D8;margin-top:4px">${esc(day)}</div>
@@ -1560,11 +1560,11 @@ function htmlReport(d) {
   </table></td></tr>
 
   <tr><td align="center" style="padding:22px 0 0">
-    <a href="${CONFIG.APP_URL}" style="display:inline-block;background:${BRAND};color:#ffffff;text-decoration:none;font-weight:800;font-size:16px;padding:14px 28px;border-radius:12px">Open ScamSense</a>
+    <a href="${CONFIG.APP_URL}" style="display:inline-block;background:${BRAND};color:#ffffff;text-decoration:none;font-weight:800;font-size:16px;padding:14px 28px;border-radius:12px">Open ScamOwl</a>
   </td></tr>
   <tr><td align="center" style="padding:18px 16px 0;font-size:12px;line-height:1.55;color:${MUTED}">
-    Made inside your own Google account. ScamSense never stores or sells your email, and the app never sends your messages here, only what kind they were.<br>
-    To stop this report, open the ScamSense script and run <b>stopDailyReport</b>.
+    Made inside your own Google account. ScamOwl never stores or sells your email, and the app never sends your messages here, only what kind they were.<br>
+    To stop this report, open the ScamOwl script and run <b>stopDailyReport</b>.
   </td></tr>
 
 </table></td></tr></table></body></html>`;
@@ -1847,9 +1847,9 @@ const BAD_TLD =
   /\.(xyz|top|info|click|live|shop|online|site|icu|ru|cn|buzz|cyou|rest|sbs|cfd|monster|zip|mov)$/;
 
 // Link shorteners that hide where a link really goes.
-// ScamSense's own website. It's on GitHub's free hosting, but it's ours.
+// ScamOwl's own website. It's on GitHub's free hosting, but it's ours.
 const OWN_SITE = /^karimhaidari2\.github\.io$/;
-// The addresses ScamSense sends its own emails from (welcome, alerts). Only trusted when signed (DMARC pass).
+// The addresses ScamOwl sends its own emails from (welcome, alerts). Only trusted when signed (DMARC pass).
 const OWN_SENDERS = ["karimhaidari321@gmail.com", "scamsense.karim@outlook.com"];
 // A sender name that's only a role ("Package_Tracking", "MyParcel", "Storage Warning") and no company.
 const GENERIC_NAME =
@@ -2035,7 +2035,7 @@ function linkSignals(links, add) {
 
 // THE MAIN CHECK: scores one email and returns { level, kind, reasons }.
 function analyze(msg) {
-  // ScamSense's own emails (welcome, alerts), really sent by us.
+  // ScamOwl's own emails (welcome, alerts), really sent by us.
   const fromAddr = (msg.fromEmail || "").toLowerCase();
   if (OWN_SENDERS.includes(fromAddr) && /dmarc=pass/i.test(msg.auth || "") && !/dmarc=(fail|none)/i.test(msg.auth || ""))
     return { score: 0, reasons: [], kind: "", kindKey: "", level: "safe", trusted: true, freeMail: true, knownSender: "company" };

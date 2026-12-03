@@ -1,6 +1,6 @@
 /*
- * ScamSense · Outlook automatic protection, step 2
- * Microsoft sends people here with a one-time code. This page hands the code to the ScamSense
+ * ScamOwl · Outlook automatic protection, step 2
+ * Microsoft sends people here with a one-time code. This page hands the code to the ScamOwl
  * server (which swaps it for a lasting sign-in, see "18. Always-on protection"), leaves the short
  * answer for the app, and goes back to the app. Nothing here is shown for long.
  */
@@ -32,7 +32,7 @@
     return finish({ error: q.get("error_description") || "Outlook sign-in was cancelled." });
   if (!saved || saved.state !== q.get("state") || !q.get("code"))
     return finish({ error: "That sign-in didn't match. Please try again." });
-  const server = DEFAULT_SERVER; // the current ScamSense server (old saved addresses no longer work)
+  const server = DEFAULT_SERVER; // the current ScamOwl server (old saved addresses no longer work)
   fetch(server, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -58,5 +58,5 @@
         extra: !!saved.extra
       });
     })
-    .catch(() => finish({ error: "Couldn't reach ScamSense. Please try again." }));
+    .catch(() => finish({ error: "Couldn't reach ScamOwl. Please try again." }));
 })();

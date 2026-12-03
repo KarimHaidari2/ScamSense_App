@@ -1,5 +1,5 @@
 /*
- * ScamSense · App lock
+ * ScamOwl · App lock
  * PIN lock on this device.
  */
 "use strict";
@@ -127,7 +127,7 @@ function showLock() {
     timer = setInterval(tick, 1000);
   };
   const m = pinPad(
-    tr("ScamSense is locked", "ScamSense está bloqueado"),
+    tr("ScamOwl is locked", "ScamOwl está bloqueado"),
     tr("Enter your PIN", "Escriba su PIN"),
     async (pin, mm) => {
       if (lockFails().until > Date.now()) return false;
@@ -172,8 +172,8 @@ function showLock() {
     } else {
       this.dataset.sure = "1";
       this.textContent = tr(
-        "Tap again to delete all ScamSense data on this device and start over",
-        "Toque otra vez para borrar todos los datos de ScamSense y empezar de nuevo"
+        "Tap again to delete all ScamOwl data on this device and start over",
+        "Toque otra vez para borrar todos los datos de ScamOwl y empezar de nuevo"
       );
     }
   };

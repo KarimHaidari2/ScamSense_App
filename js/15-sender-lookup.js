@@ -1,5 +1,5 @@
 /*
- * ScamSense · Sender lookup
+ * ScamOwl · Sender lookup
  * Who is really behind an email address or phone number: fake, throwaway, international, reported.
  */
 "use strict";
@@ -111,8 +111,8 @@ async function emailInfo(raw) {
     title: tr("Company or private address", "Dirección de empresa o privada"),
     lines: [
       tr(
-        `ScamSense can't confirm who owns ${dom} yet. If it says it's a company you know, check that company's real website address.`,
-        `ScamSense aún no puede confirmar quién es dueño de ${dom}. Si dice ser una empresa conocida, compare con su sitio web real.`
+        `ScamOwl can't confirm who owns ${dom} yet. If it says it's a company you know, check that company's real website address.`,
+        `ScamOwl aún no puede confirmar quién es dueño de ${dom}. Si dice ser una empresa conocida, compare con su sitio web real.`
       )
     ]
   };
@@ -184,7 +184,7 @@ const COUNTRIES = {
   48: "Poland",
   380: "Ukraine"
 };
-/* Sample community reports for this prototype (fictional 555 numbers). Real reports come from the ScamSense server later. */
+/* Sample community reports for this prototype (fictional 555 numbers). Real reports come from the ScamOwl server later. */
 const REPORTED = {
   8005550144: 132,
   2025550161: 418,
@@ -307,5 +307,5 @@ function intelHTML(info, kind) {
       : tr("About this number", "Sobre este número");
   return `<div class="intel lv-${info.level}"><div class="intel-h">${ic(icon)}<span>${label}${info.number ? ` · <span class="mono">${esc(info.number)}</span>` : ""}</span></div>
     <p class="intel-t">${esc(info.title)}</p>${info.lines.length ? `<ul>${info.lines.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-    ${kind === "phone" ? `<p class="intel-foot">${info.sample ? tr("Reports shown are sample data in this prototype. ", "Los reportes son datos de ejemplo en este prototipo. ") : ""}${tr("Coming with the ScamSense server: checking if a number is an internet or free-app number (often used for fake numbers).", "Próximamente con el servidor: saber si un número es de internet o de una app gratuita (muy usados para números falsos).")}</p>` : ""}</div>`;
+    ${kind === "phone" ? `<p class="intel-foot">${info.sample ? tr("Reports shown are sample data in this prototype. ", "Los reportes son datos de ejemplo en este prototipo. ") : ""}${tr("Coming with the ScamOwl server: checking if a number is an internet or free-app number (often used for fake numbers).", "Próximamente con el servidor: saber si un número es de internet o de una app gratuita (muy usados para números falsos).")}</p>` : ""}</div>`;
 }

@@ -1,5 +1,5 @@
 /*
- * ScamSense · Storage and languages
+ * ScamOwl · Storage and languages
  * Saves settings on this device (localStorage) and loads translation files from the i18n folder.
  */
 "use strict";

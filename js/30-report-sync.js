@@ -1,5 +1,5 @@
 /*
- * ScamSense · Daily report link
+ * ScamOwl · Daily report link
  * Sends a tiny note to your own Daily Report script each time you check something,
  * pause a payment, or open "I was scammed", so the morning report includes it.
  * Only the kind, the result, and the time are sent. Never the message itself.
@@ -24,7 +24,7 @@ const channelKey = c =>
 
 /* Adds one event to the queue and tries to send it. */
 function reportSync(ev) {
-  if (typeof serverEvent === "function") serverEvent(ev); // the ScamSense server (daily report for every user)
+  if (typeof serverEvent === "function") serverEvent(ev); // the ScamOwl server (daily report for every user)
   if (!reportUrl()) return;
   const q = S.get("syncq", []);
   q.push(Object.assign({ id: randomText(9), at: Date.now() }, ev));

@@ -1,9 +1,9 @@
 /*
- * ScamSense · Talk to the ScamSense team
- * A real person on the ScamSense team answers here, with words and photos. Messages go to the ScamSense
+ * ScamOwl · Talk to the ScamOwl team
+ * A real person on the ScamOwl team answers here, with words and photos. Messages go to the ScamOwl
  * server (the team's private spreadsheet and a private Drive folder), never anywhere else.
  * A conversation also opens by itself when someone says they were scammed, so the team can reach out.
- * An email is only shared with the team when the person taps "Send to the ScamSense team" and confirms.
+ * An email is only shared with the team when the person taps "Send to the ScamOwl team" and confirms.
  */
 "use strict";
 
@@ -36,41 +36,41 @@ function emailForTeam(it) {
   };
 }
 
-/* What the person sees for the notes ScamSense adds by itself. */
+/* What the person sees for the notes ScamOwl adds by itself. */
 function systemText(s) {
-  s = String(s || "").replace(/\s*\(ScamSense opened this case by itself\)/, "");
+  s = String(s || "").replace(/\s*\(ScamOwl opened this case by itself\)/, "");
   const map = [
     [
       /^Asked to talk to a person/,
       tr(
-        "You asked to talk to a person. Someone from the ScamSense team will answer here.",
-        "Pidió hablar con una persona. Alguien del equipo de ScamSense le responderá aquí."
+        "You asked to talk to a person. Someone from the ScamOwl team will answer here.",
+        "Pidió hablar con una persona. Alguien del equipo de ScamOwl le responderá aquí."
       )
     ],
     [
       /^Said they were scammed/,
       tr(
-        "You said you were scammed. The ScamSense team has been told and will reach out here.",
-        "Dijo que le estafaron. El equipo de ScamSense ya lo sabe y le escribirá aquí."
+        "You said you were scammed. The ScamOwl team has been told and will reach out here.",
+        "Dijo que le estafaron. El equipo de ScamOwl ya lo sabe y le escribirá aquí."
       )
     ],
     [
       /^Said they already paid/,
       tr(
-        "You said you already paid someone who may be a scammer. The ScamSense team has been told.",
-        "Dijo que ya le pagó a alguien que puede ser un estafador. El equipo de ScamSense ya lo sabe."
+        "You said you already paid someone who may be a scammer. The ScamOwl team has been told.",
+        "Dijo que ya le pagó a alguien que puede ser un estafador. El equipo de ScamOwl ya lo sabe."
       )
     ],
     [
       /^Was about to pay a scammer/,
       tr(
-        "ScamSense stopped a payment that looked like a scam. The ScamSense team has been told.",
-        "ScamSense detuvo un pago que parecía una estafa. El equipo de ScamSense ya lo sabe."
+        "ScamOwl stopped a payment that looked like a scam. The ScamOwl team has been told.",
+        "ScamOwl detuvo un pago que parecía una estafa. El equipo de ScamOwl ya lo sabe."
       )
     ],
     [
       /^Shared an email/,
-      tr("You shared an email with the ScamSense team.", "Compartió un correo con el equipo de ScamSense.")
+      tr("You shared an email with the ScamOwl team.", "Compartió un correo con el equipo de ScamOwl.")
     ],
     [
       /^The person ended the chat/,
@@ -91,10 +91,10 @@ function systemText(s) {
       s.replace(/^The person went back to case/, tr("You went back to case", "Volvió al caso"))
     ],
     [
-      /^The ScamSense team closed/,
+      /^The (ScamOwl|ScamSense) team closed/,
       tr(
-        "The ScamSense team closed this conversation. If you need anything else, just write here.",
-        "El equipo de ScamSense cerró esta conversación. Si necesita algo más, escriba aquí."
+        "The ScamOwl team closed this conversation. If you need anything else, just write here.",
+        "El equipo de ScamOwl cerró esta conversación. Si necesita algo más, escriba aquí."
       )
     ]
   ];
@@ -111,13 +111,13 @@ function supportBubble(m) {
   if (m.from === "email" && m.email)
     return `<div class="bubble me sharedmail"><b>${esc(tr("Email you shared", "Correo que compartió"))}</b><span>${esc(m.email.from || "")}</span><span>${esc(m.email.subject || "")}</span>${time}</div>`;
   if (m.from === "owner")
-    return `<div class="bubble ai" dir="auto"><b class="who">${esc(tr("ScamSense team", "Equipo de ScamSense"))}</b>${m.text ? esc(m.text) : ""}${photo}${time}</div>`;
+    return `<div class="bubble ai" dir="auto"><b class="who">${esc(tr("ScamOwl team", "Equipo de ScamOwl"))}</b>${m.text ? esc(m.text) : ""}${photo}${time}</div>`;
   return `<div class="bubble me" dir="auto">${m.text ? esc(m.text) : ""}${photo}${time}</div>`;
 }
 
 function renderSupport() {
   const on = serverOn();
-  view.innerHTML = `${pageHead(tr("Talk to the ScamSense team", "Hable con el equipo de ScamSense"), tr("A real person reads every message and answers here.", "Una persona real lee cada mensaje y responde aquí."), "today")}
+  view.innerHTML = `${pageHead(tr("Talk to the ScamOwl team", "Hable con el equipo de ScamOwl"), tr("A real person reads every message and answers here.", "Una persona real lee cada mensaje y responde aquí."), "today")}
   <section class="chat card">
     ${
       on
@@ -141,9 +141,9 @@ function renderSupport() {
       <label class="ctool">${ic("camera")}<span>${tr("Add a photo", "Agregar una foto")}</span><input id="supfile" type="file" accept="image/*" hidden></label>
       ${canListenHere() ? `<button class="ctool" id="supmic" aria-pressed="false">${ic("mic")}<span>${tr("Say it", "Dígalo")}</span></button>` : ""}
     </div>
-    <p class="footnote small">${ic("lock")}<span>${tr("Only the ScamSense team sees this conversation. Never send a password, a full card number, or a code someone texted you.", "Solo el equipo de ScamSense ve esta conversación. Nunca envíe una contraseña, un número de tarjeta completo o un código que le enviaron.")}</span></p>
+    <p class="footnote small">${ic("lock")}<span>${tr("Only the ScamOwl team sees this conversation. Never send a password, a full card number, or a code someone texted you.", "Solo el equipo de ScamOwl ve esta conversación. Nunca envíe una contraseña, un número de tarjeta completo o un código que le enviaron.")}</span></p>
     <details class="pastcases" id="suppast"><summary>${tr("Your past cases", "Sus casos anteriores")}</summary><div id="suppastlist"><p class="small muted">${tr("Loading…", "Cargando…")}</p></div></details>`
-        : `<p>${tr('Talking to the team needs the ScamSense server. Turn on "Your account" in Settings, or ask Mahi for now.', 'Hablar con el equipo necesita el servidor de ScamSense. Active "Su cuenta" en Ajustes, o pregúntele a Mahi por ahora.')}</p><button class="btn primary" data-go="helper">${tr("Ask Mahi", "Pregúntele a Mahi")}</button>`
+        : `<p>${tr('Talking to the team needs the ScamOwl server. Turn on "Your account" in Settings, or ask Mahi for now.', 'Hablar con el equipo necesita el servidor de ScamOwl. Active "Su cuenta" en Ajustes, o pregúntele a Mahi por ahora.')}</p><button class="btn primary" data-go="helper">${tr("Ask Mahi", "Pregúntele a Mahi")}</button>`
     }
   </section>`;
   bindBack();
@@ -209,7 +209,7 @@ function drawShare() {
   if (!box) return;
   const e = supportEmail;
   box.innerHTML = e
-    ? `<div class="sharebox"><p><b>${tr("Share this email with the ScamSense team?", "¿Compartir este correo con el equipo de ScamSense?")}</b></p>
+    ? `<div class="sharebox"><p><b>${tr("Share this email with the ScamOwl team?", "¿Compartir este correo con el equipo de ScamOwl?")}</b></p>
       <p class="small">${esc(e.from)}<br>${esc(e.subject)}</p>
       <p class="small muted">${tr("The team will see who sent it, the subject, and what it says, so they can check it for you.", "El equipo verá quién lo envió, el asunto y lo que dice, para revisarlo por usted.")}</p>
       <div class="row"><button class="btn primary sm" id="shareyes">${tr("Share it", "Compartirlo")}</button><button class="btn ghost sm" id="shareno">${tr("Don't share", "No compartir")}</button></div></div>`
@@ -237,8 +237,8 @@ function drawSupport() {
   const hello = {
     from: "owner",
     text: tr(
-      "Hi! This is the ScamSense team. Tell us what's going on, and send a photo or screenshot if you have one. We'll answer here.",
-      "¡Hola! Somos el equipo de ScamSense. Cuéntenos qué pasa, y envíe una foto o captura si tiene. Le responderemos aquí."
+      "Hi! This is the ScamOwl team. Tell us what's going on, and send a photo or screenshot if you have one. We'll answer here.",
+      "¡Hola! Somos el equipo de ScamOwl. Cuéntenos qué pasa, y envíe una foto o captura si tiene. Le responderemos aquí."
     )
   };
   const list = supportMsgs.length ? supportMsgs : [hello];
@@ -489,7 +489,7 @@ async function supportCheck() {
       b.className = "supbanner";
       document.body.appendChild(b);
     }
-    b.innerHTML = `${ic("msg")}<span><b>${tr("The ScamSense team answered you", "El equipo de ScamSense le respondió")}</b><span>${esc(String(last.text || tr("They sent a photo.", "Le enviaron una foto.")).slice(0, 90))}</span></span>`;
+    b.innerHTML = `${ic("msg")}<span><b>${tr("The ScamOwl team answered you", "El equipo de ScamOwl le respondió")}</b><span>${esc(String(last.text || tr("They sent a photo.", "Le enviaron una foto.")).slice(0, 90))}</span></span>`;
     b.onclick = () => {
       b.remove();
       go(inMahi ? "helper" : "support");

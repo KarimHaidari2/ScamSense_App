@@ -1,6 +1,6 @@
 # Mahi Server
 
-Lets Mahi (the AI helper in ScamSense) answer any question, with your AI key hidden
+Lets Mahi (the AI helper in ScamOwl) answer any question, with your AI key hidden
 on Google's servers instead of inside the app. Free (Google Apps Script).
 
 ## Set up (about 5 minutes)
@@ -14,19 +14,19 @@ on Google's servers instead of inside the app. Free (Google Apps Script).
    - Who has access: **Anyone**
    → **Deploy** → **Authorize access** (Advanced → Go to Mahi Server → Allow).
 5. Copy the **Web app URL** (ends in `/exec`).
-6. In ScamSense: **Settings → Advanced → Mahi server**, paste the URL. (Or send it to Claude to build it in.)
+6. In ScamOwl: **Settings → Advanced → Mahi server**, paste the URL. (Or send it to Claude to build it in.)
 
 Test: open the Web app URL in a browser. It should show `{"ok":true,"name":"Mahi",...}`.
 
 ## Live help (Cases)
 
-People can write to the ScamSense team from the app (Settings → Talk to the ScamSense team, Ask Mahi →
-Talk to a person, "I was scammed", or "Send to the ScamSense team" on an email). You answer in the
+People can write to the ScamOwl team from the app (Settings → Talk to the ScamOwl team, Ask Mahi →
+Talk to a person, "I was scammed", or "Send to the ScamOwl team" on an email). You answer in the
 Owner page → **Cases**.
 
 After pasting a new version of `Code.gs` that has this:
 1. Pick **setupSupport** in the function menu → **Run** → allow Google Drive (it makes a private
-   "ScamSense Support Photos" folder and the Cases, Messages, and Quick replies tabs).
+   "ScamOwl Support Photos" folder and the Cases, Messages, and Quick replies tabs).
 2. Deploy a new version (below).
 
 Alerts to you: open the Owner page (on iPhone, the **SS Owner** home-screen app) → **Cases** →

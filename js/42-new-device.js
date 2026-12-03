@@ -1,5 +1,5 @@
 /*
- * ScamSense · Setting up a new device
+ * ScamOwl · Setting up a new device
  * The server remembers which of the person's own email accounts they connected (addresses only, never
  * any email) and a few settings. On a new phone or computer, Home says "Check your 2 email accounts on
  * this device", and one tap per account connects it, with that account already picked in Google's or
@@ -78,8 +78,8 @@ function showSetupDevice() {
     m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="sd-h"><section class="gate-body">
       <h1 id="sd-h">${tr("Your email on this device", "Su correo en este dispositivo")}</h1>
       <p class="about-lead">${tr(
-        "You use these email accounts with ScamSense on another device. Tap each one to check it here too.",
-        "Usa estas cuentas de correo con ScamSense en otro dispositivo. Toque cada una para revisarla aquí también."
+        "You use these email accounts with ScamOwl on another device. Tap each one to check it here too.",
+        "Usa estas cuentas de correo con ScamOwl en otro dispositivo. Toque cada una para revisarla aquí también."
       )}</p>
       ${msg ? `<p class="err">${esc(msg)}</p>` : ""}
       <div class="group sd-list">${

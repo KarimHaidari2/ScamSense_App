@@ -1,5 +1,5 @@
 /*
- * ScamSense · Navigation and start
+ * ScamOwl · Navigation and start
  * Moves between screens, the floating Ask Mahi button, and starts the app.
  */
 "use strict";

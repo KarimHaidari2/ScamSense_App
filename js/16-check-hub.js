@@ -1,7 +1,7 @@
 /*
- * ScamSense · Check something
+ * ScamOwl · Check something
  * One box for everything: paste or say a text, an email, a phone number, a website, or a wallet address.
- * ScamSense works out what it is and checks it the right way.
+ * ScamOwl works out what it is and checks it the right way.
  */
 "use strict";
 
@@ -155,7 +155,7 @@ function renderCheck() {
     .join("")}</div>
   ${k ? `<p class="kindhint">${k.at(4)}</p>` : ""}
   ${checkKind === "email" ? `<section class="sect"><h2 class="sect-h">${tr("Your email accounts", "Sus cuentas de correo")}</h2><div class="group">${emailAccountsHTML()}</div></section>` : ""}
-  ${checkKind === "text" ? `<button class="tile" data-go="share"><span class="tile-ic t-msg">${ic("msg")}</span><span class="tile-tx"><b>${tr("Send a text to ScamSense", "Enviar un texto a ScamSense")}</b><span>${tr("Check a suspicious text in 2 taps, on iPhone or Android.", "Revise un texto sospechoso en 2 toques, en iPhone o Android.")}</span></span>${ic("chev", "chev")}</button>` : ""}
+  ${checkKind === "text" ? `<button class="tile" data-go="share"><span class="tile-ic t-msg">${ic("msg")}</span><span class="tile-tx"><b>${tr("Send a text to ScamOwl", "Enviar un texto a ScamOwl")}</b><span>${tr("Check a suspicious text in 2 taps, on iPhone or Android.", "Revise un texto sospechoso en 2 toques, en iPhone o Android.")}</span></span>${ic("chev", "chev")}</button>` : ""}
   <section class="card checkbox">
     <label for="cx" class="sr">${tr("What do you want to check?", "¿Qué quiere revisar?")}</label>
     <textarea id="cx" dir="auto" placeholder="${esc(k ? k.at(5) : tr("Paste or type it here…", "Péguelo o escríbalo aquí…"))}">${esc(checkDraft)}</textarea>

@@ -1,5 +1,5 @@
 /*
- * ScamSense · Today screen
+ * ScamOwl · Today screen
  * The Today tab: summary card, the Your emails screen, and each email's details.
  */
 "use strict";
@@ -194,7 +194,7 @@ function explanation(it) {
   if (it.level === "safe") return it.local.trusted ? t("ex_trusted") : t("ex_none");
   return it.local.reasons[0] || t("ex_some");
 }
-/* Scam risk as a percentage, so people see how sure ScamSense is, not just a label.
+/* Scam risk as a percentage, so people see how sure ScamOwl is, not just a label.
    It always sits inside the label's own range (Scam 75–99%, Be careful 40–74%, Safe 1–25%):
    the AI's confidence places it within that range when the AI checked it; otherwise the rules' score does. */
 const RISK_BAND = { scam: [75, 99], warn: [40, 74], safe: [1, 25] };
@@ -233,7 +233,7 @@ function detailHTML(it) {
   else if (it.folder === "Trash") h += `<p class="small" style="margin:0">${t("in_trash")}</p>`;
   if (it.fromEmail)
     h += `<p class="small muted" style="margin:0">${t("from")} <b>${esc(it.fromEmail)}</b>${it.date ? ` · ${esc(fmtTime(it.date))}` : ""}</p>`;
-  h += `<div class="ai-box"><p class="label">${ai ? t("ai_expl") : t("ss_says")}</p><p dir="auto">${esc(explanation(it))}</p><p class="small muted">${tr(`Scam risk: ${riskPct(it)}%`, `Riesgo de estafa: ${riskPct(it)}%`)}${ai && ai.confidence != null ? ` · ${t("ai_conf", { n: esc(ai.confidence) })}` : ` · ${tr("from ScamSense's built-in checks", "según las revisiones de ScamSense")}`}</p></div>`;
+  h += `<div class="ai-box"><p class="label">${ai ? t("ai_expl") : t("ss_says")}</p><p dir="auto">${esc(explanation(it))}</p><p class="small muted">${tr(`Scam risk: ${riskPct(it)}%`, `Riesgo de estafa: ${riskPct(it)}%`)}${ai && ai.confidence != null ? ` · ${t("ai_conf", { n: esc(ai.confidence) })}` : ` · ${tr("from ScamOwl's built-in checks", "según las revisiones de ScamOwl")}`}</p></div>`;
   // AI warning signs first, then built-in ones the AI didn't already mention (same link or address).
   const quoted = r => ((r.match(/"([^"]+)"|\(([^)]+)\)/) || [])[1] || "").toLowerCase();
   const aiText = ((ai && ai.red_flags) || []).join(" ").toLowerCase();
@@ -264,7 +264,7 @@ function detailHTML(it) {
   if (it.level !== "safe" && it.source !== "paste")
     h += `<div class="row"><button class="btn ghost" data-real>${tr("This email is real", "Este correo es real")}</button><button class="btn ghost" data-askmahi>${tr("Ask Mahi about it", "Preguntarle a Mahi")}</button></div>`;
   if (it.source !== "paste" && serverOn())
-    h += `<div class="row"><button class="btn ghost" data-team>${ic("user")} ${tr("Send to the ScamSense team", "Enviar al equipo de ScamSense")}</button></div>`;
+    h += `<div class="row"><button class="btn ghost" data-team>${ic("user")} ${tr("Send to the ScamOwl team", "Enviar al equipo de ScamOwl")}</button></div>`;
   return h;
 }
 function speakItem(it) {

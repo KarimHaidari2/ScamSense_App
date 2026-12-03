@@ -1,6 +1,6 @@
 /*
- * ScamSense · Shield front door
- * Every request to the Mahi Server goes through ScamSense's own front door on Google App Engine
+ * ScamOwl · Shield front door
+ * Every request to the Mahi Server goes through ScamOwl's own front door on Google App Engine
  * (see door/server.js). The door adds where the visitor is (signed, so it can't be faked), stops
  * blocked connections and floods, and is the only way in: the server's real address is private
  * and known only to the door. If the door has a hiccup, the app quietly tries again.

@@ -1,17 +1,17 @@
-# ScamSense Daily Email Report
+# ScamOwl Daily Email Report
 
-Sends you a ScamSense safety report by email every morning, and blocks scam emails automatically.
+Sends you a ScamOwl safety report by email every morning, and blocks scam emails automatically.
 It runs inside your own Google account with Google Apps Script. No server, no cost.
 
 ## Set it up (about 5 minutes, one time)
 
-1. Go to https://script.google.com and click **New project**. Rename it **ScamSense Daily Report**.
+1. Go to https://script.google.com and click **New project**. Rename it **ScamOwl Daily Report**.
 2. Delete the sample code. Copy everything in `Code.gs` (this folder) and paste it in. Click **Save** (disk icon).
 3. Click **Project Settings** (gear). Check that the time zone is your time zone.
    Optional, for AI explanations: under **Script Properties** add `ANTHROPIC_API_KEY` with your sk-ant- key.
 4. Go back to **Editor**. In the function menu at the top choose **setup**, then click **Run**.
 5. Google asks for permission: **Review permissions** → pick your Gmail → **Advanced** →
-   **Go to ScamSense Daily Report (unsafe)** → **Allow**. ("Unsafe" only means Google hasn't reviewed your own script.)
+   **Go to ScamOwl Daily Report (unsafe)** → **Allow**. ("Unsafe" only means Google hasn't reviewed your own script.)
 6. Check your inbox. The first report arrives in about a minute, then every day at 8 AM.
 
 ## Automatic blocking
@@ -28,7 +28,7 @@ If a real email gets blocked, open Spam in Gmail and tap **Not spam**.
 - Test anytime: run **sendReportNow**.
 - Stop the daily report: run **stopDailyReport**.
 - Stop blocking (keep the report): run **stopBlocking**. Or set `BLOCK_SCAMS: false` and run **setup** again.
-- Remove access completely: myaccount.google.com/permissions → ScamSense Daily Report → Remove access.
+- Remove access completely: myaccount.google.com/permissions → ScamOwl Daily Report → Remove access.
 
 ## Privacy
 

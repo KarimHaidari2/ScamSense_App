@@ -1,5 +1,5 @@
 /*
- * ScamSense · Lessons
+ * ScamOwl · Lessons
  * Short scam lessons, each with one quiz question.
  */
 "use strict";
