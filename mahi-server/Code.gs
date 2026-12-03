@@ -1885,13 +1885,13 @@ function teamJoin(m, code, who) {
 
 // One person's daily report, right now (used by the Owner dashboard).
 function sendReportTo(u) {
-  const ids = devicesOf(u);
   const since = Date.now() - 864e5;
-  const mine = sheet("Activity")
+  const act = sheet("Activity")
     .getDataRange()
     .getValues()
     .slice(1)
-    .filter(r => new Date(r[0]).getTime() >= since && ids.indexOf(r[1]) >= 0);
+    .filter(r => new Date(r[0]).getTime() >= since);
+  const mine = reportRowsFor(u, act);
   MailApp.sendEmail({
     replyTo: OWNER.EMAIL,
     to: u.Email,
@@ -1917,7 +1917,7 @@ function sendAllReports() {
     const u = {};
     head.forEach((c, i) => (u[c] = v[i]));
     if (!u.Email || u["Email verified"] !== "yes" || u["Daily report"] === "off" || isYes(u.Blocked)) return;
-    const mine = act.filter(r => r[1] === u["User ID"]);
+    const mine = reportRowsFor(u, act);
     try {
       MailApp.sendEmail({
         replyTo: OWNER.EMAIL,
@@ -1929,6 +1929,21 @@ function sendAllReports() {
       });
     } catch (e) {}
   });
+}
+/* What goes in one person's report: everything from any of their devices, plus scans of THEIR OWN inbox
+   that were done from someone else's ScamSense (for example a family member who added their Gmail).
+   Only the counts for their own email address, never anything about the other person. */
+function reportRowsFor(u, act) {
+  const ids = devicesOf(u);
+  const me = String(u.Email || "").toLowerCase();
+  const own = act.filter(r => ids.indexOf(r[1]) >= 0);
+  // If their own app already checked that inbox, don't count the same emails twice.
+  if (!me || own.some(r => r[3] === "Scanned email" && String(r[7] || "").toLowerCase() === me)) return own;
+  return own.concat(
+    act.filter(
+      r => ids.indexOf(r[1]) < 0 && r[3] === "Scanned email" && String(r[7] || "").toLowerCase() === me
+    )
+  );
 }
 // For testing: sends the report to every user now.
 function sendReportsNow() {
