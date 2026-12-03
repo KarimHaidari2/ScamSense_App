@@ -30,7 +30,7 @@ final class CallDirectoryHandler: CXCallDirectoryProvider {
             let kind = x["k"] as? String ?? "Scam call"
             out[n] = "Scam Likely - ScamOwl (\(kind))"
         }
-        return out.keys.sorted().map { ($0, out[$0]!) }
+        return out.keys.sorted().map { (number: $0, label: out[$0]!) }
     }
 }
 
