@@ -35,7 +35,7 @@ Keep the signing key file safe and private (never on GitHub).
 
 ## iPhone: build and install (Mac)
 
-1. Install **Xcode** (App Store) and **Node.js** (nodejs.org, LTS).
+1. Install **Xcode** (App Store, with the iOS platform) and **Node.js** (nodejs.org, LTS). The app needs iOS 15 or newer.
 2. `cd mobile && npm install && npx cap sync ios && npx cap open ios`
 3. Xcode → **App** target → Signing & Capabilities → Team: your Apple account.
    Check that **App Groups** shows `group.app.scamowl` (add it with + Capability if not).
