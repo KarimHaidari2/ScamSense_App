@@ -168,6 +168,7 @@ function homeHTML(rep) {
     <h1>${esc(homeHeadline(rep))}</h1>
     ${homeStatus(rep)}
     ${typeof scamWeatherHTML === "function" ? scamWeatherHTML() : ""}
+    ${typeof phoneProtectHTML === "function" ? phoneProtectHTML() : ""}
     ${typeof newsStripHTML === "function" ? newsStripHTML() : ""}
   </section>
 
@@ -199,6 +200,7 @@ function homeHTML(rep) {
 function bindHome() {
   useHero(true);
   if (typeof bindScamWeather === "function") bindScamWeather();
+  if (typeof bindPhoneProtect === "function") bindPhoneProtect();
   bindGo();
   if (typeof bindWaitingBoxes === "function") bindWaitingBoxes(view);
   const box = document.getElementById("hbox");

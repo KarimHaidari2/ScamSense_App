@@ -1,0 +1,17 @@
+{
+  "appId": "app.scamowl",
+  "appName": "ScamOwl",
+  "webDir": "www",
+  "server": {
+    "url": "https://scamowl.app/",
+    "allowNavigation": ["scamowl.app", "*.scamowl.app"],
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

@@ -1,0 +1,54 @@
+import Foundation
+import JavaScriptCore
+
+/// Runs ScamOwl's scam rules on the phone (the same rules as the ScamOwl app), with no internet.
+/// Used by the text filter and the Share extension. The text never leaves the phone.
+enum ScamOwlCheck {
+    struct Result {
+        let level: String       // "scam", "warn" or "safe"
+        let score: Int
+        let reasons: [String]
+        /// Goes to the Junk folder: clear scams, and strong warning signs (score 7+).
+        var isJunk: Bool { level == "scam" || score >= 7 }
+    }
+
+    private static let context: JSContext? = {
+        guard let url = Bundle.main.url(forResource: "scamowl-rules", withExtension: "js"),
+              let code = try? String(contentsOf: url, encoding: .utf8),
+              let ctx = JSContext() else { return nil }
+        ctx.evaluateScript(code)
+        return ctx
+    }()
+
+    static func check(sender: String, text: String) -> Result {
+        guard let ctx = context,
+              let fn = ctx.objectForKeyedSubscript("scamowlCheck"),
+              let json = fn.call(withArguments: [sender, text])?.toString(),
+              let data = json.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return Result(level: "safe", score: 0, reasons: []) }
+        return Result(
+            level: obj["level"] as? String ?? "safe",
+            score: obj["score"] as? Int ?? 0,
+            reasons: obj["reasons"] as? [String] ?? []
+        )
+    }
+}
+
+/// The scam-number list, shared between the app and the Call Directory extension (App Group).
+enum ScamOwlShared {
+    static let group = "group.app.scamowl"
+    static let server = URL(string: "https://scamsense-514006.appspot.com/")!  // ScamOwl's front door
+
+    static var folder: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+    }
+    static var listFile: URL? { folder?.appendingPathComponent("scam-numbers.json") }
+    static var defaults: UserDefaults? { UserDefaults(suiteName: group) }
+
+    /// true = block calls from listed numbers; false = only label them "Scam Likely - ScamOwl".
+    static var block: Bool {
+        get { defaults?.bool(forKey: "block") ?? false }
+        set { defaults?.set(newValue, forKey: "block") }
+    }
+}
