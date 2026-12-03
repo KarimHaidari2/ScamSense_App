@@ -1436,7 +1436,8 @@ function shieldMapHTML(s, canAct) {
   const seen = {};
   mapGroups = [];
   (s.events || [])
-    .filter(e => e.map && e.map.ll && Date.parse(e.t) > since)
+    // Only attacks, wrong tries and tests. Team actions (like "Unblocked by the team") are not attacks.
+    .filter(e => e.map && e.map.ll && Date.parse(e.t) > since && e.level !== "info")
     .forEach(e => {
       const k = e.map.w + "|" + (e.level === "test" ? "test" : "real");
       if (!(k in seen)) seen[k] = mapGroups.push({ place: e.map.w, ll: e.map.ll, events: [] }) - 1;
@@ -1450,6 +1451,8 @@ function shieldMapHTML(s, canAct) {
         : g.events.some(e => e.level === "medium")
           ? "med"
           : "low";
+  // Tests are drawn first, so a real attack from the same city is drawn on top and never hidden.
+  mapGroups.sort((a, b) => (a.events[0].level === "test" ? 0 : 1) - (b.events[0].level === "test" ? 0 : 1));
   const inner = attackMapInner(
     mapGroups.map(g => ({
       place: g.place,

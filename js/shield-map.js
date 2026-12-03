@@ -72,8 +72,13 @@ function attackMapInner(groups, opts) {
     }
     return 3.5;
   };
-  const dots = groups
-    .map((g, i) => {
+  // Tests are drawn first, so a real attack from the same city sits on top and is never hidden.
+  const order = groups
+    .map((g, i) => i)
+    .sort((a, b) => (groups[a].level === "test" ? 0 : 1) - (groups[b].level === "test" ? 0 : 1));
+  const dots = order
+    .map(i => {
+      const g = groups[i];
       const [x, y] = mapXY(g.ll);
       const city = String(g.place || "").split(",")[0];
       const right = x < 880;
