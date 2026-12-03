@@ -16,6 +16,7 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		14E8BB5E965D4FA0B332DCB3 /* ScamOwlProtectPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 485EB5F22A104B2F914A2575 /* ScamOwlProtectPlugin.swift */; };
+		5CE0DE1A7B2C4D3E8F901A01 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CE0DE1A7B2C4D3E8F901A02 /* SceneDelegate.swift */; };
 		9A325777203749AAB6A47147 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFD8885D8C4143D49FF951C1 /* MainViewController.swift */; };
 		79BC28EED34C4A3992C2A48B /* ScamOwlCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8D5384A2D448AABE805055 /* ScamOwlCheck.swift */; };
 /* End PBXBuildFile section */
@@ -32,6 +33,7 @@
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		485EB5F22A104B2F914A2575 /* ScamOwlProtectPlugin.swift */ = {isa = PBXFileReference; name = "ScamOwlProtectPlugin.swift"; path = "ScamOwlProtectPlugin.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; explicitFileType = undefined; includeInIndex = 0; };
+		5CE0DE1A7B2C4D3E8F901A02 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		BFD8885D8C4143D49FF951C1 /* MainViewController.swift */ = {isa = PBXFileReference; name = "MainViewController.swift"; path = "MainViewController.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; explicitFileType = undefined; includeInIndex = 0; };
 		5D8D5384A2D448AABE805055 /* ScamOwlCheck.swift */ = {isa = PBXFileReference; name = "ScamOwlCheck.swift"; path = "../../ScamOwlShared/ScamOwlCheck.swift"; sourceTree = "<group>"; fileEncoding = 4; lastKnownFileType = sourcecode.swift; explicitFileType = undefined; includeInIndex = 0; };
 /* End PBXFileReference section */
@@ -77,6 +79,7 @@
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 				485EB5F22A104B2F914A2575 /* ScamOwlProtectPlugin.swift */,
+				5CE0DE1A7B2C4D3E8F901A02 /* SceneDelegate.swift */,
 				BFD8885D8C4143D49FF951C1 /* MainViewController.swift */,
 				5D8D5384A2D448AABE805055 /* ScamOwlCheck.swift */,
 			);
@@ -166,6 +169,7 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				14E8BB5E965D4FA0B332DCB3 /* ScamOwlProtectPlugin.swift in Sources */,
+				5CE0DE1A7B2C4D3E8F901A01 /* SceneDelegate.swift in Sources */,
 				9A325777203749AAB6A47147 /* MainViewController.swift in Sources */,
 				79BC28EED34C4A3992C2A48B /* ScamOwlCheck.swift in Sources */,
 			);
