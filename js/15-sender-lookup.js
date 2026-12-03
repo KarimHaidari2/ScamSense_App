@@ -193,6 +193,52 @@ const REPORTED = {
   2135550199: 64,
   8885550199: 41
 };
+/* The real scam-number list from the ScamOwl server: numbers 2 or more people reported.
+   Refreshed every 6 hours; the phone apps use the same list to block or label calls. */
+function reportedCount(d10) {
+  const list = S.get("numlist", null);
+  return (list && list.m && list.m[d10]) || 0;
+}
+function loadNumberList() {
+  const have = S.get("numlist", null);
+  if (have && Date.now() - have.at < 6 * 36e5) return;
+  if (typeof serverPost !== "function") return;
+  serverPost({ mode: "numbers" })
+    .then(j => {
+      if (!j || !Array.isArray(j.numbers)) return;
+      const m = {};
+      j.numbers.forEach(x => {
+        const n = String(x.n || "");
+        if (n.startsWith("+1")) m[n.slice(2)] = x.c || 2;
+      });
+      S.set("numlist", { at: Date.now(), m });
+    })
+    .catch(() => {});
+}
+setTimeout(loadNumberList, 4000);
+/* "Report this number": adds it to the ScamOwl list (it shows once 2 different people report it). */
+document.addEventListener("click", async e => {
+  const b = e.target.closest && e.target.closest("[data-report-num]");
+  if (!b) return;
+  b.disabled = true;
+  try {
+    const j = await serverPost({ mode: "report_number", number: b.dataset.reportNum, kind: "Scam call" });
+    if (j && j.error) throw new Error(j.error);
+    b.textContent = tr("Reported. Thank you!", "Reportado. ¡Gracias!");
+    toast(
+      tr(
+        "Thank you! Once another person reports it too, ScamOwl warns everyone about this number.",
+        "¡Gracias! Cuando otra persona también lo reporte, ScamOwl avisará a todos sobre este número."
+      )
+    );
+  } catch (x) {
+    b.disabled = false;
+    toast(
+      (x && x.message) ||
+        tr("Couldn't send the report. Try again.", "No se pudo enviar el reporte. Intente de nuevo.")
+    );
+  }
+});
 function numberInfo(raw) {
   const s = String(raw || "").trim();
   if (!s) return null;
@@ -230,8 +276,8 @@ function numberInfo(raw) {
     e = d.slice(3, 6),
     l = d.slice(6),
     pretty = `(${a}) ${e}-${l}`;
-  const out = { number: pretty, lines: [] };
-  const rep = REPORTED[d];
+  const out = { number: pretty, digits: d, lines: [] };
+  const rep = REPORTED[d] || reportedCount(d);
   if (/^[01]/.test(a) || /^[01]/.test(e))
     return {
       number: pretty,
@@ -253,7 +299,7 @@ function numberInfo(raw) {
         "La gente reportó este número por llamadas o textos de estafa. No conteste, no devuelva la llamada ni responda."
       )
     );
-    out.sample = true;
+    out.sample = !!REPORTED[d];
   }
   if (CARIBBEAN[a]) {
     out.level = "scam";
@@ -307,5 +353,9 @@ function intelHTML(info, kind) {
       : tr("About this number", "Sobre este número");
   return `<div class="intel lv-${info.level}"><div class="intel-h">${ic(icon)}<span>${label}${info.number ? ` · <span class="mono">${esc(info.number)}</span>` : ""}</span></div>
     <p class="intel-t">${esc(info.title)}</p>${info.lines.length ? `<ul>${info.lines.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-    ${kind === "phone" ? `<p class="intel-foot">${info.sample ? tr("Reports shown are sample data in this prototype. ", "Los reportes son datos de ejemplo en este prototipo. ") : ""}${tr("Coming with the ScamOwl server: checking if a number is an internet or free-app number (often used for fake numbers).", "Próximamente con el servidor: saber si un número es de internet o de una app gratuita (muy usados para números falsos).")}</p>` : ""}</div>`;
+    ${
+      kind === "phone"
+        ? `${info.digits ? `<button class="btn ghost" type="button" data-report-num="${esc(info.digits)}">${tr("Report this number as a scam", "Reportar este número como estafa")}</button>` : ""}<p class="intel-foot">${info.sample ? tr("Reports shown are sample data in this prototype. ", "Los reportes son datos de ejemplo en este prototipo. ") : ""}${tr("Reports come from ScamOwl users. A number is listed once 2 different people report it.", "Los reportes vienen de usuarios de ScamOwl. Un número aparece cuando 2 personas distintas lo reportan.")}</p>`
+        : ""
+    }</div>`;
 }

@@ -72,7 +72,7 @@ function doPost(e) {
     if (req.mode === "live") return json(shieldLive()); // the public Shield Live page
     if (req.mode === "weather") return json(scamWeather(cleanText(req.state, 4), cleanText(req.country, 60))); // Scam Weather (public)
     // A device that signed out (or whose 60 days ran out) must sign in again before using the account.
-    if (/^(events|support|email_me)$/.test(req.mode) && okUid(req.uid) && sessionState(req.uid) === false) {
+    if (/^(events|support|email_me|report_number)$/.test(req.mode) && okUid(req.uid) && sessionState(req.uid) === false) {
       shieldForged(req.mode);
       return json({ error: "Please sign in again.", signin: true });
     }
@@ -83,6 +83,8 @@ function doPost(e) {
     if (req.mode === "email_me") return json(emailMe(req));
     if (req.mode === "breach") return json(breachCheck(req));
     if (req.mode === "exposure") return json(exposureScan(req));
+    if (req.mode === "numbers") return json(scamNumbers()); // the phone apps' scam-call list (public)
+    if (req.mode === "report_number") return json(reportNumber(req)); // a person reports a scam caller or texter
     if (req.mode === "phone_start") return json(phoneStart(req));
     if (req.mode === "phone_confirm") return json(phoneConfirm(req));
     if (req.mode === "owner") return json(ownerApi(req));
@@ -6834,6 +6836,98 @@ function shieldLiveData(owner) {
     try {
       out.radar = radarPublic();
     } catch (e) {}
+  return out;
+}
+
+/* ========================================================================
+   22. PHONE APPS: the scam-call list
+   The ScamOwl phone apps block or label scam calls from a list kept here (iPhone: Call Directory,
+   Android: Call Screening). People report numbers from the app; a number goes on the list once 2 different
+   people reported it (so one person can't get an innocent number blocked), or when the owner marks it
+   "verified" in the "Scam numbers" tab. "cleared" takes a number off for good.
+   Texts are checked on the phone itself, by the same scam rules as the app: ScamOwl never sees anyone's texts.
+   ======================================================================== */
+const NUMBERS = {
+  COLS: ["Number", "Reports", "Kind", "First reported", "Last reported", "Status"],
+  MIN_REPORTS: 2,
+  MAX_LIST: 20000,
+  KINDS: ["Scam call", "Scam text", "Robocall", "Fake bank", "Fake government", "Tech support", "Prize or lottery", "Romance or friend", "Other"]
+};
+function numbersSheet() {
+  const db = getDb();
+  let sh = db.getSheetByName("Scam numbers");
+  if (!sh) {
+    sh = db.insertSheet("Scam numbers");
+    sh.appendRow(NUMBERS.COLS);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+/* E.164 phone number (+15551234567), US by default. Short codes and odd formats are refused. */
+function e164(v) {
+  const raw = String(v || "").trim();
+  let d = raw.replace(/\D/g, "");
+  if (!raw.startsWith("+")) {
+    if (d.length === 10) d = "1" + d;
+    if (!(d.length === 11 && d[0] === "1")) return "";
+  }
+  if (d.length < 8 || d.length > 15) return "";
+  if (d[0] === "1" && !/^1[2-9]\d{2}[2-9]\d{6}$/.test(d)) return "";
+  return "+" + d;
+}
+function reportNumber(req) {
+  if (!okUid(req.uid) || !findUser(req.uid)) return { error: "Please sign in to report a number." };
+  const num = e164(req.number);
+  if (!num) return { error: "Please type the full phone number, with the area code." };
+  if (!takeQuota("rnum:" + req.uid, 20)) return { error: "That's 20 reports today, thank you! Please try again tomorrow." };
+  const kind = NUMBERS.KINDS.indexOf(String(req.kind || "")) >= 0 ? String(req.kind) : "Scam call";
+  const props = PropertiesService.getScriptProperties();
+  const once = "rnu:" + sha(req.uid + "|" + num).slice(0, 24);
+  if (props.getProperty(once)) return { ok: true, already: true, number: num };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = numbersSheet();
+    const last = sh.getLastRow();
+    const nums = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(r => String(r[0]).replace(/^'/, "")) : [];
+    const i = nums.indexOf(num);
+    const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+    if (i < 0) sh.appendRow(safeRow(["'" + num, 1, kind, now, now, ""]));
+    else {
+      const row = i + 2;
+      const n = +sh.getRange(row, 2).getValue() || 0;
+      sh.getRange(row, 2, 1, 4).setValues([[n + 1, kind, sh.getRange(row, 4).getValue(), now]]);
+    }
+    props.setProperty(once, "1");
+    CacheService.getScriptCache().remove("numbers:list");
+  } finally {
+    lock.releaseLock();
+  }
+  bump("Number reports");
+  return { ok: true, number: num };
+}
+/* The public list: numbers 2+ people reported (or the owner verified), newest first. */
+function scamNumbers() {
+  const c = CacheService.getScriptCache();
+  const hit = c.get("numbers:list");
+  if (hit) return JSON.parse(hit);
+  const out = { ok: true, v: Math.floor(Date.now() / 36e5), numbers: [] };
+  try {
+    const sh = getDb().getSheetByName("Scam numbers");
+    if (sh && sh.getLastRow() > 1) {
+      out.numbers = sh
+        .getRange(2, 1, sh.getLastRow() - 1, NUMBERS.COLS.length)
+        .getValues()
+        .map(r => ({ n: String(r[0]).replace(/^'/, ""), c: +r[1] || 0, k: String(r[2] || "Scam call"), t: String(r[4]), s: String(r[5] || "").toLowerCase() }))
+        .filter(x => /^\+\d{8,15}$/.test(x.n) && x.s !== "cleared" && (x.c >= NUMBERS.MIN_REPORTS || x.s === "verified"))
+        .sort((a, b) => (a.t < b.t ? 1 : -1))
+        .slice(0, NUMBERS.MAX_LIST)
+        .map(x => ({ n: x.n, k: x.k, c: x.c }));
+    }
+  } catch (e) {}
+  try {
+    c.put("numbers:list", JSON.stringify(out), 3600);
+  } catch (e) {} // too big for the cache: it's simply read again next time
   return out;
 }
 
