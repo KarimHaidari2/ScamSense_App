@@ -217,7 +217,7 @@ function usMapInner(states, opts) {
     .map(s => {
       const [x, y] = US_MAP[s.st].c;
       const r = 9 + 9 * Math.sqrt(s.n / max);
-      return `<g class="badge wx-${s.weather || "clear"}" data-st="${s.st}"><circle cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text x="${x}" y="${y + 4}">${s.n}</text></g>`;
+      return `<g class="badge wx-${s.weather || "clear"}${s.pulse ? " pulse" : ""}" data-st="${s.st}">${s.pulse ? `<circle class="ring" cx="${x}" cy="${y}" r="${r.toFixed(1)}"/>` : ""}<circle cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text x="${x}" y="${y + 4}">${opts.fmt ? opts.fmt(s.n) : s.n}</text></g>`;
     })
     .join("");
   return `<g class="states">${shapes}</g><g class="badges">${badges}</g>`;

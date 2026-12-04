@@ -639,6 +639,7 @@ function route() {
       log: logTab,
       security: securityTab,
       live: liveTab,
+      radar: radarTab,
       team: teamTab
     })[tab] || overview
   )(decodeURIComponent(arg || ""));
@@ -1333,6 +1334,285 @@ function startSecPoll() {
     } catch (e) {}
   }, 5000);
 }
+/* ----- Scam Radar: a live view of scams hitting people. ScamOwl's own catches (emails, texts, calls,
+   links) and, for calls, the whole US from the FTC's public complaints. Never anyone's messages. ----- */
+let rad = null; // the newest Scam Radar data
+let radSrc = "mine"; // map: "mine" (ScamOwl users) or "us" (the whole US, FTC)
+let numSrc = "mine"; // numbers list: "mine" or "ftc"
+let radTimer = 0;
+const onRadar = () => (location.hash.slice(1) || "") === "radar";
+const compact = n =>
+  n >= 1e6
+    ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M"
+    : n >= 1e4
+      ? Math.round(n / 1e3) + "k"
+      : n >= 1e3
+        ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "k"
+        : String(n);
+const pct = (n, b) => (b ? Math.round(((n - b) / b) * 100) : null);
+const trendChip = (n, b) => {
+  const p = pct(n, b);
+  if (p === null) return n ? `<span class="tr tr-new">new</span>` : "";
+  if (p >= 10) return `<span class="tr tr-up">↑ ${p}%</span>`;
+  if (p <= -10) return `<span class="tr tr-down">↓ ${-p}%</span>`;
+  return `<span class="tr tr-same">same</span>`;
+};
+const fmtPhone = n => {
+  const m = String(n || "").match(/^\+1(\d{3})(\d{3})(\d{4})$/);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : n;
+};
+const KIND_ICON = [
+  [/toll|delivery|package/i, "📦"],
+  [/bank|account|card/i, "🏦"],
+  [/prize|lottery|sweep/i, "🎁"],
+  [/tech|computer|support/i, "💻"],
+  [/government|irs|social security|imperson/i, "🏛️"],
+  [/family|grand|emergency/i, "👪"],
+  [/romance|love/i, "💔"],
+  [/crypto|invest/i, "📈"],
+  [/debt|loan|credit/i, "💳"],
+  [/medical|insurance|health/i, "🩺"],
+  [/warranty/i, "🚗"],
+  [/solar|home/i, "🏠"],
+  [/charit/i, "🎗️"]
+];
+const kindIcon = k => (KIND_ICON.find(([re]) => re.test(k || "")) || [0, "⚠️"])[1];
+/* Shade states by how many scams, compared with the busiest state. */
+const shadeStates = list => {
+  const max = Math.max(1, ...list.map(s => s.n));
+  return list.map(s =>
+    Object.assign({}, s, {
+      weather: s.weather || (s.n >= max * 0.5 ? "storm" : s.n >= max * 0.15 ? "watch" : "clear")
+    })
+  );
+};
+function radarPageHTML(r) {
+  const m = r.mine || { week: 0, lastWeek: 0, people: 0, kinds: [], states: [], feed: [], channels: {} };
+  const f = r.ftc || {
+    connected: false,
+    today: 0,
+    week: 0,
+    lastWeek: 0,
+    days: [],
+    states: [],
+    kinds: [],
+    numbers: [],
+    feed: []
+  };
+  const useUS = radSrc === "us";
+  const states = shadeStates(useUS ? f.states : m.states);
+  // the newest state in the feed pulses on the map
+  const newest = useUS ? (f.feed[0] || {}).st : (m.feed[0] || {}).st;
+  states.forEach(s => (s.pulse = !!newest && s.st === String(newest).toUpperCase()));
+  const hot = states.slice(0, 6);
+  const hotMax = Math.max(1, ...hot.map(s => s.n));
+  const ch = m.channels || {};
+  const chTotal = Math.max(
+    1,
+    Object.values(ch).reduce((a, b) => a + b, 0)
+  );
+  const CH = [
+    ["email", "📧", "Email"],
+    ["text", "💬", "Text"],
+    ["call", "📞", "Call"],
+    ["web", "🌐", "Link or website"]
+  ];
+  const kinds = (useUS ? f.kinds : m.kinds).map(k => ({
+    name: capFirst(k.name || k.k),
+    n: k.n,
+    before: k.before
+  }));
+  const kMax = Math.max(1, ...kinds.map(k => k.n));
+  const spikes = []
+    .concat(m.kinds.map(k => ({ name: capFirst(k.name || k.k), n: k.n, before: k.before, src: "ScamOwl" })))
+    .concat(f.kinds.map(k => ({ name: capFirst(k.name), n: k.n, before: k.before, src: "US calls" })))
+    .filter(k => k.before && k.n >= 3 && pct(k.n, k.before) >= 50)
+    .sort((a, b) => pct(b.n, b.before) - pct(a.n, a.before))
+    .slice(0, 4);
+  const feed = []
+    .concat(
+      m.feed.map(x => ({
+        t: x.t,
+        icon: CH_ICON[x.ch] || "⚠️",
+        what: capFirst(x.kindName),
+        where: x.name || "United States",
+        src: x.src === "automatic" ? "caught automatically" : "checked in the app"
+      }))
+    )
+    .concat(
+      f.feed.map(x => ({
+        t: x.t,
+        icon: "📞",
+        what: capFirst(x.kind) + " call",
+        where: (US_MAP[String(x.st || "").toUpperCase()] || {}).n || "United States",
+        src: "reported to the FTC" + (x.robo ? " · robocall" : "")
+      }))
+    )
+    .sort((a, b) => Date.parse(b.t) - Date.parse(a.t))
+    .slice(0, 14);
+  const days = f.days && f.days.some(Boolean) ? f.days : null;
+  const dMax = Math.max(1, ...(days || [1]));
+  const dayName = i =>
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][(new Date().getDay() - (6 - i) + 7) % 7];
+  const nums = numSrc === "ftc" ? f.numbers : r.reported || [];
+  return `<div class="rad">
+  <div class="rad-top"><h1>Scam Radar</h1><span class="rad-live"><i></i>Live</span><span class="muted small" id="rad-age">Updated ${esc(when(r.at))}</span></div>
+  <p class="muted">Where scams are hitting people right now, and what kind. ScamOwl's catches for its users, plus scam calls Americans report to the FTC. Only the kind of scam and the state are used, never anyone's messages or numbers.</p>
+  <section class="rad-hero">
+    <div class="rad-kpis">
+      <div class="kpi"><span class="kpi-ic">🛡️</span><b>${compact(m.week)}</b><span>Scams ScamOwl caught this week</span>${trendChip(m.week, m.lastWeek)}</div>
+      <div class="kpi"><span class="kpi-ic">👥</span><b>${compact(m.people)}</b><span>People protected this week</span></div>
+      <div class="kpi"><span class="kpi-ic">📞</span><b>${f.connected ? compact(f.today) : "—"}</b><span>Scam calls reported in the US today</span>${f.connected ? trendChip(f.week, f.lastWeek) : `<span class="tr tr-same">not connected</span>`}</div>
+      <div class="kpi"><span class="kpi-ic">📵</span><b>${compact(r.listSize || 0)}</b><span>Scam numbers on every ScamOwl phone</span></div>
+    </div>
+    <div class="rad-mapbar">
+      <div class="seg dark" role="group" aria-label="Map shows"><button data-rsrc="mine" aria-pressed="${!useUS}">ScamOwl users</button><button data-rsrc="us" aria-pressed="${useUS}">Whole US · scam calls</button></div>
+      <span class="small rad-key"><span class="k wx-k-storm"></span>Most <span class="k wx-k-watch"></span>Some <span class="k wx-k-clear"></span>Few</span>
+    </div>
+    <div class="rad-main">
+      <div class="usmap-wrap"><div class="usmap rad-map"><svg viewBox="0 0 975 610" aria-label="${useUS ? "Scam calls reported to the FTC this week, by state" : "Scams ScamOwl caught this week, by state"}">${usMapInner(states, { clickable: true, fmt: compact })}</svg></div><div class="mpop" id="radpop" hidden role="dialog" aria-label="State details"></div>${
+        useUS && !f.connected
+          ? `<div class="rad-empty"><b>Connect the FTC data</b><span>See scam calls across the whole US. It's free, below.</span></div>`
+          : !states.length
+            ? `<div class="rad-empty"><b>Nothing yet this week</b><span>${useUS ? "The first FTC complaints arrive within the hour." : "When ScamOwl catches a scam, its state lights up here."}</span></div>`
+            : ""
+      }</div>
+      <div class="rad-side">
+        <h3>Hottest states</h3>${
+          hot.length
+            ? `<ol class="hot">${hot.map(s => `<li data-st="${esc(s.st)}"><span class="hot-n">${esc(s.name)}</span><span class="hot-bar"><i class="wx-${s.weather}" data-w="${Math.round((s.n / hotMax) * 100)}"></i></span><b>${compact(s.n)}</b></li>`).join("")}</ol>`
+            : `<p class="muted small">None yet.</p>`
+        }
+        ${
+          days
+            ? `<h3>US scam calls, last 7 days</h3><div class="spark">${days.map((n, i) => `<span title="${n} on ${dayName(i)}"><i data-h="${Math.round((n / dMax) * 100)}"></i><small>${dayName(i)}</small></span>`).join("")}</div>`
+            : ""
+        }
+      </div>
+    </div>
+  </section>
+  ${
+    spikes.length
+      ? `<section class="card rad-spikes"><h2>🚨 Spiking right now</h2><div class="spike-row">${spikes.map(k => `<div class="spike"><span class="sp-ic">${kindIcon(k.name)}</span><b>${esc(k.name)}</b><span class="tr tr-up">↑ ${pct(k.n, k.before)}%</span><small>${compact(k.n)} this week, ${compact(k.before)} the week before · ${esc(k.src)}</small></div>`).join("")}</div></section>`
+      : ""
+  }
+  <div class="rad-grid">
+    <section class="card"><h2>Live feed</h2>${
+      feed.length
+        ? `<ul class="rad-feed">${feed.map((x, i) => `<li class="${i === 0 ? "newest" : ""}"><span class="rf-ic">${x.icon}</span><span class="rf-main"><b>${esc(x.what)}</b><small>${esc(x.where)} · ${esc(x.src)}</small></span><time>${esc(ago(x.t))}</time></li>`).join("")}</ul>`
+        : `<p class="muted">Nothing yet. Scams appear here the moment they're caught.</p>`
+    }</section>
+    <section class="card"><h2>Top scams this week</h2><p class="muted small">${useUS ? "Scam calls in the whole US (FTC)" : "Caught by ScamOwl for its users"} · switch with the map buttons</p>${
+      kinds.length
+        ? `<ul class="kbars">${kinds
+            .slice(0, 8)
+            .map(
+              k =>
+                `<li><span class="kb-ic">${kindIcon(k.name)}</span><span class="kb-main"><span class="kb-top"><b>${esc(k.name)}</b><span>${compact(k.n)} ${trendChip(k.n, k.before)}</span></span><span class="kb-bar"><i data-w="${Math.round((k.n / kMax) * 100)}"></i></span></span></li>`
+            )
+            .join("")}</ul>`
+        : `<p class="muted">None yet this week.</p>`
+    }</section>
+    <section class="card"><h2>How scams reach people</h2><p class="muted small">What ScamOwl caught this week, by where it came from</p><ul class="chbars">${CH.map(
+      ([k, ic, label]) => {
+        const n = ch[k] || (k === "web" ? ch.link || 0 : 0);
+        return `<li><span>${ic} ${label}</span><span class="kb-bar"><i class="ch-${k}" data-w="${Math.round((n / chTotal) * 100)}"></i></span><b>${n}</b></li>`;
+      }
+    ).join("")}</ul></section>
+    <section class="card"><h2>Scam numbers</h2>
+      <div class="seg" role="group" aria-label="Numbers from"><button data-nsrc="mine" aria-pressed="${numSrc !== "ftc"}">Reported by ScamOwl users</button><button data-nsrc="ftc" aria-pressed="${numSrc === "ftc"}">Reported to the FTC</button></div>${
+        nums.length
+          ? `<table class="numtab"><thead><tr><th>Number</th><th>Reports</th><th>Kind</th><th>Last</th></tr></thead><tbody>${nums.map(x => `<tr><td class="num">${esc(fmtPhone(x.n))}</td><td><b>${x.c}</b></td><td>${esc(capFirst(x.kind || ""))}</td><td>${esc(ago(x.last))}</td></tr>`).join("")}</tbody></table><p class="muted small">Numbers reported by 2+ ScamOwl users, or ${5}+ times to the FTC, are labeled “Scam Likely - ScamOwl” on every ScamOwl phone. Scammers often fake (spoof) numbers, so a number can belong to an innocent person: phones warn, they don't block, unless the person chose Block.</p>`
+          : `<p class="muted">${numSrc === "ftc" ? (f.connected ? "No numbers yet." : "Connect the FTC data to see them.") : "No numbers reported yet. People report them with “Report this number as a scam” after checking a number."}</p>`
+      }</section>
+  </div>
+  ${
+    f.connected
+      ? ""
+      : `<section class="card rad-connect"><h2>📡 Turn on scam calls for the whole US (free, 2 minutes)</h2><ol><li>Go to <a href="https://api.data.gov/signup/" target="_blank" rel="noopener">api.data.gov/signup</a>, enter your name and email, and copy the key they email you.</li><li>Apps Script (Mahi Server) → <b>Project Settings</b> → <b>Script Properties</b> → <b>Add</b>: name <code>FTC_API_KEY</code>, value: your key. Never paste it anywhere else.</li><li>Come back here and press Refresh. ScamOwl starts reading the FTC every hour by itself.</li></ol></section>`
+  }
+</div>`;
+}
+function drawRadar() {
+  if (!rad) return;
+  const y = scrollY;
+  main.innerHTML = radarPageHTML(rad);
+  // bar widths and heights (set here: the page's security policy blocks inline styles)
+  main.querySelectorAll("[data-w]").forEach(el => (el.style.width = Math.max(2, +el.dataset.w) + "%"));
+  main
+    .querySelectorAll(".spark i[data-h]")
+    .forEach(el => (el.style.height = Math.max(3, +el.dataset.h) + "%"));
+  main.querySelectorAll("[data-rsrc]").forEach(
+    b =>
+      (b.onclick = () => {
+        radSrc = b.dataset.rsrc;
+        drawRadar();
+      })
+  );
+  main.querySelectorAll("[data-nsrc]").forEach(
+    b =>
+      (b.onclick = () => {
+        numSrc = b.dataset.nsrc;
+        drawRadar();
+      })
+  );
+  const pop = $("radpop");
+  const openState = st => {
+    const useUS = radSrc === "us";
+    const list = useUS ? (rad.ftc || {}).states || [] : (rad.mine || {}).states || [];
+    const s = list.find(x => x.st === st);
+    if (!s || !pop || !US_MAP[st]) return;
+    const [x, y2] = US_MAP[st].c;
+    pop.style.left = Math.min(Math.max((x / 975) * 100, 18), 82) + "%";
+    pop.style.top = (y2 / 610) * 100 + "%";
+    pop.classList.toggle("below", y2 < 280);
+    pop.innerHTML = `<button class="mpop-x" aria-label="Close">×</button><b class="mpop-place">📍 ${esc(US_MAP[st].n)}</b><small class="muted">${compact(s.n)} ${useUS ? "scam calls reported to the FTC" : "scams ScamOwl caught"} this week${s.people ? ` · ${s.people} ${s.people === 1 ? "person" : "people"} protected` : ""}</small>${
+      s.kinds && s.kinds.length
+        ? `<ul>${s.kinds.map(k => `<li>${kindIcon(k.name)} <b>${esc(capFirst(k.name))}</b> · ${k.n}</li>`).join("")}</ul>`
+        : ""
+    }`;
+    pop.hidden = false;
+    pop.querySelector(".mpop-x").onclick = () => (pop.hidden = true);
+  };
+  main.querySelectorAll(".rad-map [data-st], .hot [data-st]").forEach(el => {
+    el.onclick = e => {
+      e.stopPropagation();
+      openState(String(el.dataset.st).toUpperCase());
+    };
+    el.onkeydown = e =>
+      (e.key === "Enter" || e.key === " ") &&
+      (e.preventDefault(), openState(String(el.dataset.st).toUpperCase()));
+  });
+  const wrap = main.querySelector(".rad .usmap-wrap");
+  if (wrap) wrap.onclick = e => pop && !pop.contains(e.target) && (pop.hidden = true);
+  scrollTo(0, y);
+}
+async function radarTab() {
+  if (!rad) rad = cacheGet("radar");
+  if (rad) drawRadar();
+  else
+    main.innerHTML = `<div class="rad"><div class="rad-top"><h1>Scam Radar</h1></div><p class="loading">Loading…</p></div>`;
+  const pull = async () => {
+    try {
+      const fresh = await api({ action: "radar" });
+      const changed = JSON.stringify(fresh) !== JSON.stringify(rad);
+      rad = fresh;
+      cachePut("radar", rad);
+      const pop = $("radpop");
+      if (onRadar() && changed && !(pop && !pop.hidden)) drawRadar();
+      else if (onRadar() && $("rad-age")) $("rad-age").textContent = "Updated " + when(rad.at);
+    } catch (e) {
+      if (!rad && e.message) main.innerHTML = `<h1>Scam Radar</h1><p class="err">${esc(e.message)}</p>`;
+    }
+  };
+  await pull();
+  clearInterval(radTimer);
+  radTimer = setInterval(() => {
+    if (!onRadar()) return clearInterval(radTimer);
+    if (!document.hidden) pull();
+  }, 30000);
+}
+
 /* ----- Live: the Shield Live screen inside the Owner app (full screen for a big display) ----- */
 function liveData() {
   if (!sec || !sec.live) return null;
@@ -1679,7 +1959,7 @@ function securityHTML(s) {
     <div class="stat"><b>${t ? t.passed + "/" + t.total : "—"}</b><span>Attack test</span></div>
   </div>
   ${shieldTopHTML(s)}
-  ${shieldMapHTML(s, s.role !== "viewer")}${incidentsHTML(s.incidents, s.role !== "viewer")}${radarHTML(s.radar)}${testCard}${blockCard}${campCard}${sealCard}${evidenceHTML(s.evidence)}${evCard}`;
+  ${shieldMapHTML(s, s.role !== "viewer")}${incidentsHTML(s.incidents, s.role !== "viewer")}${s.radar ? `<section class="card"><h2>Scam Radar</h2><p>Scam Radar has its own page now: a live US map of scams hitting people, scam calls from the FTC, spikes, and scam numbers.</p><p><a class="btn primary" href="#radar">Open Scam Radar</a></p></section>` : ""}${testCard}${blockCard}${campCard}${sealCard}${evidenceHTML(s.evidence)}${evCard}`;
 }
 const campLabel = k =>
   k.charAt(0) === "@"
@@ -2539,6 +2819,79 @@ function demoSecurity(d, body) {
     });
   }
   return s;
+}
+
+/* Sample Scam Radar: ScamOwl's catches (from the sample Shield data) and sample FTC scam calls. */
+function demoRadar(d) {
+  const mine = Object.assign({}, demoSecurity(d, { action: "security" }).radar);
+  mine.channels = mine.channels || { email: 21, text: 14, call: 6, web: 4 };
+  const ST = [
+    ["TX", "Texas", 1840],
+    ["FL", "Florida", 1630],
+    ["CA", "California", 1490],
+    ["NY", "New York", 980],
+    ["PA", "Pennsylvania", 760],
+    ["OH", "Ohio", 690],
+    ["GA", "Georgia", 640],
+    ["NC", "North Carolina", 610],
+    ["IL", "Illinois", 590],
+    ["MI", "Michigan", 520],
+    ["AZ", "Arizona", 480],
+    ["OK", "Oklahoma", 260],
+    ["WA", "Washington", 410],
+    ["VA", "Virginia", 400],
+    ["NJ", "New Jersey", 380],
+    ["TN", "Tennessee", 350],
+    ["MO", "Missouri", 300],
+    ["CO", "Colorado", 290],
+    ["IN", "Indiana", 280],
+    ["KS", "Kansas", 150]
+  ];
+  const kinds = [
+    ["impersonation", 3120, 2410],
+    ["debt relief", 2210, 2300],
+    ["medical or insurance", 1630, 1580],
+    ["tech support", 1210, 690],
+    ["warranty", 980, 1010],
+    ["solar or home improvement", 760, 820],
+    ["prize or lottery", 540, 300],
+    ["silent or dropped call", 470, 520]
+  ];
+  const now = Date.now();
+  return {
+    ok: true,
+    role: "owner",
+    at: new Date().toISOString(),
+    mine,
+    listSize: 2318,
+    ftc: {
+      connected: true,
+      today: 1312,
+      week: 12890,
+      lastWeek: 11240,
+      days: [1610, 1830, 1990, 2040, 1880, 2210, 1312],
+      states: ST.map(([st, name, n]) => ({ st, name, n })),
+      kinds: kinds.map(([name, n, before]) => ({ name, n, before })),
+      numbers: [
+        { n: "+18885550142", c: 214, kind: "impersonation", last: new Date(now - 6e5).toISOString() },
+        { n: "+12145550199", c: 167, kind: "tech support", last: new Date(now - 18e5).toISOString() },
+        { n: "+14075550123", c: 133, kind: "debt relief", last: new Date(now - 36e5).toISOString() },
+        { n: "+19185550161", c: 61, kind: "medical or insurance", last: new Date(now - 72e5).toISOString() },
+        { n: "+13055550188", c: 58, kind: "prize or lottery", last: new Date(now - 9e6).toISOString() }
+      ],
+      feed: [
+        { t: new Date(now - 4e4).toISOString(), st: "OK", kind: "tech support", robo: false },
+        { t: new Date(now - 2.1e5).toISOString(), st: "TX", kind: "impersonation", robo: true },
+        { t: new Date(now - 5e5).toISOString(), st: "FL", kind: "debt relief", robo: true },
+        { t: new Date(now - 9e5).toISOString(), st: "CA", kind: "medical or insurance", robo: false }
+      ]
+    },
+    reported: [
+      { n: "+19185550175", c: 6, kind: "Fake toll or delivery", last: new Date(now - 3e6).toISOString() },
+      { n: "+18005550110", c: 4, kind: "Tech support scam", last: new Date(now - 9e6).toISOString() },
+      { n: "+14695550134", c: 2, kind: "Fake bank call", last: new Date(now - 2e7).toISOString() }
+    ]
+  };
 }
 
 /* ----- Cases: live help with people (chat, photos, shared emails, team notes) ----- */
@@ -3640,6 +3993,7 @@ function demoApi(body) {
         });
       if (body.action === "person") return res(person(body.uid));
       if (body.action === "security" || /^sec_/.test(body.action)) return res(demoSecurity(d, body));
+      if (body.action === "radar") return res(demoRadar(d));
       const cs = demoCases(d);
       const counts = () => {
         const o = cs.list.filter(c => c.Status !== "closed");

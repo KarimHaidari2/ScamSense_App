@@ -35,6 +35,7 @@ Where to paste the code: https://script.google.com (open the script with the mat
 | `setupPush` | Optional. Makes the phone-alert keys and the **Phone alerts** tab (it also happens by itself the first time you tap Turn on phone alerts) |
 | (no setup needed) | Accounts: the server makes its own `PW_PEPPER` Script Property the first time someone makes a password. **Never delete or change PW_PEPPER**, or every password stops working (people would need Forgot password). Signed-in devices are in the **Sessions** tab. |
 | `writeServicesTab` | Adds or refreshes the **Services** tab in the dashboard: every outside service, why we use it, and what it costs |
+| `setupFtc` | Run once after adding the Script Property `FTC_API_KEY` (free key: https://api.data.gov/signup/). Reads the FTC's public scam-call complaints every hour for **Scam Radar** and adds numbers reported 5+ times to every phone's scam list. (Opening Scam Radar in the Owner app also starts it.) |
 
 ## Daily Report: what to run
 
@@ -81,6 +82,9 @@ The Mahi Server's real address is private: Apps Script → Deploy → Manage dep
 |---|---|
 | Shield page (Owner app) | https://scamowl.app/owner.html#security |
 | Shield Live (public) | https://scamowl.app/shield-live.html |
+| Scam Radar (Owner app) | https://scamowl.app/owner.html#radar |
+| Scam Radar with sample data | https://scamowl.app/owner.html?demo#radar |
+| FTC data key signup (free) | https://api.data.gov/signup/ |
 | Shield Live with sample data | https://scamowl.app/shield-live.html?demo |
 | Cloud Shell | https://shell.cloud.google.com |
 | Google Cloud project scamsense-514006 | https://console.cloud.google.com/home/dashboard?project=scamsense-514006 |
@@ -106,6 +110,7 @@ The Mahi Server's real address is private: Apps Script → Deploy → Manage dep
 - The AI key (it lives only in each script's **Project Settings → Script Properties** as `ANTHROPIC_API_KEY`)
 - The phone check keys (Mahi Server Script Properties: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SID`, `TRESTLE_API_KEY`)
 - The optional leak check key (`HIBP_API_KEY`)
+- The FTC data key (`FTC_API_KEY`)
 - `DOOR_SECRET` (Mahi Server Script Properties and Cloud Shell `~/scamsense-door/.secret`) and the private server address
 
 Script Property `OWNER_LOGINS` (not secret): the Google email(s) allowed into the Owner dashboard, comma-separated.

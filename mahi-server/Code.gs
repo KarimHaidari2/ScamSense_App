@@ -1470,6 +1470,7 @@ function ownerApi(req) {
     return Object.assign(ownerOverview(who), { role, team: role === "owner" ? teamList() : [] });
   if (a === "person") return Object.assign(ownerPerson(req.uid), { role });
   if (a === "security" || /^sec_/.test(a)) return shieldOwner(role, req); // 20. Shield
+  if (a === "radar") return Object.assign(ownerRadar(), { role }); // 21 + 23. Scam Radar
   if (/^team_(add|remove|approve|deny)$/.test(a)) {
     if (role !== "owner") return { error: "Only the owner can change the team." };
     if (a === "team_approve") return teamApprove(who, req.email, req.role);
@@ -7041,6 +7042,17 @@ function scamNumbers() {
         .map(x => ({ n: x.n, k: x.k, c: x.c }));
     }
   } catch (e) {}
+  // Plus numbers many Americans reported to the FTC (23. FTC scam calls), most-reported first.
+  try {
+    const have = {};
+    out.numbers.forEach(x => (have[x.n] = 1));
+    ftcScamNumbers().forEach(x => {
+      if (!have[x.n] && out.numbers.length < NUMBERS.MAX_LIST) {
+        have[x.n] = 1;
+        out.numbers.push(x);
+      }
+    });
+  } catch (e) {}
   try {
     c.put("numbers:list", JSON.stringify(out), 3600);
   } catch (e) {} // too big for the cache: it's simply read again next time
@@ -8706,3 +8718,281 @@ function finalLevel(item) {
   return { analyze, finalLevel };
 })();
 /* ===== end of scam rules ===== */
+
+/* ========================================================================
+   23. FTC SCAM CALLS: the US government's public Do Not Call complaints (api.ftc.gov)
+   Every hour ScamOwl reads the newest complaints Americans filed about unwanted calls. From them:
+     - Scam Radar (Owner app) shows scam calls across the whole US, by state and kind, from day one,
+     - numbers that many people complained about join everyone's scam number list (phone apps).
+   Only the caller's number, the person's state, the kind of call and the time are used. The FTC
+   publishes this data openly; it is not verified, so a number needs FTC.MIN_COMPLAINTS complaints.
+   Setup: get a free key at api.data.gov, add Script Property FTC_API_KEY, then run setupFtc once
+   (or just open Scam Radar in the Owner app: it starts the hourly timer by itself).
+   ======================================================================== */
+const FTC = {
+  URL: "https://api.ftc.gov/v0/dnc-complaints",
+  PAGES: 40, // up to 2,000 complaints per hour
+  MIN_COMPLAINTS: 5, // in the last 30 days, before a number goes on the scam list
+  DAYS: 30,
+  CALL_COLS: ["Day", "State", "Kind", "Calls", "Robocalls"],
+  NUM_COLS: ["Number", "Complaints", "Kind", "First", "Last"],
+  KIND: [
+    [/debt|credit|loan|mortgage/i, "debt relief"],
+    [/government|pretend|impersonat|family|friends/i, "impersonation"],
+    [/computer|technical/i, "tech support"],
+    [/medical|prescription|health|insurance/i, "medical or insurance"],
+    [/warrant|protection plan/i, "warranty"],
+    [/energy|solar|home improvement/i, "solar or home improvement"],
+    [/lotter|prize|sweepstake/i, "prize or lottery"],
+    [/vacation|timeshare/i, "vacation or timeshare"],
+    [/security|alarm/i, "home security"],
+    [/charit/i, "fake charity"],
+    [/dropped|no message/i, "silent or dropped call"]
+  ]
+};
+function ftcKind(subject) {
+  for (const [re, k] of FTC.KIND) if (re.test(subject || "")) return k;
+  return "other unwanted call";
+}
+function ftcKey() {
+  return PropertiesService.getScriptProperties().getProperty("FTC_API_KEY") || "";
+}
+function ftcStateCode(name) {
+  const n = String(name || "")
+    .trim()
+    .toLowerCase();
+  if (!n) return "";
+  if (n.length === 2 && US_STATES[n]) return n.toUpperCase();
+  for (const k in US_STATES) if (String(US_STATES[k]).toLowerCase() === n) return k.toUpperCase();
+  return "";
+}
+const ftcTime = s => new Date(String(s || "").replace(" ", "T") + "Z");
+// Run once after adding FTC_API_KEY: reads the FTC every hour.
+function setupFtc() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === "ftcPull") ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger("ftcPull").timeBased().everyHours(1).create();
+  PropertiesService.getScriptProperties().setProperty("FTC_TIMER", "1");
+  const r = ftcPull();
+  Logger.log(r.ok ? "FTC is connected. Read " + r.read + " complaints." : r.error);
+  return r;
+}
+function ftcPull() {
+  const key = ftcKey();
+  if (!key) return { ok: false, error: "Add the Script Property FTC_API_KEY (free from api.data.gov) first." };
+  const p = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return { ok: false, error: "Already reading." };
+  try {
+    const now = new Date();
+    const fmt = d => Utilities.formatDate(d, "UTC", "yyyy-MM-dd HH:mm:ss");
+    let from = new Date(+p.getProperty("FTC_LAST") || now.getTime() - 3 * 36e5);
+    if (now - from > 2 * 864e5) from = new Date(now.getTime() - 2 * 864e5);
+    const got = [];
+    let last = from;
+    for (let page = 0; page < FTC.PAGES; page++) {
+      const url =
+        FTC.URL +
+        "?api_key=" +
+        encodeURIComponent(key) +
+        "&created_date_from=" +
+        encodeURIComponent('"' + fmt(from) + '"') +
+        "&created_date_to=" +
+        encodeURIComponent('"' + fmt(now) + '"') +
+        "&sort_order=ASC&items_per_page=50&offset=" +
+        page * 50;
+      const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      if (r.getResponseCode() === 403) return { ok: false, error: "The FTC refused the key. Check FTC_API_KEY." };
+      if (r.getResponseCode() !== 200) break;
+      const j = JSON.parse(r.getContentText());
+      const data = j.data || [];
+      data.forEach(x => {
+        const a = x.attributes || {};
+        const t = ftcTime(a["created-date"]);
+        if (t > last) last = t;
+        got.push({
+          t,
+          day: Utilities.formatDate(ftcTime(a["violation-date"] || a["created-date"]), "UTC", "yyyy-MM-dd"),
+          st: ftcStateCode(a["consumer-state"]),
+          kind: ftcKind(a.subject),
+          robo: a["recorded-message-or-robocall"] === "Y",
+          num: e164(a["company-phone-number"])
+        });
+      });
+      if (data.length < 50) {
+        last = now;
+        break;
+      }
+    }
+    p.setProperty("FTC_LAST", String(last.getTime() + 1000));
+    if (got.length) ftcSave(got);
+    return { ok: true, read: got.length };
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+function ftcSheet(name, cols) {
+  const db = getDb();
+  let sh = db.getSheetByName(name);
+  if (!sh) {
+    sh = db.insertSheet(name);
+    sh.appendRow(cols);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+/* Adds new complaints to the daily counts and the number list, and drops anything older than 30 days. */
+function ftcSave(list) {
+  const cut = Date.now() - FTC.DAYS * 864e5;
+  const cutDay = Utilities.formatDate(new Date(cut), "UTC", "yyyy-MM-dd");
+  // daily counts by state and kind
+  const cs = ftcSheet("FTC calls", FTC.CALL_COLS);
+  const cr = cs.getLastRow() > 1 ? cs.getRange(2, 1, cs.getLastRow() - 1, 5).getValues() : [];
+  const idx = {};
+  const rows = cr
+    .map(r => [String(r[0]).slice(0, 10), r[1], r[2], +r[3] || 0, +r[4] || 0])
+    .filter(r => r[0] >= cutDay);
+  rows.forEach((r, i) => (idx[r[0] + "|" + r[1] + "|" + r[2]] = i));
+  list.forEach(x => {
+    if (x.day < cutDay) return;
+    const k = x.day + "|" + (x.st || "") + "|" + x.kind;
+    if (!(k in idx)) idx[k] = rows.push([x.day, x.st || "", x.kind, 0, 0]) - 1;
+    rows[idx[k]][3]++;
+    if (x.robo) rows[idx[k]][4]++;
+  });
+  if (cs.getLastRow() > 1) cs.getRange(2, 1, cs.getLastRow() - 1, 5).clearContent();
+  if (rows.length) cs.getRange(2, 1, rows.length, 5).setValues(rows.map(r => ["'" + r[0], r[1], r[2], r[3], r[4]]));
+  // numbers people complained about
+  const ns = ftcSheet("FTC numbers", FTC.NUM_COLS);
+  const nr = ns.getLastRow() > 1 ? ns.getRange(2, 1, ns.getLastRow() - 1, 5).getValues() : [];
+  const nidx = {};
+  const nums = nr
+    .map(r => [String(r[0]).replace(/^'/, ""), +r[1] || 0, String(r[2]), new Date(r[3]), new Date(r[4])])
+    .filter(r => r[4].getTime() > cut);
+  nums.forEach((r, i) => (nidx[r[0]] = i));
+  list.forEach(x => {
+    if (!x.num) return;
+    if (!(x.num in nidx)) nidx[x.num] = nums.push([x.num, 0, x.kind, x.t, x.t]) - 1;
+    const r = nums[nidx[x.num]];
+    r[1]++;
+    r[2] = x.kind;
+    if (x.t > r[4]) r[4] = x.t;
+  });
+  nums.sort((a, b) => b[1] - a[1]);
+  const keep = nums.slice(0, 60000);
+  if (ns.getLastRow() > 1) ns.getRange(2, 1, ns.getLastRow() - 1, 5).clearContent();
+  if (keep.length) ns.getRange(2, 1, keep.length, 5).setValues(keep.map(r => ["'" + r[0], r[1], r[2], r[3], r[4]]));
+  // the newest few, for the live feed (no numbers)
+  const feed = list
+    .slice(-30)
+    .reverse()
+    .map(x => ({ t: x.t.toISOString(), st: x.st, kind: x.kind, robo: x.robo }));
+  try {
+    PropertiesService.getScriptProperties().setProperty("FTC_FEED", JSON.stringify(feed));
+  } catch (e) {}
+  try {
+    CacheService.getScriptCache().removeAll(["numbers:list", "ftc:summary"]);
+  } catch (e) {}
+}
+/* Numbers many people reported to the FTC, for everyone's scam number list. */
+function ftcScamNumbers() {
+  const sh = getDb().getSheetByName("FTC numbers");
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh
+    .getRange(2, 1, sh.getLastRow() - 1, 3)
+    .getValues()
+    .filter(r => +r[1] >= FTC.MIN_COMPLAINTS)
+    .map(r => ({ n: String(r[0]).replace(/^'/, ""), k: String(r[2]).charAt(0).toUpperCase() + String(r[2]).slice(1), c: +r[1] }))
+    .filter(x => /^\+\d{8,15}$/.test(x.n));
+}
+/* For Scam Radar: the whole US, from FTC complaints. */
+function ftcSummary() {
+  const c = CacheService.getScriptCache();
+  const hit = c.get("ftc:summary");
+  if (hit) return JSON.parse(hit);
+  const out = { connected: !!ftcKey(), today: 0, week: 0, lastWeek: 0, days: [0, 0, 0, 0, 0, 0, 0], states: [], kinds: [], numbers: [], feed: [] };
+  try {
+    const cs = getDb().getSheetByName("FTC calls");
+    const rows = cs && cs.getLastRow() > 1 ? cs.getRange(2, 1, cs.getLastRow() - 1, 5).getValues() : [];
+    const day = n => Utilities.formatDate(new Date(Date.now() - n * 864e5), "UTC", "yyyy-MM-dd");
+    const today = day(0),
+      wkFrom = day(6),
+      prevFrom = day(13);
+    const st = {},
+      kd = {},
+      kdPrev = {};
+    rows.forEach(r => {
+      const d = String(r[0]).replace(/^'/, "").slice(0, 10);
+      const n = +r[3] || 0;
+      if (d >= wkFrom) {
+        out.week += n;
+        if (d === today) out.today += n;
+        const ago = Math.round((Date.parse(today) - Date.parse(d)) / 864e5);
+        if (ago >= 0 && ago < 7) out.days[6 - ago] += n;
+        if (r[1]) st[r[1]] = (st[r[1]] || 0) + n;
+        kd[r[2]] = (kd[r[2]] || 0) + n;
+      } else if (d >= prevFrom) {
+        out.lastWeek += n;
+        kdPrev[r[2]] = (kdPrev[r[2]] || 0) + n;
+      }
+    });
+    out.states = Object.keys(st)
+      .sort((a, b) => st[b] - st[a])
+      .map(s => ({ st: s, name: US_STATES[s.toLowerCase()] || s, n: st[s] }));
+    out.kinds = Object.keys(kd)
+      .sort((a, b) => kd[b] - kd[a])
+      .slice(0, 10)
+      .map(k => ({ name: k, n: kd[k], before: kdPrev[k] || 0 }));
+    const ns = getDb().getSheetByName("FTC numbers");
+    if (ns && ns.getLastRow() > 1)
+      out.numbers = ns
+        .getRange(2, 1, Math.min(15, ns.getLastRow() - 1), 5)
+        .getValues()
+        .map(r => ({ n: String(r[0]).replace(/^'/, ""), c: +r[1] || 0, kind: r[2], last: iso(r[4]) }));
+    out.feed = JSON.parse(PropertiesService.getScriptProperties().getProperty("FTC_FEED") || "[]");
+  } catch (e) {}
+  try {
+    c.put("ftc:summary", JSON.stringify(out), 300);
+  } catch (e) {}
+  return out;
+}
+/* The Owner app's Scam Radar tab: ScamOwl's own catches + the whole US from the FTC + the number list. */
+function ownerRadar() {
+  const p = PropertiesService.getScriptProperties();
+  if (ftcKey() && !p.getProperty("FTC_TIMER"))
+    try {
+      setupFtc();
+    } catch (e) {}
+  const mine = shCached("radarOwner", 120, radarOwner);
+  // Numbers ScamOwl users reported (community list)
+  let reported = [];
+  try {
+    const sh = getDb().getSheetByName("Scam numbers");
+    if (sh && sh.getLastRow() > 1)
+      reported = sh
+        .getRange(2, 1, sh.getLastRow() - 1, NUMBERS.COLS.length)
+        .getValues()
+        .map(r => ({
+          n: String(r[0]).replace(/^'/, ""),
+          c: +r[1] || 0,
+          kind: String(r[2] || "Scam call"),
+          last: iso(r[4]),
+          status: String(r[5] || "")
+        }))
+        .filter(x => x.status !== "cleared")
+        .sort((a, b) => b.c - a.c)
+        .slice(0, 15);
+  } catch (e) {}
+  const list = scamNumbers();
+  return {
+    ok: true,
+    at: new Date().toISOString(),
+    mine,
+    ftc: ftcSummary(),
+    reported,
+    listSize: (list.numbers || []).length
+  };
+}
