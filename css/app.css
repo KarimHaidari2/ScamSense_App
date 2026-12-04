@@ -5951,6 +5951,73 @@ details.setsec > summary.setsec-h::before {
 .wx-tip { background: var(--warn-bg); color: var(--ink); border-radius: 14px; padding: 12px 14px; margin: 10px 0 12px; font-size: 1.02rem; line-height: 1.5; }
 
 /* Phone protection screen (inside the ScamOwl phone app) */
-.gate-body label.pp-row { display: flex; flex-direction: row; gap: 0.7em; align-items: flex-start; margin: 1em 0 0.4em; font-weight: 600; }
-.gate-body label.pp-row input { width: 1.4em; height: 1.4em; min-height: 0; flex: none; margin: 0.1em 0 0; padding: 0; }
 .linklike { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; }
+
+/* ----- Phone protection screen (phone app only) ----- */
+.about-box .gate-body {
+  padding-top: calc(26px + env(safe-area-inset-top, 0px));
+}
+.pp-screen .gate-box { min-height: 100%; }
+.pp-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.pp-top h1 { font: 800 1.25rem var(--display); margin: 0; color: var(--ink); }
+.pp-back {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 10px 0 4px;
+  border-radius: 12px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.pp-back .ic { width: 22px; height: 22px; }
+.pp-back:focus-visible { outline: 3px solid var(--amber); }
+.about-box .gate-body.pp-body { padding-top: 16px; gap: 14px; }
+.pp-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pp-card p { margin: 0; line-height: 1.45; }
+.pp-head { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; color: var(--ink); }
+.pp-head b { flex: 1; font-family: var(--display); }
+.pp-ic { font-size: 1.3rem; }
+.pp-pill { font-size: 0.85rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; }
+.pp-pill.on { background: var(--safe-bg, #dcfce7); color: var(--safe, #166534); }
+.pp-pill.off { background: var(--line); color: var(--muted); }
+.pp-q { font-weight: 700; color: var(--ink); }
+.about-box label.pp-opt {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  font-weight: 400;
+  padding: 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.about-box label.pp-opt:has(input:checked) { border-color: var(--brand); }
+.about-box label.pp-opt input { width: 1.3em; height: 1.3em; min-height: 0; flex: none; margin: 0.15em 0 0; padding: 0; accent-color: var(--brand); }
+.pp-opt em { font-style: normal; color: var(--muted); font-size: 0.9em; }
+.pp-meta { font-size: 0.92rem; color: var(--muted); }
+.pp-label { font-weight: 800; font-size: 0.85rem; color: var(--muted); margin-top: 4px !important; }
+.pp-steps { background: var(--bg); border-radius: 10px; padding: 10px 12px; font-weight: 600; color: var(--ink); }
+.pp-note { background: transparent; }

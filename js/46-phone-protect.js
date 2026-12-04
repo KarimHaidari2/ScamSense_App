@@ -46,67 +46,121 @@ function showPhoneProtect() {
   if (!p) return;
   const st = protectState || {};
   const ios = st.platform === "ios";
+  const count = +st.listCount || 0;
+  const pill = on =>
+    on
+      ? `<span class="pp-pill on">${tr("On", "Activado")}</span>`
+      : `<span class="pp-pill off">${tr("Off", "Apagado")}</span>`;
   const m = document.createElement("div");
-  m.className = "onb onb-gate onb-about";
-  m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="pp-h"><section class="gate-body">
-    <h1 id="pp-h">${tr("Phone protection", "Protección del teléfono")}</h1>
-    <h2>📞 ${tr("Scam calls", "Llamadas de estafa")}: ${st.calls ? `<span class="ok">${tr("On", "Activada")}</span>` : tr("Off", "Desactivada")}</h2>
-    <p>${
-      ios
-        ? tr(
-            "Calls from numbers on ScamOwl's scam list show “Scam Likely - ScamOwl”, or are blocked.",
-            "Las llamadas de números en la lista de ScamOwl muestran “Scam Likely - ScamOwl”, o se bloquean."
-          )
-        : tr(
-            "ScamOwl checks calls from numbers not in your contacts before they ring. Scam calls are silenced, and you get a note saying why.",
-            "ScamOwl revisa las llamadas de números que no están en sus contactos antes de que suenen. Las de estafa se silencian y le avisa por qué."
-          )
-    }</p>
-    ${
-      st.calls
-        ? ""
-        : `<button class="gate-btn primary-btn" type="button" id="pp-calls">${
-            ios ? tr("Open Settings to turn it on", "Abrir Ajustes para activarla") : tr("Turn on", "Activar")
-          }</button>${
-            ios
-              ? `<p class="small muted">${tr(
-                  "In Settings: Apps → Phone → Call Blocking & Identification → turn on ScamOwl.",
-                  "En Ajustes: Apps → Teléfono → Bloqueo e identificación de llamadas → active ScamOwl."
-                )}</p>`
-              : ""
-          }`
-    }
-    <label class="pp-row"><input type="checkbox" id="pp-block"${st.block ? " checked" : ""}> ${tr(
-      "Block scam calls completely (instead of only warning)",
-      "Bloquear por completo las llamadas de estafa (en vez de solo avisar)"
-    )}</label>
-    <p class="small muted">${tr("Scam numbers on this phone", "Números de estafa en este teléfono")}: ${+st.listCount || 0} · <button class="linklike" type="button" id="pp-refresh">${tr("Update now", "Actualizar ahora")}</button></p>
-    <h2>💬 ${tr("Scam texts", "Mensajes de estafa")}</h2>
-    <p>${
-      ios
-        ? tr(
-            "Turn on the text filter: Settings → Apps → Messages → Unknown & Spam → ScamOwl. Scam texts from unknown senders then go to the Junk folder. ScamOwl checks them on your phone; your texts are never sent anywhere.",
-            "Active el filtro: Ajustes → Apps → Mensajes → Desconocidos y spam → ScamOwl. Los mensajes de estafa de desconocidos irán a la carpeta de basura. ScamOwl los revisa en su teléfono; sus mensajes nunca se envían a ningún lado."
-          )
-        : tr(
-            "Android lets only the main texting app read texts. To check one: press and hold the message → Share → ScamOwl.",
-            "Android solo deja leer mensajes a la app principal de mensajes. Para revisar uno: mantenga presionado el mensaje → Compartir → ScamOwl."
-          )
-    }</p>
-    <h2>🔗 ${tr("Anything else", "Cualquier otra cosa")}</h2>
-    <p>${tr(
-      "In any app, tap Share → ScamOwl to check a message, email or link.",
-      "En cualquier app, toque Compartir → ScamOwl para revisar un mensaje, correo o enlace."
-    )}</p>
+  m.className = "onb onb-gate onb-about pp-screen";
+  m.innerHTML = `<div class="gate-box about-box" role="dialog" aria-modal="true" aria-labelledby="pp-h">
+  <header class="pp-top"><button class="pp-back" type="button" id="pp-back">${ic("back")}<span>${tr(
+    "Back",
+    "Atrás"
+  )}</span></button><h1 id="pp-h">${tr("Phone protection", "Protección del teléfono")}</h1></header>
+  <section class="gate-body pp-body">
+
+    <div class="pp-card">
+      <div class="pp-head"><span class="pp-ic" aria-hidden="true">📞</span><b>${tr("Scam calls", "Llamadas de estafa")}</b>${pill(st.calls)}</div>
+      ${
+        st.calls
+          ? ""
+          : `<button class="gate-btn primary-btn" type="button" id="pp-calls">${
+              ios ? tr("Turn on in Settings", "Activar en Ajustes") : tr("Turn on", "Activar")
+            }</button>${
+              ios
+                ? `<p class="pp-steps">${tr(
+                    "Settings → Apps → Phone → Call Blocking & Identification → ScamOwl",
+                    "Ajustes → Apps → Teléfono → Bloqueo e identificación de llamadas → ScamOwl"
+                  )}</p>`
+                : ""
+            }`
+      }
+      <p class="pp-q">${tr("When a known scam number calls:", "Cuando llama un número de estafa conocido:")}</p>
+      <label class="pp-opt"><input type="radio" name="pp-mode" value="warn"${st.block ? "" : " checked"}><span><b>${tr(
+        "Warn me",
+        "Avisarme"
+      )}</b> <em>${tr("(recommended)", "(recomendado)")}</em><br>${
+        ios
+          ? tr(
+              "The phone rings and shows “Scam Likely - ScamOwl”.",
+              "El teléfono suena y muestra “Scam Likely - ScamOwl”."
+            )
+          : tr(
+              "The call is silenced and you get a note saying why.",
+              "La llamada se silencia y recibe un aviso con el motivo."
+            )
+      }</span></label>
+      <label class="pp-opt"><input type="radio" name="pp-mode" value="block"${st.block ? " checked" : ""}><span><b>${tr(
+        "Block it",
+        "Bloquearla"
+      )}</b><br>${tr("The phone doesn't ring at all.", "El teléfono no suena.")}</span></label>
+      <p class="pp-meta">${tr("Scam numbers on this phone", "Números de estafa en este teléfono")}: <b>${count}</b> · <button class="linklike" type="button" id="pp-refresh">${tr(
+        "Update now",
+        "Actualizar ahora"
+      )}</button></p>
+    </div>
+
+    <div class="pp-card">
+      <div class="pp-head"><span class="pp-ic" aria-hidden="true">💬</span><b>${tr("Scam texts", "Mensajes de estafa")}</b></div>
+      ${
+        ios
+          ? `<p>${tr(
+              "Scam texts from people not in your contacts go to the Junk folder. They are checked on your phone and never sent anywhere.",
+              "Los mensajes de estafa de personas que no están en sus contactos van a la carpeta de basura. Se revisan en su teléfono y nunca se envían a ningún lado."
+            )}</p>
+            <p class="pp-label">${tr("Turn it on", "Activarlo")}</p>
+            <p class="pp-steps">${tr(
+              "Settings → Apps → Messages → Text Message Filter → ScamOwl",
+              "Ajustes → Apps → Mensajes → Filtro de mensajes → ScamOwl"
+            )}</p>
+            <p class="pp-label">${tr("See what was moved", "Ver lo que se movió")}</p>
+            <p class="pp-steps">${tr(
+              "Messages → Filters (top left) → Junk. Not a scam? Open it and tap “Not Junk”.",
+              "Mensajes → Filtros (arriba a la izquierda) → Basura. ¿No es estafa? Ábralo y toque “No es basura”."
+            )}</p>`
+          : `<p>${tr(
+              "Android lets only the main texting app read texts. To check one: press and hold the message → Share → ScamOwl.",
+              "Android solo deja leer mensajes a la app principal de mensajes. Para revisar uno: mantenga presionado el mensaje → Compartir → ScamOwl."
+            )}</p>`
+      }
+    </div>
+
+    <div class="pp-card">
+      <div class="pp-head"><span class="pp-ic" aria-hidden="true">🔗</span><b>${tr("Check anything", "Revisar cualquier cosa")}</b></div>
+      <p>${tr(
+        "In any app, tap Share → ScamOwl to check a message, email or link. For a voicemail, copy its text and paste it in “Check something”.",
+        "En cualquier app, toque Compartir → ScamOwl para revisar un mensaje, correo o enlace. Para un buzón de voz, copie su texto y péguelo en “Revisar algo”."
+      )}</p>
+    </div>
+
+    <div class="pp-card pp-note">
+      <div class="pp-head"><span class="pp-ic" aria-hidden="true">🔒</span><b>${tr("What ScamOwl can see", "Lo que ScamOwl puede ver")}</b></div>
+      <p>${
+        ios
+          ? tr(
+              "For your privacy, iPhone never tells apps who called you, never lets them hear voicemails, and doesn't let the text filter keep a list. So ScamOwl can't show a history here. Warned calls stay in your Recents, and moved texts stay in Junk.",
+              "Por su privacidad, el iPhone nunca les dice a las apps quién lo llamó, no les deja oír los mensajes de voz y no deja que el filtro guarde una lista. Por eso ScamOwl no puede mostrar un historial aquí. Las llamadas avisadas quedan en Recientes y los mensajes movidos en Basura."
+            )
+          : tr(
+              "ScamOwl only sees the phone number of calls from people not in your contacts. It never hears calls or voicemails.",
+              "ScamOwl solo ve el número de las llamadas de personas que no están en sus contactos. Nunca escucha llamadas ni mensajes de voz."
+            )
+      }</p>
+    </div>
+
     <button class="gate-btn" type="button" id="pp-close">${tr("Done", "Listo")}</button>
   </section></div>`;
   document.body.appendChild(m);
+  const close = () => m.remove();
   const redo = async () => {
     await refreshPhoneProtect();
     m.remove();
     showPhoneProtect();
   };
-  m.querySelector("#pp-close").onclick = () => m.remove();
+  m.querySelector("#pp-close").onclick = close;
+  m.querySelector("#pp-back").onclick = close;
+  m.addEventListener("keydown", e => e.key === "Escape" && close());
   const calls = m.querySelector("#pp-calls");
   if (calls)
     calls.onclick = async () => {
@@ -117,14 +171,23 @@ function showPhoneProtect() {
       }
       redo();
     };
-  m.querySelector("#pp-block").onchange = async e => {
-    await p.setBlock({ block: e.target.checked });
-    toast(
-      e.target.checked
-        ? tr("Scam calls will be blocked.", "Las llamadas de estafa se bloquearán.")
-        : tr("Scam calls will be labeled, not blocked.", "Las llamadas de estafa se marcarán, sin bloquear.")
-    );
-  };
+  m.querySelectorAll('input[name="pp-mode"]').forEach(
+    r =>
+      (r.onchange = async () => {
+        const block = r.value === "block";
+        try {
+          await p.setBlock({ block });
+          if (protectState) protectState.block = block;
+          toast(
+            block
+              ? tr("Scam calls will be blocked.", "Las llamadas de estafa se bloquearán.")
+              : tr("You'll be warned about scam calls.", "Se le avisará de las llamadas de estafa.")
+          );
+        } catch (e) {
+          toast(e.message || tr("That didn't work.", "No funcionó."));
+        }
+      })
+  );
   m.querySelector("#pp-refresh").onclick = async () => {
     try {
       const r = await p.refreshList();
