@@ -1627,3 +1627,29 @@ details.fold[open] > summary .fold-chev { transform: rotate(90deg); }
 .gpsline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4em; margin: 0.5em 0; font-weight: 600; cursor: pointer; }
 .gpsline input { width: 1.1em; height: 1.1em; accent-color: #3ccf8e; }
 .gpsline .small { flex-basis: 100%; font-weight: 400; }
+
+/* ----- Live attack map: open cases flash until closed; the "Near ScamOwl" close-up panel ----- */
+.shmap .pt.flash .ring { animation: shflash 0.9s ease-out infinite; stroke-width: 3; }
+.shmap .pt.flash .core { animation: shblink 0.9s ease-in-out infinite; }
+@keyframes shflash { from { transform: scale(1); opacity: 1; } to { transform: scale(3.6); opacity: 0; } }
+@keyframes shblink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.shmap .zrow .zrow-bg { fill: #16213a; stroke: #24324f; stroke-width: 1; }
+.shmap .zrow:hover .zrow-bg, .shmap .zrow:focus-visible .zrow-bg { fill: #1d2b4a; stroke: #3ccf8e; }
+.shmap .zrow.flash .zrow-bg { stroke: #ff5a5f; stroke-opacity: 0.55; }
+.shmap .zrow .core { r: 6; stroke: #0b1222; stroke-width: 1.5; }
+.shmap .zrow:hover .core, .shmap .zrow:focus-visible .core { r: 7; }
+.shmap .zrow text.zname { font: 800 14px var(--body); fill: #f3f6fc; stroke: none; }
+.shmap .zrow text.zsub { font: 600 12px var(--body); fill: #9fb0c8; stroke: none; }
+.shmap .zmore { font: 600 11.5px var(--body); fill: #8fa3c0; }
+.shmap .zoom-title { font-size: 12.5px; letter-spacing: 0.04em; }
+.shmap-key .k-flash { background: #ff5a5f; box-shadow: 0 0 0 3px rgba(255, 90, 95, 0.35); animation: shblink 0.9s ease-in-out infinite; }
+@media (max-width: 700px) { .shmap .zrow text.zname { font-size: 20px; } .shmap .zrow text.zsub { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .shmap .pt.flash .ring, .shmap .pt.flash .core, .shmap-key .k-flash { animation: none; } }
+.close-case { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
+.close-case input { flex: 1 1 220px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line, #d9dde5); border-radius: 10px; font: inherit; }
+.mpop .close-case input { flex-basis: 100%; }
+.mpop .open-word { color: #c0262d; }
+.inc.inc-open.lv-high > details > summary .inc-flag, .inc.inc-open.lv-medium > details > summary .inc-flag { animation: shblink 0.9s ease-in-out infinite; }
+.inc.inc-closed { opacity: 0.75; }
+.closed-list { margin-top: 12px; }
+.closed-list > summary { cursor: pointer; font-weight: 700; color: var(--muted, #5f6673); }

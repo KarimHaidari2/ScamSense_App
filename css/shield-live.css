@@ -175,3 +175,11 @@ body { max-width: 1440px; }
 .zoom-box { fill: #0b1222; fill-opacity: 0.94; stroke: #3ccf8e; stroke-opacity: 0.45; stroke-width: 1.2; }
 .zoom-line { stroke: #3ccf8e; stroke-opacity: 0.45; stroke-width: 1.2; stroke-dasharray: 4 4; fill: none; }
 .zoom-title { font: 700 12px var(--body, system-ui, sans-serif); fill: #8fa3c0; letter-spacing: 0.02em; }
+
+/* "Near ScamOwl" close-up panel: one clean row per place */
+.zrow .zrow-bg { fill: #16213a; stroke: #24324f; stroke-width: 1; }
+.zrow:hover .zrow-bg { fill: #1d2b4a; stroke: #3ccf8e; }
+.zrow .core { r: 6; stroke: #0b1222; stroke-width: 1.5; }
+.zrow text.zname { font: 800 14px var(--body, system-ui, sans-serif); fill: #f3f6fc; stroke: none; }
+.zrow text.zsub { font: 600 12px var(--body, system-ui, sans-serif); fill: #9fb0c8; stroke: none; }
+.zmore { font: 600 11.5px var(--body, system-ui, sans-serif); fill: #8fa3c0; }

@@ -275,26 +275,14 @@
       .forEach(el => (el.style.height = el.dataset.h + "%"));
     // Map: one place per city (newest first)
     const ev = j.events || [];
-    const seen = {};
-    const groups = [];
-    ev.filter(e => e.ll).forEach(e => {
-      const lv = e.test ? "test" : e.level === "high" ? "high" : e.level === "low" ? "low" : "med";
-      const k = e.where + "|" + (lv === "test" ? "t" : "r");
-      if (k in seen) {
-        const g = groups[seen[k]];
-        g.n++;
-        if (lv === "high") g.level = "high";
-        return;
-      }
-      seen[k] =
-        groups.push({
-          place: e.where,
-          ll: e.ll,
-          level: lv,
-          n: 1,
-          fresh: Date.now() - Date.parse(e.t) < 10 * 60000
-        }) - 1;
-    });
+    const groups = cityGroups(
+      ev.map(e => ({
+        place: e.where,
+        ll: e.ll,
+        t: e.t,
+        level: e.test ? "test" : e.level === "high" ? "high" : e.level === "low" ? "low" : "med"
+      }))
+    );
     $("dots").innerHTML =
       `<image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>` +
       attackMapInner(groups, { labels: 12 });

@@ -34,6 +34,45 @@ const mapEsc = s =>
     /[&<>"']/g,
     c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
   );
+/* One dot per city. Events from the same city share it, whatever the spelling ("Tulsa, OK" and
+   "Tulsa, Oklahoma") and tests included. items: [{ place, ll, level: "high"|"med"|"low"|"test", t, open }].
+   Returns groups for attackMapInner, each with .items (in the order given). */
+const LV_RANK = { high: 4, med: 3, low: 2, test: 1 };
+const LV_WORD = { high: "serious", med: "to watch", low: "noted", test: "test" };
+function cityGroups(items) {
+  const seen = {};
+  const out = [];
+  items.forEach(it => {
+    if (!it.ll) return;
+    const k =
+      String(it.place || "")
+        .split(",")[0]
+        .trim()
+        .toLowerCase() +
+      "|" +
+      Math.round(it.ll[0]) +
+      "," +
+      Math.round(it.ll[1]);
+    if (!(k in seen)) seen[k] = out.push({ place: it.place, ll: it.ll, items: [] }) - 1;
+    out[seen[k]].items.push(it);
+  });
+  return out.map(g => {
+    const count = {};
+    g.items.forEach(it => (count[it.level] = (count[it.level] || 0) + 1));
+    const level = Object.keys(count).sort((a, b) => (LV_RANK[b] || 0) - (LV_RANK[a] || 0))[0] || "low";
+    const order = ["high", "med", "low", "test"].filter(l => count[l]);
+    return {
+      place: g.place,
+      ll: g.ll,
+      items: g.items,
+      level,
+      n: g.items.length,
+      sub: order.map(l => count[l] + " " + LV_WORD[l]).join(" · "),
+      flash: g.items.some(it => it.open),
+      fresh: g.items.some(it => it.t && Date.now() - Date.parse(it.t) < 10 * 60000)
+    };
+  });
+}
 /* groups: [{ place, ll, level: "high"|"med"|"test", fresh, n, key }]. Returns the SVG's inner markup. */
 function attackMapInner(groups, opts) {
   opts = opts || {};
@@ -92,8 +131,8 @@ function attackMapInner(groups, opts) {
       const right = x < 880;
       const ltext = city + (g.n > 1 ? " · " + g.n : "");
       const dy = labelled.has(i) ? placeLabel(x, y, right, ltext) : 3.5;
-      return `<g class="pt lv-${g.level}" data-g="${i}" ${opts.clickable && near.indexOf(i) < 0 ? `tabindex="0" role="button" aria-label="${mapEsc(g.place)}: ${g.n} ${g.n === 1 ? "event" : "events"}. Open details."` : ""}>
-        ${g.fresh ? `<circle class="ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6"/>` : ""}
+      return `<g class="pt lv-${g.level}${g.flash ? " flash" : ""}" data-g="${i}" ${opts.clickable && near.indexOf(i) < 0 ? `tabindex="0" role="button" aria-label="${mapEsc(g.place)}: ${g.n} ${g.n === 1 ? "event" : "events"}. Open details."` : ""}>
+        ${g.fresh || g.flash ? `<circle class="ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6"/>` : ""}
         <circle class="hit" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14"/>
         <circle class="core" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5"/>
         ${labelled.has(i) ? `<text x="${(x + (right ? 8 : -8)).toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${right ? "start" : "end"}">${mapEsc(city)}${g.n > 1 ? " · " + g.n : ""}</text>` : ""}
@@ -102,54 +141,40 @@ function attackMapInner(groups, opts) {
     .join("");
   let zoom = "";
   if (near.length) {
-    const BX = 24,
-      BY = 268,
-      BW = 270,
-      BH = 136;
-    const pts = near.map(i => mapXY(groups[i].ll));
-    const xs = pts.map(p => p[0]),
-      ys = pts.map(p => p[1]);
-    const minX = Math.min(...xs),
-      maxX = Math.max(...xs),
-      minY = Math.min(...ys),
-      maxY = Math.max(...ys);
-    const k = Math.min((BW - 150) / Math.max(maxX - minX, 0.6), (BH - 60) / Math.max(maxY - minY, 0.6), 60);
-    const cx = (minX + maxX) / 2,
-      cy = (minY + maxY) / 2;
-    const Z = p => [BX + BW / 2 + (p[0] - cx) * k, BY + 22 + (BH - 22) / 2 + (p[1] - cy) * k];
-    const zb = [];
-    const zLabel = (x, y, text) => {
-      const w = text.length * 7.2 + 4;
-      for (const [dx, dy, anchor] of [
-        [9, 5, "start"],
-        [-9, 5, "end"],
-        [9, 20, "start"],
-        [-9, 20, "end"],
-        [9, -10, "start"],
-        [-9, -10, "end"]
-      ]) {
-        const x1 = anchor === "start" ? x + dx : x + dx - w;
-        const bb = { x1, x2: x1 + w, y1: y + dy - 12, y2: y + dy + 3 };
-        if (bb.x1 < BX + 2 || bb.x2 > BX + BW - 2 || bb.y1 < BY + 20 || bb.y2 > BY + BH - 2) continue;
-        if (!zb.some(o => bb.x1 < o.x2 && bb.x2 > o.x1 && bb.y1 < o.y2 && bb.y2 > o.y1)) {
-          zb.push(bb);
-          return `<text x="${(x + dx).toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anchor}">${mapEsc(text)}</text>`;
-        }
-      }
-      return "";
-    };
-    const homeZ = "";
-    const zdots = near
+    // Places near ScamOwl (Tulsa, Broken Arrow...) are listed in a clean close-up panel, one row each,
+    // worst first. Open cases flash until the team closes them.
+    const rank = { high: 4, med: 3, low: 2, test: 1 };
+    const rows = near
       .slice()
-      .sort((a, b) => (groups[a].level === "test" ? 0 : 1) - (groups[b].level === "test" ? 0 : 1))
-      .map(i => {
+      .sort(
+        (a, b) => (rank[groups[b].level] || 0) - (rank[groups[a].level] || 0) || groups[b].n - groups[a].n
+      );
+    const show = rows.slice(0, 4);
+    const more = rows.length - show.length;
+    const RH = 34,
+      BX = 20,
+      BW = 320;
+    const BH = 30 + show.length * RH + (more ? 18 : 0) + 6;
+    const BY = 410 - BH;
+    const zrows = show
+      .map((i, k) => {
         const g = groups[i];
-        const [x, y] = Z(mapXY(g.ll));
-        const text = String(g.place || "").split(",")[0] + (g.n > 1 ? " · " + g.n : "");
-        return `<g class="pt lv-${g.level}" data-g="${i}" ${opts.clickable ? `tabindex="0" role="button" aria-label="${mapEsc(g.place)}: ${g.n} ${g.n === 1 ? "event" : "events"}. Open details."` : ""}><circle class="hit" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="12"/><circle class="core" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6"/>${zLabel(x, y, text)}</g>`;
+        const y = BY + 30 + k * RH + RH / 2;
+        const city = String(g.place || "").split(",")[0];
+        const sub = g.sub || g.n + (g.n === 1 ? " event" : " events");
+        return `<g class="pt zrow lv-${g.level}${g.flash ? " flash" : ""}" data-g="${i}" ${opts.clickable ? `tabindex="0" role="button" aria-label="${mapEsc(g.place)}: ${mapEsc(sub)}${g.flash ? ", open case" : ""}. Open details."` : ""}>
+          <rect class="zrow-bg" x="${BX + 8}" y="${(y - RH / 2 + 2).toFixed(1)}" width="${BW - 16}" height="${RH - 4}" rx="8"/>
+          ${g.flash ? `<circle class="ring" cx="${BX + 24}" cy="${y.toFixed(1)}" r="6"/>` : ""}
+          <circle class="core" cx="${BX + 24}" cy="${y.toFixed(1)}" r="6"/>
+          <text class="zname" x="${BX + 40}" y="${(y + 5).toFixed(1)}">${mapEsc(city)}</text>
+          <text class="zsub" x="${BX + BW - 18}" y="${(y + 4.5).toFixed(1)}" text-anchor="end">${mapEsc(sub)}</text>
+        </g>`;
       })
       .join("");
-    zoom = `<g class="zoom"><path class="zoom-line" d="M${home[0].toFixed(1)} ${(home[1] + 8).toFixed(1)}L${(BX + BW / 2).toFixed(1)} ${BY}"/><rect class="zoom-box" x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="10"/><text class="zoom-title" x="${BX + 12}" y="${BY + 17}">Close-up: near ScamOwl</text>${homeZ}${zdots}</g>`;
+    const moreLine = more
+      ? `<text class="zmore" x="${BX + 16}" y="${BY + BH - 10}">+ ${more} more nearby ${more === 1 ? "place" : "places"}</text>`
+      : "";
+    zoom = `<g class="zoom"><path class="zoom-line" d="M${home[0].toFixed(1)} ${(home[1] + 8).toFixed(1)}L${(BX + BW / 2).toFixed(1)} ${BY}"/><rect class="zoom-box" x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="12"/><text class="zoom-title" x="${BX + 14}" y="${BY + 19}">Near ScamOwl</text>${zrows}${moreLine}</g>`;
   }
   const homeMark = `<g class="home-pt"><circle class="ring" cx="${home[0].toFixed(1)}" cy="${home[1].toFixed(1)}" r="7"/><circle class="core" cx="${home[0].toFixed(1)}" cy="${home[1].toFixed(1)}" r="5.5"/><text x="${(home[0] - 9).toFixed(1)}" y="${(home[1] - 9).toFixed(1)}" text-anchor="end">🛡 ${SHIELD_HOME.name}</text></g>`;
   let grid = "";

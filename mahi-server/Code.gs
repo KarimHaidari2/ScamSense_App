@@ -2153,6 +2153,7 @@ function sendOwnerWeekly() {
       <div style="font-size:24px;font-weight:800;color:#111827;margin-top:4px">${active.size} of ${users.length} ${users.length === 1 ? "person" : "people"} used ScamOwl this week</div>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:14px;table-layout:fixed"><tr>${tile("Users", users.length)}${tile("New", newUsers.length)}${tile("Scams caught", scams, scams ? "#B42318" : "")}${tile("Alerts", alerts.length, alerts.length ? "#B42318" : "")}</tr></table>
       <div style="margin-top:16px;padding:12px 14px;border-radius:12px;background:#EEF4FF;font-size:14px;color:#14213D">🛡 ${esc(shieldWeekLine() || "Shield is on.")}</div>
+      ${closedWeekHtml()}
       ${list("Needs follow-up", follow, r => `${name(r)} — ${r[col("Email")] || ""}`)}
       ${list("New this week", newUsers, r => `${name(r)} — ${r[col("Email")] || "no email yet"}`)}
       ${list("Quiet for 7+ days", quiet, r => `${name(r)} — last active ${Utilities.formatDate(new Date(r[col("Last active")]), Session.getScriptTimeZone(), "MMM d")}`)}
@@ -2162,6 +2163,51 @@ function sendOwnerWeekly() {
     ),
     name: "ScamOwl Owner"
   });
+}
+/* The weekly email's "Cases you closed" part. */
+function closedWeekHtml() {
+  let closed = [];
+  let open = 0;
+  try {
+    closed = shieldClosedThisWeek();
+    const sh = getDb().getSheetByName("Security");
+    const n = sh && sh.getLastRow() > 1 ? Math.min(300, sh.getLastRow() - 1) : 0;
+    const evs = n
+      ? sh
+          .getRange(sh.getLastRow() - n + 1, 1, n, SHIELD.SEC_COLS.length)
+          .getValues()
+          .map(r => ({
+            t: iso(r[0]),
+            level: r[1],
+            what: r[2],
+            device: String(r[3]).slice(0, 24),
+            account: r[5],
+            did: r[7],
+            map: (() => {
+              try {
+                return r[9] ? JSON.parse(r[9]) : null;
+              } catch (e) {
+                return null;
+              }
+            })()
+          }))
+      : [];
+    open = shieldIncidents(evs).filter(i => i.status !== "closed").length;
+  } catch (e) {}
+  if (!closed.length && !open) return "";
+  const lv = { high: "Serious", medium: "To watch", low: "Wrong sign-in tries" };
+  const day = d => Utilities.formatDate(new Date(d), Session.getScriptTimeZone(), "EEE MMM d, h:mm a");
+  return `<div style="font-size:14px;font-weight:800;color:#111827;margin-top:18px">Security cases: ${closed.length} closed this week${open ? `, ${open} still open` : ""}</div>${
+    closed.length
+      ? `<ul style="padding-left:18px;font-size:14px;line-height:1.5;color:#111827;margin:6px 0">${closed
+          .slice(0, 20)
+          .map(
+            c =>
+              `<li><b>${esc(c.where || "Unknown place")}</b> · ${esc(lv[c.level] || "Incident")}${c.tries ? ` · ${c.tries} ${c.tries === 1 ? "step" : "steps"}` : ""}<br><span style="color:#5F6673">Closed ${esc(day(c.t))}${c.by ? " by " + esc(c.by) : ""}${c.note ? " · " + esc(c.note) : ""}</span></li>`
+          )
+          .join("")}</ul>`
+      : ""
+  }${open ? `<div style="font-size:13px;color:#B42318">Open cases keep flashing on the Shield map until you close them.</div>` : ""}`;
 }
 // For testing: sends this week's summary to you now.
 function sendWeeklyNow() {
@@ -5171,11 +5217,31 @@ function shieldActivityFor(u) {
   return out.sort((a, b) => (a.t < b.t ? 1 : -1)).slice(0, 15);
 }
 
+/* Speed: heavy parts of the Shield page (checking every seal in the log, Scam Radar) are worked out at most
+   every couple of minutes, not on every 5-second refresh. */
+function shCached(key, secs, fn) {
+  const c = CacheService.getScriptCache();
+  try {
+    const hit = c.get("sh:" + key);
+    if (hit) return JSON.parse(hit);
+  } catch (e) {}
+  const v = fn();
+  try {
+    const t = JSON.stringify(v);
+    if (t.length < 90000) c.put("sh:" + key, t, secs);
+  } catch (e) {}
+  return v;
+}
 /* ----- Owner app: the Security page ----- */
 function shieldOwner(role, req) {
   const a = String(req.action);
   if (a === "security") {
     const sh = getDb().getSheetByName("Security");
+    // The Shield page asks every 5 seconds. Unless something new happened, the answer is a quick "same".
+    if (req.since && !req.full && sh && sh.getLastRow() > 1) {
+      const last = new Date(sh.getRange(sh.getLastRow(), 1).getValue()).getTime();
+      if (!(last > Date.parse(req.since))) return { ok: true, role, same: true };
+    }
     let events = [];
     if (sh && sh.getLastRow() > 1) {
       const n = Math.min(300, sh.getLastRow() - 1);
@@ -5199,7 +5265,8 @@ function shieldOwner(role, req) {
               return null;
             }
           })()
-        }));
+        }))
+        .map(e => Object.assign(e, { ik: String((e.map && e.map.h) || e.device || "").slice(0, 10) }));
     }
     const since = Date.now() - 7 * 864e5;
     const week = events.filter(e => Date.parse(e.t) > since);
@@ -5231,17 +5298,58 @@ function shieldOwner(role, req) {
           first: new Date(c.first).toISOString(),
           last: new Date(c.last).toISOString()
         })),
-      seal: shieldVerifyLog(),
-      radar: radarOwner(),
+      seal: shCached("seal:" + (sh ? sh.getLastRow() : 0), 120, shieldVerifyLog),
+      radar: shCached("radarOwner", 120, radarOwner),
       live: shieldLiveData(true),
       lockdown: shieldLockdown(),
       door: { connected: !!doorSecret(), required: doorRequiredOn(), hidden: doorHidden() },
       evidence: role === "owner" ? shieldEvidenceList() : null, // IP addresses: the owner only
       incidents: shieldIncidents(events),
-      score: shieldScore(JSON.parse(shieldProps().getProperty("SHIELD_TEST") || "null"), shieldVerifyLog())
+      closed: (() => {
+        const c = shieldClosed();
+        const o = {};
+        Object.keys(c).forEach(k => (o[k] = c[k].t));
+        return o;
+      })(),
+      score: shieldScore(
+        JSON.parse(shieldProps().getProperty("SHIELD_TEST") || "null"),
+        shCached("seal:" + (sh ? sh.getLastRow() : 0), 120, shieldVerifyLog)
+      )
     };
   }
   if (role === "viewer") return { error: "Viewers can look, but can't make changes." };
+  if (a === "sec_close") {
+    const keys = [].concat(req.keys || req.key || []).slice(0, 60);
+    if (!keys.length) return { error: "Which incident?" };
+    const sh = getDb().getSheetByName("Security");
+    const n = sh && sh.getLastRow() > 1 ? Math.min(300, sh.getLastRow() - 1) : 0;
+    const evs = n
+      ? sh
+          .getRange(sh.getLastRow() - n + 1, 1, n, SHIELD.SEC_COLS.length)
+          .getValues()
+          .map(r => ({
+            t: iso(r[0]),
+            level: r[1],
+            what: r[2],
+            device: String(r[3]).slice(0, 24),
+            account: r[5],
+            did: r[7],
+            map: (() => {
+              try {
+                return r[9] ? JSON.parse(r[9]) : null;
+              } catch (e) {
+                return null;
+              }
+            })()
+          }))
+      : [];
+    const done = shieldCloseIncidents(keys, req.by || "", req.note || "", evs);
+    shieldLog("info", "Incident closed by the team", req, {
+      details: done + " closed" + (req.note ? ": " + String(req.note).slice(0, 80) : ""),
+      action: "closed"
+    });
+    return shieldOwner(role, { action: "security" });
+  }
   if (a === "sec_unblock") {
     shieldUnblock(req.kind === "acct" ? "acct" : "dev", String(req.id || ""));
     shieldLog("info", "Unblocked by the team", req, {
@@ -6783,6 +6891,7 @@ function shieldLiveData(owner) {
     const places = {},
       countries = {},
       kinds = {};
+    const closed = shieldClosed();
     rows.forEach(r => {
       const t = new Date(r[0]).getTime();
       if (!(t > since)) return;
@@ -6805,7 +6914,14 @@ function shieldLiveData(owner) {
       }
       if (lv === "test") out.week.tests++;
       if (m && m.w) places[m.w] = 1;
-      if (out.events.length < 40 && (real || lv === "test" || (owner && lv === "low" && m && m.w)))
+      // A case the team closed leaves the map (it still counts in the week's numbers).
+      const ik = String((m && m.h) || r[3] || "").slice(0, 10);
+      const shut = closed[ik] && Date.parse(closed[ik].t) >= t;
+      if (
+        !shut &&
+        out.events.length < 40 &&
+        (real || (lv === "test" && Date.now() - t < 864e5) || (owner && lv === "low" && m && m.w))
+      )
         out.events.push({
           t: new Date(t).toISOString(),
           what: kind,
@@ -7394,9 +7510,13 @@ function shieldIncidents(rows) {
       inc.dev = e.device;
       inc.h = e.map && e.map.h;
     });
-  return out
+  const closed = shieldClosed();
+  const list = out
+    // One wrong sign-in try is not an incident. Several, or anything worse, is.
     .filter(i => i.steps.length > 1 || i.level !== "low")
     .map(i => {
+      const c = closed[i.key];
+      const isClosed = !!(c && Date.parse(c.t) >= Date.parse(i.end));
       const blocked = (i.h && shieldBlocked("ip", i.h)) || (i.dev && shieldBlocked("dev", i.dev));
       return {
         key: i.key,
@@ -7407,12 +7527,85 @@ function shieldIncidents(rows) {
         c: i.c,
         tries: i.steps.length,
         accounts: Object.keys(i.accounts).length,
-        status: blocked ? "blocked" : Date.now() - Date.parse(i.end) < 15 * 60000 ? "active" : "ended",
+        status: isClosed
+          ? "closed"
+          : blocked
+            ? "blocked"
+            : Date.now() - Date.parse(i.end) < 15 * 60000
+              ? "active"
+              : "ended",
+        closed: isClosed ? { t: c.t, by: c.by || "", note: c.note || "" } : null,
         steps: i.steps.slice(-12)
       };
     })
-    .sort((a, b) => Date.parse(b.end) - Date.parse(a.end))
-    .slice(0, 12);
+    .sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
+  // Open ones first (they stay until the team closes them), then the last few closed this week.
+  const weekAgo = Date.now() - 7 * 864e5;
+  return list
+    .filter(i => i.status !== "closed")
+    .slice(0, 40)
+    .concat(list.filter(i => i.status === "closed" && Date.parse(i.closed.t) > weekAgo).slice(0, 12));
+}
+
+/* ----- Closing incidents: the team marks a case as handled. Its dots leave the map; it goes in the weekly email. ----- */
+const CLOSED_COLS = ["Closed", "By", "Where", "Level", "Steps", "Started", "Ended", "Note", "Key"];
+function shieldClosed() {
+  try {
+    return JSON.parse(shieldProps().getProperty("SHIELD_CLOSED") || "{}") || {};
+  } catch (e) {
+    return {};
+  }
+}
+/* keys: incident keys (the first 10 characters of the connection code or device). Returns how many were closed. */
+function shieldCloseIncidents(keys, by, note, events) {
+  const all = shieldClosed();
+  const cut = Date.now() - 35 * 864e5;
+  Object.keys(all).forEach(k => {
+    if (!(Date.parse(all[k].t) > cut)) delete all[k];
+  });
+  const open = {};
+  shieldIncidents(events || []).forEach(i => {
+    if (i.status !== "closed") open[i.key] = i;
+  });
+  const now = new Date();
+  const rows = [];
+  (keys || []).map(String).forEach(k => {
+    k = k.slice(0, 10);
+    if (!k) return;
+    all[k] = { t: now.toISOString(), by: String(by || "").slice(0, 60), note: String(note || "").slice(0, 160) };
+    const i = open[k];
+    rows.push([
+      now,
+      String(by || ""),
+      i ? i.where || "Unknown place" : "",
+      i ? i.level : "",
+      i ? i.tries : "",
+      i ? new Date(i.start) : "",
+      i ? new Date(i.end) : "",
+      String(note || "").slice(0, 300),
+      k
+    ]);
+  });
+  shieldProps().setProperty("SHIELD_CLOSED", JSON.stringify(all));
+  if (rows.length) {
+    const sh = getDb().getSheetByName("Closed incidents") || getDb().insertSheet("Closed incidents");
+    if (sh.getLastRow() === 0) sh.appendRow(CLOSED_COLS);
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, CLOSED_COLS.length).setValues(safeRows(rows));
+  }
+  return rows.length;
+}
+/* For the Monday email: what the team closed this week. */
+function shieldClosedThisWeek() {
+  const sh = getDb().getSheetByName("Closed incidents");
+  if (!sh || sh.getLastRow() < 2) return [];
+  const since = Date.now() - 7 * 864e5;
+  const n = Math.min(300, sh.getLastRow() - 1);
+  return sh
+    .getRange(sh.getLastRow() - n + 1, 1, n, CLOSED_COLS.length)
+    .getValues()
+    .filter(r => new Date(r[0]).getTime() >= since)
+    .map(r => ({ t: r[0], by: r[1], where: r[2], level: r[3], tries: r[4], note: r[7] }))
+    .reverse();
 }
 
 /* Shield Score: 100 when every defense is proven to work. */

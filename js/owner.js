@@ -493,6 +493,8 @@ function clearScreen() {
 function signOut(expired) {
   token = "";
   data = null;
+  sec = null;
+  cacheClear();
   clearScreen();
   try {
     sessionStorage.removeItem("own_t");
@@ -501,22 +503,64 @@ function signOut(expired) {
 }
 
 /* ----- loading ----- */
-async function load(quiet) {
-  if (!quiet) main.innerHTML = `<p class="loading">Loading…</p>`;
+// Speed: the last overview and Shield data are kept on this device (for 12 hours, cleared on sign-out),
+// so every page opens instantly and the newest data replaces it a moment later.
+const OWN_CACHE = "own_cache";
+function cacheGet(k) {
   try {
-    data = await api({ action: "overview" });
-    Object.keys(people).forEach(k => delete people[k]); // so a person's page shows their newest details
-    $("nav").hidden = false;
-    $("teamtab").hidden = data.role !== "owner";
-    document.body.dataset.role = data.role || "owner";
-    $("who").innerHTML =
-      `${DEMO ? `<span class="chip c-quiet">Sample data</span><a class="exitdemo" href="owner.html">Exit sample · Sign in</a>` : ""}<span class="email">${esc(data.owner)} · ${esc({ owner: "Owner", admin: "Admin", viewer: "Viewer" }[data.role || "owner"])}</span><button class="iconbtn" id="refresh" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4"/></svg></button>${DEMO ? "" : `<button class="linkbtn" id="signout">Sign out</button>`}`;
-    $("refresh").onclick = () => load();
-    if ($("signout")) $("signout").onclick = () => signOut();
-    const open = data.users.filter(needsFollow).length;
-    $("alertbadge").hidden = !open;
-    $("alertbadge").textContent = open;
-    setCaseBadge(data.support);
+    const c = JSON.parse(localStorage.getItem(OWN_CACHE + "_" + k) || "null");
+    return c && Date.now() - c.t < 12 * 36e5 ? c.d : null;
+  } catch (e) {
+    return null;
+  }
+}
+function cachePut(k, d) {
+  if (DEMO) return;
+  try {
+    localStorage.setItem(OWN_CACHE + "_" + k, JSON.stringify({ t: Date.now(), d }));
+  } catch (e) {}
+}
+function cacheClear() {
+  try {
+    Object.keys(localStorage)
+      .filter(k => k.indexOf(OWN_CACHE) === 0)
+      .forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+}
+function applyOverview() {
+  Object.keys(people).forEach(k => delete people[k]); // so a person's page shows their newest details
+  $("nav").hidden = false;
+  $("teamtab").hidden = data.role !== "owner";
+  document.body.dataset.role = data.role || "owner";
+  $("who").innerHTML =
+    `${DEMO ? `<span class="chip c-quiet">Sample data</span><a class="exitdemo" href="owner.html">Exit sample · Sign in</a>` : ""}<span class="email">${esc(data.owner)} · ${esc({ owner: "Owner", admin: "Admin", viewer: "Viewer" }[data.role || "owner"])}</span><button class="iconbtn" id="refresh" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4"/></svg></button>${DEMO ? "" : `<button class="linkbtn" id="signout">Sign out</button>`}`;
+  $("refresh").onclick = () => load();
+  if ($("signout")) $("signout").onclick = () => signOut();
+  const open = data.users.filter(needsFollow).length;
+  $("alertbadge").hidden = !open;
+  $("alertbadge").textContent = open;
+  setCaseBadge(data.support);
+}
+async function load(quiet) {
+  // Open right away with what this device saw last time.
+  let fromCache = false;
+  if (!data && !DEMO) {
+    const c = cacheGet("overview");
+    if (c) {
+      data = c;
+      if (!sec) sec = cacheGet("security");
+      applyOverview();
+      route();
+      fromCache = true;
+    }
+  }
+  if (!quiet && !fromCache) main.innerHTML = `<p class="loading">Loading…</p>`;
+  try {
+    const fresh = await api({ action: "overview" });
+    const changed = !fromCache || JSON.stringify(fresh) !== JSON.stringify(data);
+    data = fresh;
+    cachePut("overview", data);
+    applyOverview();
     // Opened from a "New case" email link before signing in? Go to that case now.
     let back = "";
     try {
@@ -524,13 +568,30 @@ async function load(quiet) {
       sessionStorage.removeItem("own_hash");
     } catch (e) {}
     if (back && !location.hash) return go(back.slice(1));
-    route();
+    const tab = (location.hash.slice(1) || "overview").split("/")[0];
+    // Pages that live on the overview data redraw only if something changed (and not while typing).
+    if (!fromCache || (changed && !/^(security|live|cases|case|person)$/.test(tab) && !typingNow())) route();
     if (!caseSeen) watchCases();
+    // Get the Shield page ready in the background, so it opens instantly.
+    if (!sec || fromCache)
+      setTimeout(async () => {
+        try {
+          const s2 = await api({ action: "security" });
+          sec = s2;
+          cachePut("security", sec);
+          setSecBadge(sec);
+          if (onShield()) drawSecurity();
+        } catch (e) {}
+      }, 300);
   } catch (e) {
-    if ((token || DEMO) && e.message && !main.querySelector(".gate"))
+    if ((token || DEMO) && e.message && !main.querySelector(".gate") && !fromCache)
       main.innerHTML = `<p class="err pad">${esc(e.message)}</p>`;
   }
 }
+const typingNow = () => {
+  const a = document.activeElement;
+  return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && main.contains(a));
+};
 
 /* ----- navigation ----- */
 function go(hash) {
@@ -1216,11 +1277,14 @@ async function securityTab() {
   main.innerHTML = sec ? securityHTML(sec) : `<h1>ScamOwl Shield</h1><p class="muted">Loading…</p>`;
   bindSecurityTab();
   try {
-    sec = await api({ action: "security" });
-    if (onShield()) drawSecurity();
+    const fresh = await api({ action: "security" });
+    const changed = JSON.stringify(fresh) !== JSON.stringify(sec);
+    sec = fresh;
+    cachePut("security", sec);
+    if (onShield() && changed && !typingNow()) drawSecurity();
     setSecBadge(sec);
   } catch (e) {
-    if (e.message) main.innerHTML = `<h1>ScamOwl Shield</h1><p class="err">${esc(e.message)}</p>`;
+    if (e.message && !sec) main.innerHTML = `<h1>ScamOwl Shield</h1><p class="err">${esc(e.message)}</p>`;
   }
   startSecPoll();
 }
@@ -1240,6 +1304,11 @@ function noteNewEvents(fresh) {
   }
   if (newest) secLastT = Math.max(secLastT, newest);
 }
+let secPolls = 0;
+const secPopOpen = () => {
+  const p = $("mpop");
+  return !!(p && !p.hidden);
+};
 function startSecPoll() {
   if (sec) noteNewEvents(sec);
   clearInterval(secTimer);
@@ -1247,13 +1316,19 @@ function startSecPoll() {
     if (!onShield() && !onLive()) return clearInterval(secTimer);
     if (document.hidden || document.querySelector("#sectest[disabled], #secsim[disabled]")) return;
     try {
-      const fresh = await api({ action: "security" });
+      // Quick check: the server only sends everything when something new happened (or every 30 seconds).
+      secPolls++;
+      const newest = sec && sec.events && sec.events[0] ? sec.events[0].t : "";
+      const fresh = await api({ action: "security", since: newest, full: secPolls % 6 === 0 });
+      if (fresh.same) return;
       const changed =
-        JSON.stringify(fresh.events.slice(0, 5)) !== JSON.stringify((sec.events || []).slice(0, 5));
+        JSON.stringify(fresh.events.slice(0, 5)) !== JSON.stringify((sec.events || []).slice(0, 5)) ||
+        JSON.stringify(fresh.incidents) !== JSON.stringify(sec.incidents);
       sec = fresh;
+      cachePut("security", sec);
       setSecBadge(sec);
       noteNewEvents(sec);
-      if (changed && onShield()) drawSecurity();
+      if (changed && onShield() && !typingNow() && !secPopOpen()) drawSecurity();
       if (onLive()) postLive();
     } catch (e) {}
   }, 5000);
@@ -1398,25 +1473,35 @@ function confirmLock() {
   toast("Tap again to turn on Lockdown.");
   return false;
 }
-/* ----- Incidents: each attacker's story ----- */
-function incidentsHTML(list) {
+/* ----- Incidents: each attacker's story. Open ones stay (and flash on the map) until the team closes them. ----- */
+function incidentsHTML(list, canAct) {
   if (!list) return "";
   const st = {
     blocked: ["Blocked", "c-blocked"],
     active: ["Happening now", "c-follow"],
-    ended: ["Stopped", "c-active"]
+    ended: ["Quiet now", "c-active"],
+    closed: ["Closed", "c-quiet"]
   };
-  return `<section class="card"><h2>Incidents</h2><p class="muted small">Shield ties together everything one attacker did (same connection or device) into one story, like a security team would.</p>${
-    list.length
-      ? `<ul class="incidents">${list
-          .map(i => {
-            const [lab, cls] = st[i.status] || st.ended;
-            return `<li class="inc lv-${i.level}"><details><summary><span class="inc-flag" aria-hidden="true">${typeof flagOf === "function" && i.c ? flagOf(i.c) : "🌐"}</span><span class="inc-main"><b>${esc(i.where || "Unknown place")}</b> <span class="chip ${cls}">${lab}</span><small>${i.tries} ${i.tries === 1 ? "step" : "steps"}${i.accounts ? ` · ${i.accounts} ${i.accounts === 1 ? "account" : "accounts"} targeted` : ""} · ${esc(when(i.start))}${i.end !== i.start ? " to " + esc(when(i.end)) : ""}</small></span></summary>
-              <ol class="inc-steps">${i.steps.map(x => `<li class="lv-${x.level}"><b>${esc(x.what)}</b><small>${esc(when(x.t))}${x.did ? " · " + esc(x.did) : ""}</small></li>`).join("")}</ol><div class="inc-ai"><button class="btn" data-explain="${esc(i.key)}">✨ Explain this incident</button><div class="ai-out" id="ai-${esc(i.key)}"></div></div></details></li>`;
-          })
-          .join("")}</ul>`
-      : `<p class="muted">No incidents this week.</p>`
-  }</section>`;
+  const open = list.filter(i => i.status !== "closed");
+  const done = list.filter(i => i.status === "closed");
+  const item = i => {
+    const [lab, cls] = st[i.status] || st.ended;
+    return `<li class="inc lv-${i.level}${i.status === "closed" ? " inc-closed" : " inc-open"}"><details><summary><span class="inc-flag" aria-hidden="true">${typeof flagOf === "function" && i.c ? flagOf(i.c) : "🌐"}</span><span class="inc-main"><b>${esc(i.where || "Unknown place")}</b> <span class="chip ${cls}">${lab}</span><small>${i.tries} ${i.tries === 1 ? "step" : "steps"}${i.accounts ? ` · ${i.accounts} ${i.accounts === 1 ? "account" : "accounts"} targeted` : ""} · ${esc(when(i.start))}${i.end !== i.start ? " to " + esc(when(i.end)) : ""}${i.closed ? ` · closed ${esc(when(i.closed.t))}${i.closed.note ? ": " + esc(i.closed.note) : ""}` : ""}</small></span></summary>
+      <ol class="inc-steps">${i.steps.map(x => `<li class="lv-${x.level}"><b>${esc(x.what)}</b><small>${esc(when(x.t))}${x.did ? " · " + esc(x.did) : ""}</small></li>`).join("")}</ol>${
+        i.status !== "closed" && canAct
+          ? `<div class="close-case"><input type="text" maxlength="160" data-note="${esc(i.key)}" placeholder="What happened? (optional, e.g. customer forgot password)" aria-label="Note for the weekly report"><button class="btn primary" data-close="${esc(i.key)}">✓ Close case</button></div>`
+          : ""
+      }<div class="inc-ai"><button class="btn" data-explain="${esc(i.key)}">✨ Explain this incident</button><div class="ai-out" id="ai-${esc(i.key)}"></div></div></details></li>`;
+  };
+  return `<section class="card"><h2>Incidents${open.length ? ` <span class="chip c-follow">${open.length} open</span>` : ""}</h2><p class="muted small">Shield ties together everything one attacker did (same connection or device) into one case. Open cases flash on the map until you close them. Closed cases go in your Monday email.</p>${
+    open.length
+      ? `<ul class="incidents">${open.map(item).join("")}</ul>${
+          canAct && open.filter(i => i.status === "ended").length > 1
+            ? `<p class="sec-actions"><button class="btn" id="closeall">✓ Close all ${open.filter(i => i.status === "ended").length} that are quiet now</button></p>`
+            : ""
+        }`
+      : `<p class="muted">No open cases. 👍</p>`
+  }${done.length ? `<details class="closed-list"><summary>Closed this week (${done.length})</summary><ul class="incidents">${done.map(item).join("")}</ul></details>` : ""}</section>`;
 }
 let radarView = "us"; // Scam Radar map: "us" or "world"
 const capFirst = t =>
@@ -1461,42 +1546,41 @@ function radarHTML(r) {
   </section>`;
 }
 let mapGroups = []; // the events behind each dot, for the card that opens on click
+/* Is this event part of a case the team already closed? */
+const evClosed = (e, closed) => {
+  const c = closed && e.ik && closed[e.ik];
+  return !!(c && Date.parse(c) >= Date.parse(e.t));
+};
 function shieldMapHTML(s, canAct) {
-  const since = Date.now() - 7 * 864e5;
-  const seen = {};
-  mapGroups = [];
-  (s.events || [])
-    // Only attacks, wrong tries and tests. Team actions (like "Unblocked by the team") are not attacks.
-    .filter(e => e.map && e.map.ll && Date.parse(e.t) > since && e.level !== "info")
-    .forEach(e => {
-      const k = e.map.w + "|" + (e.level === "test" ? "test" : "real");
-      if (!(k in seen)) seen[k] = mapGroups.push({ place: e.map.w, ll: e.map.ll, events: [] }) - 1;
-      mapGroups[seen[k]].events.push(e);
-    });
-  const lvl = g =>
-    g.events.some(e => e.level === "high")
-      ? "high"
-      : g.events[0].level === "test"
-        ? "test"
-        : g.events.some(e => e.level === "medium")
-          ? "med"
-          : "low";
-  // Tests are drawn first, so a real attack from the same city is drawn on top and never hidden.
-  mapGroups.sort((a, b) => (a.events[0].level === "test" ? 0 : 1) - (b.events[0].level === "test" ? 0 : 1));
-  const inner = attackMapInner(
-    mapGroups.map(g => ({
-      place: g.place,
-      ll: g.ll,
-      level: lvl(g),
-      n: g.events.length,
-      fresh: Date.now() - Date.parse(g.events[0].t) < 10 * 60000
-    })),
-    { clickable: true, labels: 12 }
-  );
+  const now = Date.now();
+  const closed = s.closed || {};
+  // Open cases stay on the map (flashing) until the team closes them. Tests and single wrong
+  // sign-in tries show for one day. Team actions are never on the map.
+  const openKeys = new Set((s.incidents || []).filter(i => i.status !== "closed").map(i => i.key));
+  const items = (s.events || [])
+    .filter(e => e.map && e.map.ll && e.level !== "info" && !e.map.team && !evClosed(e, closed))
+    .filter(e => (e.level !== "test" && openKeys.has(e.ik)) || now - Date.parse(e.t) < 864e5)
+    .map(e => ({
+      place: e.map.w,
+      ll: e.map.ll,
+      t: e.t,
+      level: e.level === "high" ? "high" : e.level === "medium" ? "med" : e.level === "test" ? "test" : "low",
+      open: e.level !== "test" && openKeys.has(e.ik),
+      ev: e
+    }));
+  const groups = cityGroups(items);
+  mapGroups = groups.map(g => ({
+    place: g.place,
+    ll: g.ll,
+    events: g.items.map(x => x.ev),
+    keys: [...new Set(g.items.filter(x => x.open).map(x => x.ev.ik))],
+    sub: g.sub
+  }));
+  const inner = attackMapInner(groups, { clickable: true, labels: 12 });
   const places = mapGroups.length;
   return `<section class="card shmap-card"><h2>Live attack map</h2>
-    <div class="shmap-wrap"><div class="shmap"><svg viewBox="0 22 1000 392" aria-label="${places} places attacks came from in the last 7 days"><image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>${inner}</svg></div><div class="mpop" id="mpop" hidden role="dialog" aria-label="Attack details"></div></div>
-    <p class="muted small shmap-key"><span class="k k-high"></span>Serious <span class="k k-med"></span>To watch <span class="k k-test"></span>Test <span class="k k-low"></span>Noted (a wrong sign-in try)${places ? " · Click a dot to see what happened there" : " · No attacks with a location yet."}</p>
+    <div class="shmap-wrap"><div class="shmap"><svg viewBox="0 22 1000 392" aria-label="${places} places with open cases or activity today"><image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>${inner}</svg></div><div class="mpop" id="mpop" hidden role="dialog" aria-label="Attack details"></div></div>
+    <p class="muted small shmap-key"><span class="k k-high"></span>Serious <span class="k k-med"></span>To watch <span class="k k-low"></span>Noted (wrong sign-in tries) <span class="k k-test"></span>Test · <span class="k k-flash"></span>Flashing = open case, until you close it${places ? " · Click a dot or a row to see what happened and close it" : " · Nothing open right now. 👍"}</p>
     ${
       canAct
         ? `<div class="sec-actions"><label class="sim-pick">Simulate from <select id="simplace">${MAP_PLACES.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select></label><button class="btn" id="secsim">Simulate an attack</button></div><p class="muted small">A simulation is marked TEST everywhere and never counts as a real attack.</p>`
@@ -1595,7 +1679,7 @@ function securityHTML(s) {
     <div class="stat"><b>${t ? t.passed + "/" + t.total : "—"}</b><span>Attack test</span></div>
   </div>
   ${shieldTopHTML(s)}
-  ${shieldMapHTML(s, s.role !== "viewer")}${incidentsHTML(s.incidents)}${radarHTML(s.radar)}${testCard}${blockCard}${campCard}${sealCard}${evidenceHTML(s.evidence)}${evCard}`;
+  ${shieldMapHTML(s, s.role !== "viewer")}${incidentsHTML(s.incidents, s.role !== "viewer")}${radarHTML(s.radar)}${testCard}${blockCard}${campCard}${sealCard}${evidenceHTML(s.evidence)}${evCard}`;
 }
 const campLabel = k =>
   k.charAt(0) === "@"
@@ -1661,19 +1745,30 @@ function shieldReport(s) {
   win.document.write(html);
   win.document.close();
 }
-/* The card that opens when you click a dot on the map. */
-function openMapCard(i) {
+/* The card that opens when you click a dot (or a row in the close-up) on the map. */
+function openMapCard(i, el) {
   const g = mapGroups[i];
   const pop = $("mpop");
   if (!g || !pop) return;
-  const x = ((g.ll[1] + 180) / 360) * 100;
-  const y = ((((90 - g.ll[0]) / 180) * 500 - 22) / 392) * 100; // the map shows y 22 to 414 of 500
+  const wrap = main.querySelector(".shmap-wrap");
+  let x = ((g.ll[1] + 180) / 360) * 100;
+  let y = ((((90 - g.ll[0]) / 180) * 500 - 22) / 392) * 100; // the map shows y 22 to 414 of 500
+  let below = y < 45;
+  if (el && el.classList.contains("zrow") && wrap) {
+    // A row in the close-up panel: the card opens to its right, from the top of the map down.
+    const r = el.getBoundingClientRect(),
+      w = wrap.getBoundingClientRect();
+    x = ((r.right - w.left) / w.width) * 100 + 20;
+    y = 2;
+    below = true;
+  }
   pop.style.left = Math.min(Math.max(x, 18), 82) + "%";
   pop.style.top = y + "%";
-  pop.classList.toggle("below", y < 45);
+  pop.classList.toggle("below", below);
+  const canAct = sec && sec.role !== "viewer";
   pop.innerHTML = `<button class="mpop-x" aria-label="Close">×</button>
     <b class="mpop-place">📍 ${esc(g.place)}</b>
-    <small class="muted">${g.events.length} ${g.events.length === 1 ? "event" : "events"} in the last 7 days</small>
+    <small class="muted">${esc(g.sub || g.events.length + " events")}${g.keys.length ? ` · <b class="open-word">${g.keys.length} open ${g.keys.length === 1 ? "case" : "cases"}</b>` : ""}</small>
     <ul>${g.events
       .slice(0, 4)
       .map(e => {
@@ -1683,9 +1778,33 @@ function openMapCard(i) {
       })
       .join(
         ""
-      )}</ul>${g.events.length > 4 ? `<small class="muted">and ${g.events.length - 4} more in the list below</small>` : ""}`;
+      )}</ul>${g.events.length > 4 ? `<small class="muted">and ${g.events.length - 4} more in Incidents below</small>` : ""}${
+      g.keys.length && canAct
+        ? `<div class="close-case"><input id="mpop-note" type="text" maxlength="160" placeholder="What happened? (optional, e.g. forgot password)" aria-label="Note for the weekly report"><button class="btn primary" id="mpop-close">✓ Close ${g.keys.length === 1 ? "case" : g.keys.length + " cases"}</button></div>`
+        : ""
+    }`;
   pop.hidden = false;
   pop.querySelector(".mpop-x").onclick = () => (pop.hidden = true);
+  const cb = $("mpop-close");
+  if (cb) cb.onclick = () => closeCases(g.keys, $("mpop-note").value, cb);
+}
+/* Close one or more cases: their dots leave the map, and they go in the Monday email. */
+async function closeCases(keys, note, btn) {
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Closing…";
+  }
+  try {
+    sec = await api({ action: "sec_close", keys, note: String(note || "").trim(), by: data && data.owner });
+    drawSecurity();
+    toast(keys.length === 1 ? "Case closed. It's in your weekly report." : keys.length + " cases closed.");
+  } catch (e) {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "✓ Close case";
+    }
+    if (e.message) toast(e.message);
+  }
 }
 /* The card that opens when you click a state on the Scam Radar map. */
 function openStateCard(st, world) {
@@ -1727,14 +1846,15 @@ function foldBadge(title, s) {
   const r = s.radar;
   switch (title) {
     case "Live attack map": {
-      const n = new Set((s.events || []).filter(e => e.map && e.map.w).map(e => e.map.w)).size;
-      return n ? n + (n === 1 ? " place" : " places") : "Quiet";
+      const open = (s.incidents || []).filter(i => i.status !== "closed").length;
+      return open ? open + " open " + (open === 1 ? "case" : "cases") : "Quiet";
     }
-    case "Incidents":
-      return (s.incidents || []).length
-        ? (s.incidents || []).length +
-            ((s.incidents || []).some(i => i.status === "active") ? " · one happening now" : "")
-        : "None this week";
+    case "Incidents": {
+      const open = (s.incidents || []).filter(i => i.status !== "closed");
+      return open.length
+        ? open.length + " open" + (open.some(i => i.status === "active") ? " · one happening now" : "")
+        : "None open";
+    }
     case "Scam Radar":
       return r ? r.week + " scams caught this week" : "";
     case "Weekly attack test":
@@ -1901,11 +2021,26 @@ function bindSecurityTab() {
   main.querySelectorAll(".shmap .pt").forEach(d => {
     d.onclick = e => {
       e.stopPropagation();
-      openMapCard(+d.dataset.g);
+      openMapCard(+d.dataset.g, d);
     };
     d.onkeydown = e =>
-      (e.key === "Enter" || e.key === " ") && (e.preventDefault(), openMapCard(+d.dataset.g));
+      (e.key === "Enter" || e.key === " ") && (e.preventDefault(), openMapCard(+d.dataset.g, d));
   });
+  main.querySelectorAll("[data-close]").forEach(
+    b =>
+      (b.onclick = () => {
+        const n = main.querySelector(`[data-note="${CSS.escape(b.dataset.close)}"]`);
+        closeCases([b.dataset.close], n ? n.value : "", b);
+      })
+  );
+  const ca = $("closeall");
+  if (ca)
+    ca.onclick = () =>
+      closeCases(
+        (sec.incidents || []).filter(i => i.status === "ended").map(i => i.key),
+        "Closed together (quiet)",
+        ca
+      );
   const mapBox = main.querySelector(".shmap-wrap");
   if (mapBox)
     mapBox.onclick = e => {
@@ -2266,6 +2401,90 @@ function demoSecurity(d, body) {
       { w: "Dallas, Texas", ll: [32.78, -96.8] }
     ];
     s.events.forEach((e, i) => spots[i] && (e.map = spots[i]));
+    // A customer near Tulsa who forgot their password (8 tries), a serious one, and one wrong try nearby.
+    const tulsa = { w: "Tulsa, Oklahoma", ll: [36.15, -95.99] };
+    for (let k = 0; k < 8; k++)
+      s.events.push({
+        t: d(0, 40 - k * 3),
+        level: k === 7 ? "medium" : "low",
+        what: k === 7 ? "Too many wrong passwords on one account" : "Wrong password or code",
+        account: "joe@example.com",
+        did: k === 7 ? "sign-in paused 15 min, person emailed" : "counted",
+        map: tulsa,
+        ik: "tulsa00001"
+      });
+    s.events.push(
+      {
+        t: d(0, 6),
+        level: "high",
+        what: "Someone kept guessing passwords or codes",
+        did: "device blocked 60 min",
+        map: { w: "Tulsa, OK", ll: [36.16, -95.98] },
+        ik: "tulsa00002"
+      },
+      {
+        t: d(0, 5),
+        level: "high",
+        what: "One device tried many accounts",
+        did: "device blocked 24 h",
+        map: { w: "Tulsa, OK", ll: [36.16, -95.98] },
+        ik: "tulsa00002"
+      },
+      {
+        t: d(0, 50),
+        level: "low",
+        what: "Wrong password or code",
+        did: "counted",
+        map: { w: "Broken Arrow, Oklahoma", ll: [36.05, -95.79] },
+        ik: "barrow0003"
+      }
+    );
+    s.events.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+    const byPlace = { "Lagos, Nigeria": "a91f03c27b", "Manila, Philippines": "77c0e1aa41" };
+    s.events.forEach(e => !e.ik && (e.ik = (e.map && byPlace[e.map.w]) || "demo" + (e.t || "").slice(-6)));
+    s.incidents.unshift(
+      {
+        key: "tulsa00002",
+        start: d(0, 6),
+        end: d(0, 5),
+        level: "high",
+        where: "Tulsa, OK",
+        c: "US",
+        tries: 2,
+        accounts: 3,
+        status: "active",
+        steps: [
+          {
+            t: d(0, 6),
+            what: "Someone kept guessing passwords or codes",
+            did: "device blocked 60 min",
+            level: "high"
+          },
+          { t: d(0, 5), what: "One device tried many accounts", did: "device blocked 24 h", level: "high" }
+        ]
+      },
+      {
+        key: "tulsa00001",
+        start: d(0, 40),
+        end: d(0, 19),
+        level: "medium",
+        where: "Tulsa, Oklahoma",
+        c: "US",
+        tries: 8,
+        accounts: 1,
+        status: "ended",
+        steps: [
+          { t: d(0, 40), what: "Wrong password or code", did: "counted", level: "low" },
+          {
+            t: d(0, 19),
+            what: "Too many wrong passwords on one account",
+            did: "sign-in paused 15 min, person emailed",
+            level: "medium"
+          }
+        ]
+      }
+    );
+    s.closed = {};
     s.blocks.push({
       kind: "ip",
       id: "a91f03c27b5e44d0",
@@ -2274,6 +2493,14 @@ function demoSecurity(d, body) {
       until: new Date(Date.now() + 20 * 3600e3).toISOString()
     });
   }
+  if (body.action === "sec_close")
+    (body.keys || []).forEach(k => {
+      const t = new Date().toISOString();
+      s.closed[k] = t;
+      const i = s.incidents.find(x => x.key === k);
+      if (i)
+        Object.assign(i, { status: "closed", closed: { t, by: "owner@example.com", note: body.note || "" } });
+    });
   if (body.action === "sec_unblock")
     s.blocks = s.blocks.filter(b => !(b.kind === body.kind && b.id === body.id));
   if (body.action === "sec_test") s.test.at = new Date().toISOString();
