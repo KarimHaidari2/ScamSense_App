@@ -6,6 +6,9 @@
  */
 "use strict";
 (function () {
+  let liveGlobe = null,
+    usGlobe = null;
+  const globeOn = () => typeof globeSupported === "function" && globeSupported();
   const SERVER =
     "https://script.google.com/macros/s/AKfycbz_Lw2GX89fmcu1Dq2T_ueiPwPD8-JkvKHiCmqDqlkY01GmiR7Cw9wE5iV1GIgUWnZg/exec";
   const DEMO = /[?&]demo\b/.test(location.search);
@@ -283,9 +286,14 @@
         level: e.test ? "test" : e.level === "high" ? "high" : e.level === "low" ? "low" : "med"
       }))
     );
-    $("dots").innerHTML =
-      `<image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>` +
-      attackMapInner(groups, { labels: 12 });
+    if (globeOn()) {
+      liveGlobe = liveGlobe || new ScamGlobe({ view: { lat: 28, lng: -45, altitude: 1.8 } });
+      liveGlobe.mount(globeSlot($("dots")));
+      liveGlobe.attacks(groups, SHIELD_HOME).catch(() => {});
+    } else
+      $("dots").innerHTML =
+        `<image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>` +
+        attackMapInner(groups, { labels: 12 });
     // Feed
     $("feed").innerHTML = ev.length
       ? ev
@@ -316,7 +324,21 @@
     const live = ev.some(e => Date.now() - Date.parse(e.t) < 10 * 60000);
     $("replay").textContent = replayList.length ? (live ? "● Live" : "↻ Replaying recent attacks") : "";
   }
+  /* The 3D globe (js/globe-view.js) replaces the flat maps where the device can draw it. */
+  function globeSlot(svg) {
+    const box = svg.parentNode;
+    let slot = box.querySelector(".sg-slot");
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.className = "sg-slot";
+      box.appendChild(slot);
+      box.classList.add("sg-box");
+      svg.style.display = "none";
+    }
+    return slot;
+  }
   function replayStep() {
+    if (globeOn()) return; // on the globe the arcs keep flying by themselves
     if (document.hidden || !replayList.length || $("view-attacks").hidden) return;
     const i = replayAt++ % replayList.length;
     const e = replayList[i];
@@ -352,7 +374,17 @@
     $("s-week").textContent = r.week || 0;
     $("s-top").textContent = r.kinds && r.kinds[0] ? cap(r.kinds[0].name) : "–";
     $("s-states").textContent = (r.states || []).length;
-    $("usdots").innerHTML = usMapInner(r.states || []);
+    if (globeOn()) {
+      usGlobe =
+        usGlobe ||
+        new ScamGlobe({
+          rotate: false,
+          view: { lat: 36, lng: -97, altitude: 0.85 },
+          countText: s => s.n + " scams caught this week"
+        });
+      usGlobe.mount(globeSlot($("usdots")));
+      usGlobe.states(r.states || []).catch(() => {});
+    } else $("usdots").innerHTML = usMapInner(r.states || []);
     $("worlddots").innerHTML = worldMapInner(r.countries || []);
     $("s-kinds").innerHTML = (r.kinds || []).length
       ? r.kinds.map(k => `<li><b>${esc(cap(k.name))}</b><span>${k.n}</span></li>`).join("")

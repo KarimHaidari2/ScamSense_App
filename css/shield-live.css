@@ -183,3 +183,15 @@ body { max-width: 1440px; }
 .zrow text.zname { font: 800 14px var(--body, system-ui, sans-serif); fill: #f3f6fc; stroke: none; }
 .zrow text.zsub { font: 600 12px var(--body, system-ui, sans-serif); fill: #9fb0c8; stroke: none; }
 .zmore { font: 600 11.5px var(--body, system-ui, sans-serif); fill: #8fa3c0; }
+
+/* 3D live globe (js/globe-view.js) */
+.sg-box { position: relative; background: radial-gradient(70% 90% at 50% 45%, #1a1f3f 0%, #0b1027 55%, #05070f 100%) !important; overflow: hidden; }
+.sg-box.usmap { aspect-ratio: auto; padding: 0; }
+.sg-slot { width: 100%; height: clamp(340px, 50vw, 560px); cursor: grab; }
+.sg-slot:active { cursor: grabbing; }
+.sg-host, .sg-host > div { width: 100%; height: 100%; }
+.sg-host canvas { display: block; outline: none; }
+.sg-tip { background: rgba(9, 16, 34, 0.92); border: 1px solid #2a3c63; border-radius: 10px; padding: 7px 10px; color: #eef2fa; font: 600 13px system-ui, sans-serif; }
+.sg-tip b { display: block; font-size: 14px; }
+.sg-tip span { color: #9fb0c8; }
+.sg-tip em { color: #ff7b85; font-style: normal; font-weight: 800; }

@@ -1341,6 +1341,8 @@ let rad = null; // the newest Scam Radar data
 let radSrc = "mine"; // map: "mine" (ScamOwl users) or "us" (the whole US, FTC)
 let numSrc = "mine"; // numbers list: "mine" or "ftc"
 let radTimer = 0;
+let radStates = [];
+let radarGlobe = null;
 const onRadar = () => (location.hash.slice(1) || "") === "radar";
 const compact = n =>
   n >= 1e6
@@ -1405,6 +1407,7 @@ function radarPageHTML(r) {
   // the newest state in the feed pulses on the map
   const newest = useUS ? (f.feed[0] || {}).st : (m.feed[0] || {}).st;
   states.forEach(s => (s.pulse = !!newest && s.st === String(newest).toUpperCase()));
+  radStates = states;
   const hot = states.slice(0, 6);
   const hotMax = Math.max(1, ...hot.map(s => s.n));
   const ch = m.channels || {};
@@ -1471,7 +1474,11 @@ function radarPageHTML(r) {
       <span class="small rad-key"><span class="k wx-k-storm"></span>Most <span class="k wx-k-watch"></span>Some <span class="k wx-k-clear"></span>Few</span>
     </div>
     <div class="rad-main">
-      <div class="usmap-wrap"><div class="usmap rad-map"><svg viewBox="0 0 975 610" aria-label="${useUS ? "Scam calls reported to the FTC this week, by state" : "Scams ScamOwl caught this week, by state"}">${usMapInner(states, { clickable: true, fmt: compact })}</svg></div><div class="mpop" id="radpop" hidden role="dialog" aria-label="State details"></div>${
+      <div class="usmap-wrap">${
+        globeSupported()
+          ? `<div class="sg-slot rad-globe" id="sg-radar" role="img" aria-label="${useUS ? "Scam calls reported to the FTC this week, by state, on a 3D map" : "Scams ScamOwl caught this week, by state, on a 3D map"}"></div><div class="sg-views" role="group" aria-label="Go to"><button type="button" data-rfly="us">🇺🇸 USA</button><button type="button" data-rfly="world">🌍 World</button></div><span class="sg-hint">Taller and redder = more scams · drag to turn · tap a state</span>`
+          : `<div class="usmap rad-map"><svg viewBox="0 0 975 610" aria-label="${useUS ? "Scam calls reported to the FTC this week, by state" : "Scams ScamOwl caught this week, by state"}">${usMapInner(states, { clickable: true, fmt: compact })}</svg></div>`
+      }<div class="mpop" id="radpop" hidden role="dialog" aria-label="State details"></div>${
         useUS && !f.connected
           ? `<div class="rad-empty"><b>Connect the FTC data</b><span>See scam calls across the whole US. It's free, below.</span></div>`
           : !states.length
@@ -1564,9 +1571,10 @@ function drawRadar() {
     const s = list.find(x => x.st === st);
     if (!s || !pop || !US_MAP[st]) return;
     const [x, y2] = US_MAP[st].c;
-    pop.style.left = Math.min(Math.max((x / 975) * 100, 18), 82) + "%";
-    pop.style.top = (y2 / 610) * 100 + "%";
-    pop.classList.toggle("below", y2 < 280);
+    const onGlobe = !!$("sg-radar");
+    pop.style.left = onGlobe ? "80%" : Math.min(Math.max((x / 975) * 100, 18), 82) + "%";
+    pop.style.top = onGlobe ? "3%" : (y2 / 610) * 100 + "%";
+    pop.classList.toggle("below", onGlobe || y2 < 280);
     pop.innerHTML = `<button class="mpop-x" aria-label="Close">×</button><b class="mpop-place">📍 ${esc(US_MAP[st].n)}</b><small class="muted">${compact(s.n)} ${useUS ? "scam calls reported to the FTC" : "scams ScamOwl caught"} this week${s.people ? ` · ${s.people} ${s.people === 1 ? "person" : "people"} protected` : ""}</small>${
       s.kinds && s.kinds.length
         ? `<ul>${s.kinds.map(k => `<li>${kindIcon(k.name)} <b>${esc(capFirst(k.name))}</b> · ${k.n}</li>`).join("")}</ul>`
@@ -1584,8 +1592,25 @@ function drawRadar() {
       (e.key === "Enter" || e.key === " ") &&
       (e.preventDefault(), openState(String(el.dataset.st).toUpperCase()));
   });
+  const slot = $("sg-radar");
+  if (slot) {
+    if (!radarGlobe)
+      radarGlobe = new ScamGlobe({
+        rotate: false,
+        view: { lat: 35, lng: -97, altitude: 1.0 },
+        countText: s =>
+          compact(s.n) + (radSrc === "us" ? " scam calls reported this week" : " scams caught this week")
+      });
+    radarGlobe.mount(slot);
+    radarGlobe.states(radStates, st => openState(String(st).toUpperCase())).catch(() => {});
+    main.querySelectorAll("[data-rfly]").forEach(
+      b => (b.onclick = () => (b.dataset.rfly === "us" ? radarGlobe.home() : radarGlobe.flyTo(20, -40, 2.2)))
+    );
+  }
   const wrap = main.querySelector(".rad .usmap-wrap");
-  if (wrap) wrap.onclick = e => pop && !pop.contains(e.target) && (pop.hidden = true);
+  if (wrap)
+    wrap.onclick = e =>
+      pop && !pop.contains(e.target) && e.target.tagName !== "CANVAS" && (pop.hidden = true);
   scrollTo(0, y);
 }
 async function radarTab() {
@@ -1832,6 +1857,48 @@ const evClosed = (e, closed) => {
   const c = closed && e.ik && closed[e.ik];
   return !!(c && Date.parse(c) >= Date.parse(e.t));
 };
+let shieldGroups = [];
+let shieldGlobe = null;
+const isNear = g => Math.abs(g.ll[0] - SHIELD_HOME.ll[0]) + Math.abs(g.ll[1] - SHIELD_HOME.ll[1]) < 9;
+/* The "Near ScamOwl" panel over the globe: places close to our home, one clean row each, worst first. */
+function nearPanelHTML(groups) {
+  const rank = { high: 4, med: 3, low: 2, test: 1 };
+  const rows = groups
+    .map((g, i) => ({ g, i }))
+    .filter(x => isNear(x.g))
+    .sort((a, b) => (rank[b.g.level] || 0) - (rank[a.g.level] || 0) || b.g.n - a.g.n);
+  if (!rows.length) return "";
+  return `<div class="sg-near"><b class="sg-near-t">Near ScamOwl</b>${rows
+    .slice(0, 4)
+    .map(
+      ({ g, i }) =>
+        `<button class="sg-row lv-${g.level}${g.flash ? " flash" : ""}" data-g="${i}" type="button"><i aria-hidden="true"></i><span class="sg-city">${esc(String(g.place || "").split(",")[0])}</span><span class="sg-sub">${esc(g.sub)}</span></button>`
+    )
+    .join("")}${rows.length > 4 ? `<small>+ ${rows.length - 4} more nearby</small>` : ""}</div>`;
+}
+function mountShieldGlobe() {
+  const slot = $("sg-shield");
+  if (!slot) return;
+  if (!shieldGlobe) shieldGlobe = new ScamGlobe({ view: { lat: 28, lng: -45, altitude: 1.75 } });
+  shieldGlobe.mount(slot);
+  const focus = i => {
+    const g = shieldGroups[i];
+    if (g) shieldGlobe.flyTo(g.ll[0], g.ll[1], isNear(g) ? 0.6 : 1.0);
+    openMapCard(i);
+  };
+  shieldGlobe.attacks(shieldGroups, SHIELD_HOME, focus).catch(() => {});
+  main.querySelectorAll(".sg-row").forEach(b => (b.onclick = e => (e.stopPropagation(), focus(+b.dataset.g))));
+  main.querySelectorAll("[data-fly]").forEach(
+    b =>
+      (b.onclick = e => {
+        e.stopPropagation();
+        const v = b.dataset.fly;
+        if (v === "world") shieldGlobe.home();
+        else if (v === "us") shieldGlobe.flyTo(38, -97, 1.1);
+        else shieldGlobe.flyTo(SHIELD_HOME.ll[0], SHIELD_HOME.ll[1], 0.6);
+      })
+  );
+}
 function shieldMapHTML(s, canAct) {
   const now = Date.now();
   const closed = s.closed || {};
@@ -1857,10 +1924,15 @@ function shieldMapHTML(s, canAct) {
     keys: [...new Set(g.items.filter(x => x.open).map(x => x.ev.ik))],
     sub: g.sub
   }));
-  const inner = attackMapInner(groups, { clickable: true, labels: 12 });
+  shieldGroups = groups;
+  const inner = globeSupported() ? "" : attackMapInner(groups, { clickable: true, labels: 12 });
   const places = mapGroups.length;
   return `<section class="card shmap-card"><h2>Live attack map</h2>
-    <div class="shmap-wrap"><div class="shmap"><svg viewBox="0 22 1000 392" aria-label="${places} places with open cases or activity today"><image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>${inner}</svg></div><div class="mpop" id="mpop" hidden role="dialog" aria-label="Attack details"></div></div>
+    ${
+      globeSupported()
+        ? `<div class="shmap-wrap sg-wrap"><div class="sg-slot" id="sg-shield" role="img" aria-label="${places} places with open cases or activity today, on a 3D globe"></div>${nearPanelHTML(groups)}<div class="sg-views" role="group" aria-label="Go to"><button type="button" data-fly="world">🌍 World</button><button type="button" data-fly="us">🇺🇸 USA</button><button type="button" data-fly="home">🛡 ScamOwl</button></div><span class="sg-hint">Drag to turn · scroll or pinch to zoom · tap a dot to fly there</span><div class="mpop" id="mpop" hidden role="dialog" aria-label="Attack details"></div></div>`
+        : `<div class="shmap-wrap"><div class="shmap"><svg viewBox="0 22 1000 392" aria-label="${places} places with open cases or activity today"><image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>${inner}</svg></div><div class="mpop" id="mpop" hidden role="dialog" aria-label="Attack details"></div></div>`
+    }
     <p class="muted small shmap-key"><span class="k k-high"></span>Serious <span class="k k-med"></span>To watch <span class="k k-low"></span>Noted (wrong sign-in tries) <span class="k k-test"></span>Test · <span class="k k-flash"></span>Flashing = open case, until you close it${places ? " · Click a dot or a row to see what happened and close it" : " · Nothing open right now. 👍"}</p>
     ${
       canAct
@@ -2038,6 +2110,12 @@ function openMapCard(i, el) {
   let x = ((g.ll[1] + 180) / 360) * 100;
   let y = ((((90 - g.ll[0]) / 180) * 500 - 22) / 392) * 100; // the map shows y 22 to 414 of 500
   let below = y < 45;
+  if (wrap && wrap.classList.contains("sg-wrap")) {
+    // On the globe the card opens at the top right, over the space.
+    x = 78;
+    y = 3;
+    below = true;
+  }
   if (el && el.classList.contains("zrow") && wrap) {
     // A row in the close-up panel: the card opens to its right, from the top of the map down.
     const r = el.getBoundingClientRect(),
@@ -2197,6 +2275,7 @@ function foldShield() {
 let sec_ = null;
 function bindSecurityTab() {
   sec_ = sec;
+  mountShieldGlobe();
   const gpsBox = main.querySelector("#own-gps");
   if (gpsBox)
     gpsBox.onchange = async () => {
@@ -2329,7 +2408,8 @@ function bindSecurityTab() {
   if (mapBox)
     mapBox.onclick = e => {
       const pop = $("mpop");
-      if (pop && !pop.contains(e.target)) pop.hidden = true;
+      // a tap on the globe itself opens a card (its own handler): don't close it right away
+      if (pop && !pop.contains(e.target) && e.target.tagName !== "CANVAS") pop.hidden = true;
     };
   const sim = $("secsim");
   if (sim)

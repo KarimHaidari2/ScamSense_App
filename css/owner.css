@@ -1733,3 +1733,40 @@ details.fold[open] > summary .fold-chev { transform: rotate(90deg); }
 @media (max-width: 980px) { .rad-kpis { grid-template-columns: repeat(2, 1fr); } .rad-main { grid-template-columns: 1fr; } .rad-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .kpi b { font-size: 24px; } .chbars li { grid-template-columns: 96px 1fr auto; } }
 @media (prefers-reduced-motion: reduce) { .rad-live i, .usmap .badge.pulse .ring, .rad-feed li.newest { animation: none; } }
+
+/* ===================== 3D live globe (Shield map, Scam Radar) ===================== */
+.sg-wrap { position: relative; border-radius: 18px; overflow: hidden; background: radial-gradient(70% 90% at 50% 45%, #1a1f3f 0%, #0b1027 55%, #05070f 100%); border: 1px solid #1c2a48; box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.55); }
+.sg-wrap::before { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(1px 1px at 12% 22%, rgba(255,255,255,.55), transparent), radial-gradient(1px 1px at 78% 14%, rgba(255,255,255,.4), transparent), radial-gradient(1px 1px at 64% 82%, rgba(255,255,255,.35), transparent), radial-gradient(1px 1px at 30% 70%, rgba(255,255,255,.3), transparent), radial-gradient(1px 1px at 90% 60%, rgba(255,255,255,.45), transparent), radial-gradient(1px 1px at 45% 8%, rgba(255,255,255,.3), transparent); }
+.sg-slot { position: relative; width: 100%; height: clamp(360px, 52vw, 560px); cursor: grab; }
+.sg-slot:active { cursor: grabbing; }
+.sg-host, .sg-host > div { width: 100%; height: 100%; }
+.sg-host canvas { display: block; outline: none; }
+.sg-hint { position: absolute; right: 14px; bottom: 10px; font-size: 12px; color: #8fa3c0; pointer-events: none; }
+.sg-tip { background: rgba(9, 16, 34, 0.92); border: 1px solid #2a3c63; border-radius: 10px; padding: 7px 10px; color: #eef2fa; font: 600 13px var(--body, system-ui); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.sg-tip b { display: block; font-size: 14px; }
+.sg-tip span { color: #9fb0c8; font-weight: 600; }
+.sg-tip em { color: #ff7b85; font-style: normal; font-weight: 800; }
+.sg-near { position: absolute; left: 14px; bottom: 14px; width: min(330px, calc(100% - 28px)); background: rgba(9, 16, 34, 0.82); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid #24365a; border-radius: 14px; padding: 10px; display: grid; gap: 6px; }
+.sg-near-t { font-size: 12.5px; color: #9fb0c8; letter-spacing: 0.04em; padding: 0 4px 2px; }
+.sg-near small { color: #8fa3c0; padding: 0 6px; }
+.sg-row { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #121d36; border: 1px solid #1f2d4c; color: #eef2fa; }
+.sg-row:hover, .sg-row:focus-visible { border-color: #3ce39b; background: #172443; }
+.sg-row.flash { border-color: rgba(255, 77, 94, 0.55); }
+.sg-row i { width: 11px; height: 11px; border-radius: 50%; background: #7fa8ff; box-shadow: 0 0 0 3px rgba(127, 168, 255, 0.18); }
+.sg-row.lv-high i { background: #ff4d5e; box-shadow: 0 0 0 3px rgba(255, 77, 94, 0.22); }
+.sg-row.lv-med i { background: #ffad33; box-shadow: 0 0 0 3px rgba(255, 173, 51, 0.22); }
+.sg-row.lv-test i { background: #4cc2ff; }
+.sg-row.flash i { animation: shblink 0.9s ease-in-out infinite; }
+.sg-city { font-weight: 800; font-size: 14.5px; }
+.sg-sub { font-size: 12.5px; color: #9fb0c8; font-weight: 600; text-align: right; }
+.rad .usmap-wrap .sg-slot.rad-globe { height: clamp(340px, 44vw, 520px); border-radius: 14px; background: radial-gradient(80% 110% at 50% 40%, #13254d 0%, #0a1428 60%, #060b18 100%); border: 1px solid rgba(255, 255, 255, 0.08); overflow: hidden; }
+.rad .usmap-wrap .sg-hint { bottom: 12px; }
+@media (max-width: 700px) { .sg-slot { height: 380px; } .sg-near { position: static; width: auto; margin: 10px; } .sg-hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sg-row.flash i { animation: none; } }
+
+.sg-views { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; flex-wrap: wrap; z-index: 2; }
+.sg-views button { all: unset; box-sizing: border-box; cursor: pointer; font: 700 13px var(--body, system-ui); color: #f3e6c8; background: rgba(12, 18, 40, 0.75); border: 1px solid rgba(242, 177, 52, 0.35); border-radius: 99px; padding: 6px 12px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.sg-views button:hover, .sg-views button:focus-visible { border-color: #f2b134; color: #fff; }
+.sg-near-t { color: #e8c27a; }
+.sg-row:hover, .sg-row:focus-visible { border-color: #f2b134; }
+.rad .usmap-wrap .sg-slot.rad-globe { background: radial-gradient(70% 90% at 50% 45%, #1a1f3f 0%, #0b1027 55%, #05070f 100%); }
