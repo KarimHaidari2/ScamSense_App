@@ -1475,7 +1475,7 @@ function radarPageHTML(r) {
       <span class="small rad-key"><span class="k wx-k-storm"></span>Most <span class="k wx-k-watch"></span>Some <span class="k wx-k-clear"></span>Few</span>
     </div>
     <div class="rad-main">
-      <div class="usmap-wrap">${`<div class="ur-slot rad-globe" id="sg-radar" role="img" aria-label="${useUS ? "Scam calls reported to the FTC this week, by state, on a radar map" : "Scams ScamOwl caught this week, by state, on a radar map"}"></div><div class="sg-views" role="group" aria-label="Map"><button type="button" data-rfly="in">＋</button><button type="button" data-rfly="out">－</button><button type="button" data-rfly="us">Whole US</button></div><span class="sg-hint">Redder = more scams · the sweep lights up busy states · tap a state</span>`}<div class="mpop" id="radpop" hidden role="dialog" aria-label="State details"></div>${
+      <div class="usmap-wrap">${`<div class="ur-slot rad-globe" id="sg-radar" role="img" aria-label="${useUS ? "Scam calls reported to the FTC this week, by state, on a map" : "Scams ScamOwl caught this week, by state, on a map"}"></div><div class="sg-views" role="group" aria-label="Map"><button type="button" data-rfly="in">＋</button><button type="button" data-rfly="out">－</button><button type="button" data-rfly="us">Whole US</button></div><span class="sg-hint">Bigger and redder glow = more scams · drag, zoom, tap a state</span>`}<div class="mpop" id="radpop" hidden role="dialog" aria-label="State details"></div>${
         useUS && !f.connected
           ? `<div class="rad-empty"><b>Connect the FTC data</b><span>See scam calls across the whole US. It's free, below.</span></div>`
           : !states.length

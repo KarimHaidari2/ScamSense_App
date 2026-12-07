@@ -1,8 +1,8 @@
 /*
- * ScamOwl · Scam Weather radar (US map)
- * Scam Radar's map drawn like a weather radar, since ScamOwl reports "Scam Weather": a dark map of the
- * states with glowing borders, each state shaded by how many scams it has, and a radar sweep going round.
- * When the sweep passes a busy state, it flares up like a storm echo. The newest state sends out a beacon.
+ * ScamOwl · US scam map (command-center style)
+ * Dark states with glowing borders. Each state with scams glows: bigger and redder = more scams.
+ * Laser bolts fly in from outside and stop over a state, where ScamOwl's green shield ripples (scam stopped).
+ * The newest state sends out a white beacon.
  * Uses d3 (ISC license, vendor/d3.min.js), loaded only when the map is on screen.
  * Drag to move, scroll or pinch to zoom, tap a state for its details.
  */
@@ -123,44 +123,66 @@ class UsRadar {
     o.scale(this.dpr, this.dpr);
     const W = this.W,
       H = this.H;
-    const bg = o.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, Math.max(W, H) * 0.75);
-    bg.addColorStop(0, "#0c1a2e");
-    bg.addColorStop(1, "#03060d");
-    o.fillStyle = bg;
+    o.fillStyle = "#03050c";
     o.fillRect(0, 0, W, H);
-    // range rings and crosshair, like a radar screen
-    const cx = W / 2,
-      cy = H / 2,
-      R = Math.hypot(W, H) / 2;
-    o.strokeStyle = "rgba(60,227,155,0.08)";
-    o.lineWidth = 1;
-    for (let r = R / 5; r < R; r += R / 5) {
-      o.beginPath();
-      o.arc(cx, cy, r, 0, Math.PI * 2);
-      o.stroke();
-    }
+    // faint lat/long grid, like a command-center screen
+    const p2 = this.d3.geoPath(this.proj, o);
+    o.strokeStyle = "rgba(60,120,200,0.10)";
+    o.lineWidth = 0.6;
     o.beginPath();
-    o.moveTo(0, cy);
-    o.lineTo(W, cy);
-    o.moveTo(cx, 0);
-    o.lineTo(cx, H);
+    p2(this.d3.geoGraticule().step([5, 5])());
     o.stroke();
-    // states
+    // land, a dark tint on states with scams
     this.shapes.forEach(sh => {
       const s = this.by && this.by[sh.name.toLowerCase()];
       if (s) {
         const [r, g, b] = this.heat(s);
-        o.fillStyle = `rgba(${r},${g},${b},${0.28 + 0.5 * Math.sqrt(s.n / this.max)})`;
-      } else o.fillStyle = "rgba(20,38,64,0.85)";
+        o.fillStyle = `rgba(${r},${g},${b},${0.1 + 0.18 * Math.sqrt(s.n / this.max)})`;
+      } else o.fillStyle = "#0a1a2c";
       o.fill(sh.p);
     });
+    // glowing borders
     o.shadowColor = "#21d4fd";
-    o.shadowBlur = 6;
-    o.strokeStyle = "rgba(33,212,253,0.55)";
+    o.shadowBlur = 8;
+    o.strokeStyle = "rgba(33,212,253,0.8)";
     o.lineWidth = 0.8;
     this.shapes.forEach(sh => o.stroke(sh.p));
+    // states with scams get a border in their own color
+    this.shapes.forEach(sh => {
+      const s = this.by && this.by[sh.name.toLowerCase()];
+      if (!s) return;
+      const [r, g, b] = this.heat(s);
+      o.shadowColor = `rgb(${r},${g},${b})`;
+      o.shadowBlur = 12;
+      o.strokeStyle = `rgba(${r},${g},${b},0.95)`;
+      o.lineWidth = 1.3;
+      o.stroke(sh.p);
+    });
     o.shadowBlur = 0;
     this.base = off;
+  }
+  spots() {
+    return this.shapes
+      .map(sh => ({ sh, s: this.by && this.by[sh.name.toLowerCase()] }))
+      .filter(x => x.s && x.sh.c && !isNaN(x.sh.c[0]));
+  }
+  fire(now) {
+    // a scam comes in from outside and is stopped over the state; busier states get more
+    const list = this.spots();
+    if (!list.length) return;
+    let r = Math.random() * list.reduce((a, x) => a + Math.sqrt(x.s.n), 0);
+    const pick = list.find(x => (r -= Math.sqrt(x.s.n)) <= 0) || list[0];
+    const W = this.W,
+      H = this.H,
+      side = Math.floor(Math.random() * 3);
+    const from =
+      side === 0
+        ? [Math.random() * W, -10]
+        : side === 1
+          ? [W + 10, Math.random() * H * 0.8]
+          : [-10, Math.random() * H * 0.8];
+    const [cr, cg, cb] = this.heat(pick.s);
+    this.bolts.push({ from, sh: pick.sh, c: `rgb(${cr},${cg},${cb})`, t: now });
   }
   draw() {
     if (!this.shapes || !this.W) return;
@@ -169,50 +191,78 @@ class UsRadar {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(this.base, 0, 0);
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const W = this.W,
-      H = this.H,
-      cx = W / 2,
-      cy = H / 2,
-      R = Math.hypot(W, H) / 2;
     const now = performance.now();
     const still = urReduce();
-    const ang = still ? -Math.PI / 2 : (((now - this.t0) / 5200) % 1) * Math.PI * 2 - Math.PI / 2;
-    // the sweep: a soft green wedge trailing the beam
-    if (!still) {
-      for (let i = 0; i < 24; i++) {
-        const a0 = ang - (i + 1) * 0.035,
-          a1 = ang - i * 0.035;
-        c.fillStyle = `rgba(60,227,155,${0.16 * (1 - i / 24)})`;
-        c.beginPath();
-        c.moveTo(cx, cy);
-        c.arc(cx, cy, R, a0, a1);
-        c.closePath();
-        c.fill();
-      }
-      c.strokeStyle = "rgba(93,255,180,0.7)";
-      c.lineWidth = 1.5;
-      c.beginPath();
-      c.moveTo(cx, cy);
-      c.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
-      c.stroke();
+    this.bolts = this.bolts || [];
+    this.hits = this.hits || [];
+    if (!still && now - (this.lastFire || 0) > 900) {
+      this.lastFire = now;
+      this.fire(now);
     }
-    // echoes: a busy state flares when the beam has just passed over it
-    this.shapes.forEach(sh => {
-      const s = this.by && this.by[sh.name.toLowerCase()];
-      if (!s || !sh.c || isNaN(sh.c[0])) return;
-      let d = ang - Math.atan2(sh.c[1] - cy, sh.c[0] - cx);
-      d = ((d % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      const glow = still ? 0.35 : Math.max(0, 1 - d / 1.4);
-      if (glow > 0.02) {
-        const [r, g, b] = this.heat(s);
-        c.save();
-        c.globalAlpha = glow * (0.35 + 0.65 * Math.sqrt(s.n / this.max));
-        c.shadowColor = `rgb(${r},${g},${b})`;
-        c.shadowBlur = 18;
-        c.fillStyle = `rgba(${r},${g},${b},0.55)`;
-        c.fill(sh.p);
-        c.restore();
+    // hotspots: a soft glow that breathes, bigger for busier states
+    const list = this.spots();
+    list.forEach(({ sh, s }, i) => {
+      const [r, g, b] = this.heat(s);
+      const t = Math.sqrt(s.n / this.max);
+      const breathe = still ? 1 : 1 + 0.12 * Math.sin(now / 700 + i);
+      const R = (14 + 30 * t) * breathe;
+      const gr = c.createRadialGradient(sh.c[0], sh.c[1], 0, sh.c[0], sh.c[1], R);
+      gr.addColorStop(0, `rgba(${r},${g},${b},0.55)`);
+      gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      c.fillStyle = gr;
+      c.beginPath();
+      c.arc(sh.c[0], sh.c[1], R, 0, Math.PI * 2);
+      c.fill();
+    });
+    // laser bolts with fading tails
+    c.lineCap = "round";
+    this.bolts = this.bolts.filter(b => now - b.t < 1700);
+    this.bolts.forEach(b => {
+      const k = Math.min(1, (now - b.t) / 1100);
+      const s = b.from,
+        e = b.sh.c;
+      const mx = (s[0] + e[0]) / 2,
+        my = Math.min(s[1], e[1]) - Math.hypot(e[0] - s[0], e[1] - s[1]) * 0.22;
+      const q = t => [
+        (1 - t) * (1 - t) * s[0] + 2 * (1 - t) * t * mx + t * t * e[0],
+        (1 - t) * (1 - t) * s[1] + 2 * (1 - t) * t * my + t * t * e[1]
+      ];
+      const tail = Math.max(0, k - 0.35);
+      c.strokeStyle = b.c;
+      c.shadowColor = b.c;
+      c.shadowBlur = 10;
+      for (let i = 0; i < 16; i++) {
+        const p1 = q(tail + (k - tail) * (i / 16)),
+          p2 = q(tail + (k - tail) * ((i + 1) / 16));
+        c.globalAlpha = (i + 1) / 16;
+        c.lineWidth = 1 + 2 * ((i + 1) / 16);
+        c.beginPath();
+        c.moveTo(p1[0], p1[1]);
+        c.lineTo(p2[0], p2[1]);
+        c.stroke();
       }
+      c.globalAlpha = 1;
+      c.shadowBlur = 0;
+      if (k < 1) {
+        const h = q(k);
+        c.fillStyle = "#fff";
+        c.beginPath();
+        c.arc(h[0], h[1], 2.3, 0, Math.PI * 2);
+        c.fill();
+      } else if (!b.hit) {
+        b.hit = 1;
+        this.hits.push({ x: e[0], y: e[1], t: now });
+      }
+    });
+    // where a bolt lands, ScamOwl's green shield ripples: the scam was stopped
+    this.hits = this.hits.filter(h => now - h.t < 1100);
+    this.hits.forEach(h => {
+      const k = (now - h.t) / 1100;
+      c.strokeStyle = `rgba(93,255,180,${1 - k})`;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(h.x, h.y, 8 + 26 * k, 0, Math.PI * 2);
+      c.stroke();
     });
     // hovered state
     if (this.hover) {
@@ -220,38 +270,37 @@ class UsRadar {
       c.lineWidth = 2;
       c.stroke(this.hover.p);
     }
-    // beacons on the newest state
-    this.shapes.forEach(sh => {
-      const s = this.by && this.by[sh.name.toLowerCase()];
-      if (!s || !s.pulse || !sh.c || isNaN(sh.c[0])) return;
+    // beacon on the newest state
+    list.forEach(({ sh, s }) => {
+      if (!s.pulse) return;
       for (let k = 0; k < 2; k++) {
         const t = still ? 0.3 : (now / 1400 + k / 2) % 1;
-        c.strokeStyle = `rgba(255,77,94,${1 - t})`;
-        c.lineWidth = 2;
+        c.strokeStyle = `rgba(255,255,255,${0.8 * (1 - t)})`;
+        c.lineWidth = 1.5;
         c.beginPath();
-        c.arc(sh.c[0], sh.c[1], 6 + t * 34, 0, Math.PI * 2);
+        c.arc(sh.c[0], sh.c[1], 6 + t * 30, 0, Math.PI * 2);
         c.stroke();
       }
     });
-    // numbers
-    c.textAlign = "center";
+    // glowing dot and count
     c.textBaseline = "middle";
-    this.shapes.forEach(sh => {
-      const s = this.by && this.by[sh.name.toLowerCase()];
-      if (!s || !sh.c || isNaN(sh.c[0])) return;
-      const txt = this.opts.fmt ? this.opts.fmt(s.n) : String(s.n);
-      const r = 10 + Math.min(8, txt.length * 2.4);
-      c.fillStyle = "rgba(3,6,13,0.82)";
+    list.forEach(({ sh, s }) => {
+      const [r, g, b] = this.heat(s);
+      c.shadowColor = `rgb(${r},${g},${b})`;
+      c.shadowBlur = 12;
+      c.fillStyle = `rgb(${r},${g},${b})`;
       c.beginPath();
-      c.arc(sh.c[0], sh.c[1], r, 0, Math.PI * 2);
+      c.arc(sh.c[0], sh.c[1], 4, 0, Math.PI * 2);
       c.fill();
-      const [rr, gg, bb] = this.heat(s);
-      c.strokeStyle = `rgb(${rr},${gg},${bb})`;
-      c.lineWidth = 1.6;
-      c.stroke();
+      c.shadowBlur = 0;
+      const txt = this.opts.fmt ? this.opts.fmt(s.n) : String(s.n);
+      c.font = "800 13px Sora, Inter, system-ui, sans-serif";
+      c.textAlign = "left";
+      c.lineWidth = 3;
+      c.strokeStyle = "rgba(3,5,12,0.9)";
+      c.strokeText(txt, sh.c[0] + 8, sh.c[1] - 9);
       c.fillStyle = "#ffffff";
-      c.font = "800 12px Sora, Inter, system-ui, sans-serif";
-      c.fillText(txt, sh.c[0], sh.c[1] + 0.5);
+      c.fillText(txt, sh.c[0] + 8, sh.c[1] - 9);
     });
   }
   at(e) {
