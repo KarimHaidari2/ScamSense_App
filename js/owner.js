@@ -1477,7 +1477,7 @@ function radarPageHTML(r) {
     <div class="rad-main">
       <div class="usmap-wrap">${`<div class="ur-slot rad-globe" id="sg-radar" role="img" aria-label="${useUS ? "Scam calls reported to the FTC this week, by state, on a map" : "Scams ScamOwl caught this week, by state, on a map"}"></div><div class="sg-views" role="group" aria-label="Map"><button type="button" data-rfly="in">＋</button><button type="button" data-rfly="out">－</button><button type="button" data-rfly="us">Whole US</button></div><span class="sg-hint">Bigger and redder glow = more scams · drag, zoom, tap a state</span>`}<div class="mpop" id="radpop" hidden role="dialog" aria-label="State details"></div>${
         useUS && !f.connected
-          ? `<div class="rad-empty"><b>Connect the FTC data</b><span>See scam calls across the whole US. It's free, below.</span></div>`
+          ? `<div class="rad-empty"><b>Connect the FTC data</b><span>Add the free FTC key to see scam calls across the whole US. The steps are in your Owner Cheat Sheet.</span></div>`
           : !states.length
             ? `<div class="rad-empty"><b>Nothing yet this week</b><span>${useUS ? "The first FTC complaints arrive within the hour." : "When ScamOwl catches a scam, its state lights up here."}</span></div>`
             : ""
@@ -1531,11 +1531,7 @@ function radarPageHTML(r) {
           : `<p class="muted">${numSrc === "ftc" ? (f.connected ? "No numbers yet." : "Connect the FTC data to see them.") : "No numbers reported yet. People report them with “Report this number as a scam” after checking a number."}</p>`
       }</section>
   </div>
-  ${
-    f.connected
-      ? ""
-      : `<section class="card rad-connect"><h2>📡 Turn on scam calls for the whole US (free, 2 minutes)</h2><ol><li>Go to <a href="https://api.data.gov/signup/" target="_blank" rel="noopener">api.data.gov/signup</a>, enter your name and email, and copy the key they email you.</li><li>Apps Script (Mahi Server) → <b>Project Settings</b> → <b>Script Properties</b> → <b>Add</b>: name <code>FTC_API_KEY</code>, value: your key. Never paste it anywhere else.</li><li>Come back here and press Refresh. ScamOwl starts reading the FTC every hour by itself.</li></ol></section>`
-  }
+
 </div>`;
 }
 function drawRadar() {
