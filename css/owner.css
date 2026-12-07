@@ -1728,7 +1728,11 @@ details.fold[open] > summary .fold-chev { transform: rotate(90deg); }
 .numtab th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 700; padding: 6px 6px; border-bottom: 1px solid var(--line); }
 .numtab td { padding: 8px 6px; border-bottom: 1px solid var(--line); }
 .numtab td.num { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
-.rad-connect { border: 2px dashed #4c9aff; background: #f3f8ff; }
+.rad-connect { border: 1px solid rgba(76,154,255,.45); background: #0f1c33; color: #dbe7ff; }
+.rad-connect h2 { color: #fff; }
+.rad-connect a { color: #7fb6ff; }
+.rad-connect b { color: #fff; }
+.rad-connect code { background: rgba(255,255,255,.1); color: #fff; padding: 1px 6px; border-radius: 6px; }
 .rad-connect ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.45; }
 @media (max-width: 980px) { .rad-kpis { grid-template-columns: repeat(2, 1fr); } .rad-main { grid-template-columns: 1fr; } .rad-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .kpi b { font-size: 24px; } .chbars li { grid-template-columns: 96px 1fr auto; } }
