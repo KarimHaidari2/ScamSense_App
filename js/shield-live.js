@@ -6,6 +6,7 @@
  */
 "use strict";
 (function () {
+  let liveSeenT = null;
   let liveGlobe = null,
     usGlobe = null;
   const globeOn = () => typeof globeSupported === "function" && globeSupported();
@@ -290,6 +291,12 @@
       liveGlobe = liveGlobe || new ScamGlobe({ view: { lat: 28, lng: -45, altitude: 1.8 } });
       liveGlobe.mount(globeSlot($("dots")));
       liveGlobe.attacks(groups, SHIELD_HOME).catch(() => {});
+      // a new attack turns the globe so you see it fly in from its city
+      const top = ev.filter(e => e.ll).sort((a, b) => Date.parse(b.t) - Date.parse(a.t))[0];
+      if (top && liveSeenT && Date.parse(top.t) > Date.parse(liveSeenT) && !$("view-attacks").hidden)
+        liveGlobe.showAttack(top.ll, SHIELD_HOME.ll);
+      if (top && (!liveSeenT || Date.parse(top.t) > Date.parse(liveSeenT))) liveSeenT = top.t;
+      if (!liveSeenT) liveSeenT = new Date().toISOString();
     } else
       $("dots").innerHTML =
         `<image href="img/world-dots.svg" x="0" y="0" width="1000" height="500"/>` +

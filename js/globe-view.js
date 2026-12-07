@@ -103,6 +103,29 @@ class ScamGlobe {
       this.spinT = setTimeout(() => (c.autoRotate = true), 20000);
     g.pointOfView({ lat, lng, altitude: altitude || 0.9 }, reduceMotion() ? 0 : 1400);
   }
+  /* Turn so an attacker and ScamOwl's shield are both in view, with the arc between them. */
+  async showAttack(from, to) {
+    const g = await this.ready;
+    const v = ([la, lo]) => {
+      const a = (la * Math.PI) / 180,
+        b = (lo * Math.PI) / 180;
+      return [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)];
+    };
+    const p = v(from),
+      q = v(to);
+    const m = [p[0] + q[0], p[1] + q[1], p[2] + q[2]];
+    const len = Math.hypot(m[0], m[1], m[2]) || 1;
+    const lat = (Math.asin(m[2] / len) * 180) / Math.PI,
+      lng = (Math.atan2(m[1], m[0]) * 180) / Math.PI;
+    const ang =
+      (Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))) * 180) / Math.PI;
+    const c = g.controls();
+    c.autoRotate = false;
+    clearTimeout(this.spinT);
+    if (this.opts.rotate !== false && !reduceMotion())
+      this.spinT = setTimeout(() => (c.autoRotate = true), 20000);
+    g.pointOfView({ lat, lng, altitude: Math.min(2.6, 1.1 + ang / 70) }, reduceMotion() ? 0 : 1600);
+  }
   async home() {
     const g = await this.ready;
     if (this.opts.view) g.pointOfView(this.opts.view, reduceMotion() ? 0 : 1200);
@@ -147,28 +170,45 @@ class ScamGlobe {
       .pointsMerge(false)
       .pointLabel("label")
       .onPointClick(p => p.i >= 0 && onClick && onClick(p.i));
+    const lines = groups
+      .map((x, i) => ({ i, x }))
+      .filter(({ x }) => Math.abs(x.ll[0] - home.ll[0]) + Math.abs(x.ll[1] - home.ll[1]) > 3);
+    const col = x => SG_COLOR[x.level] || SG_COLOR.low;
+    const fade = (h, a) => {
+      const n = parseInt(h.replace("#", ""), 16);
+      return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+    };
     g.arcsData(
-      groups
-        .map((x, i) => ({ i, x }))
-        .filter(({ x }) => x.level !== "test" || x.flash)
-        .filter(({ x }) => Math.abs(x.ll[0] - home.ll[0]) + Math.abs(x.ll[1] - home.ll[1]) > 3)
+      // each attack: a faint path you can always see, plus a laser bolt that flies along it
+      lines
         .map(({ i, x }) => ({
           i,
+          base: true,
           startLat: x.ll[0],
           startLng: x.ll[1],
           endLat: home.ll[0],
           endLng: home.ll[1],
-          color: [SG_COLOR[x.level] || SG_COLOR.low, "#ffffff"],
-          speed: x.flash ? 1500 : 2600
+          color: [fade(col(x), 0.15), fade(col(x), 0.55)]
         }))
+        .concat(
+          lines.map(({ i, x }) => ({
+            i,
+            startLat: x.ll[0],
+            startLng: x.ll[1],
+            endLat: home.ll[0],
+            endLng: home.ll[1],
+            color: [col(x), "#ffffff"],
+            speed: x.flash || x.fresh || x.level === "test" ? 1500 : 2600
+          }))
+        )
     )
       .arcColor("color")
-      .arcStroke(0.85)
+      .arcStroke(d => (d.base ? 0.35 : 0.9))
       .arcAltitudeAutoScale(0.5)
-      .arcDashLength(0.28)
-      .arcDashGap(1.6)
-      .arcDashInitialGap(() => Math.random() * 1.6)
-      .arcDashAnimateTime(d => (reduceMotion() ? 0 : d.speed))
+      .arcDashLength(d => (d.base ? 1 : 0.3))
+      .arcDashGap(d => (d.base ? 0 : 1.4))
+      .arcDashInitialGap(d => (d.base ? 0 : Math.random() * 1.4))
+      .arcDashAnimateTime(d => (d.base || reduceMotion() ? 0 : d.speed))
       .arcLabel(d => pts[d.i] && pts[d.i].label)
       .onArcClick(d => onClick && onClick(d.i));
     g.ringsData(
@@ -198,8 +238,9 @@ class ScamGlobe {
     g.labelsData(
       groups
         .map((x, i) => ({ x, i }))
-        .filter(({ x }) => x.level === "high" || x.flash)
-        .slice(0, 8)
+        // every attacker that matters gets its city name: serious ones, open cases, tests and anything new
+        .filter(({ x }) => x.level === "high" || x.level === "test" || x.flash || x.fresh)
+        .slice(0, 10)
         .map(({ x }) => ({
           lat: x.ll[0],
           lng: x.ll[1],
@@ -208,7 +249,7 @@ class ScamGlobe {
         .concat([{ lat: home.ll[0] + 1.6, lng: home.ll[1] + 1.2, t: "ScamOwl shield", home: true }])
     )
       .labelText("t")
-      .labelSize(1.3)
+      .labelSize(d => (d.home ? 1.4 : 2.2))
       .labelDotRadius(0)
       .labelColor(d => (d.home ? "#5dffb4" : "rgba(240,245,255,0.95)"))
       .labelResolution(2)

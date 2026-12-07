@@ -1860,6 +1860,7 @@ const evClosed = (e, closed) => {
   return !!(c && Date.parse(c) >= Date.parse(e.t));
 };
 let shieldGroups = [];
+let shieldSeenT = null; // newest attack already shown, so only newer ones turn the globe
 let shieldGlobe = null;
 const isNear = g => Math.abs(g.ll[0] - SHIELD_HOME.ll[0]) + Math.abs(g.ll[1] - SHIELD_HOME.ll[1]) < 9;
 /* The "Near ScamOwl" panel over the globe: places close to our home, one clean row each, worst first. */
@@ -1889,6 +1890,17 @@ function mountShieldGlobe() {
     openMapCard(i);
   };
   shieldGlobe.attacks(shieldGroups, SHIELD_HOME, focus).catch(() => {});
+  // A new attack (or a simulation) comes in: turn the globe so you see it fly in from its city.
+  let newest = null;
+  shieldGroups.forEach(g =>
+    (mapGroups[shieldGroups.indexOf(g)] || { events: [] }).events.forEach(e => {
+      if (!newest || Date.parse(e.t) > Date.parse(newest.t)) newest = { t: e.t, ll: g.ll };
+    })
+  );
+  if (newest && shieldSeenT && Date.parse(newest.t) > Date.parse(shieldSeenT) && !isNear({ ll: newest.ll }))
+    shieldGlobe.showAttack(newest.ll, SHIELD_HOME.ll);
+  if (newest && (!shieldSeenT || Date.parse(newest.t) > Date.parse(shieldSeenT))) shieldSeenT = newest.t;
+  if (!shieldSeenT) shieldSeenT = new Date().toISOString();
   main
     .querySelectorAll(".sg-row")
     .forEach(b => (b.onclick = e => (e.stopPropagation(), focus(+b.dataset.g))));
