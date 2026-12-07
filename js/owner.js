@@ -1872,10 +1872,13 @@ function shieldMapHTML(s, canAct) {
 function setSecBadge(s) {
   const b = $("secbadge");
   if (!b || !s) return;
-  const n = (s.week && s.week.high) || 0;
+  // The badge counts what needs you: open cases (they go away when you close them), or "!" if the
+  // weekly attack test failed. The week's totals stay on the Shield page, not on the badge.
+  const n = (s.incidents || []).filter(i => i.status !== "closed").length;
   const failed = s.test && s.test.passed < s.test.total;
   b.hidden = !n && !failed;
   b.textContent = failed ? "!" : n;
+  b.title = failed ? "The weekly attack test found a problem" : n + (n === 1 ? " open case" : " open cases");
 }
 function securityHTML(s) {
   const t = s.test;
