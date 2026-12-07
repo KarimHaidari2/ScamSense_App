@@ -374,14 +374,8 @@
     $("s-week").textContent = r.week || 0;
     $("s-top").textContent = r.kinds && r.kinds[0] ? cap(r.kinds[0].name) : "–";
     $("s-states").textContent = (r.states || []).length;
-    if (globeOn()) {
-      usGlobe =
-        usGlobe ||
-        new ScamGlobe({
-          rotate: false,
-          view: { lat: 36, lng: -97, altitude: 0.85 },
-          countText: s => s.n + " scams caught this week"
-        });
+    if (window.UsRadar) {
+      usGlobe = usGlobe || new UsRadar({ countText: s => s.n + " scams caught this week" });
       usGlobe.mount(globeSlot($("usdots")));
       usGlobe.states(r.states || []).catch(() => {});
     } else $("usdots").innerHTML = usMapInner(r.states || []);

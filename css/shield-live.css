@@ -195,3 +195,10 @@ body { max-width: 1440px; }
 .sg-tip b { display: block; font-size: 14px; }
 .sg-tip span { color: #9fb0c8; }
 .sg-tip em { color: #ff7b85; font-style: normal; font-weight: 800; }
+/* Scam Weather radar map (js/us-radar.js) */
+.ur-slot{position:relative;width:100%;aspect-ratio:16/10;min-height:300px;border-radius:18px;overflow:hidden;background:#03060d;box-shadow:inset 0 0 0 1px rgba(33,212,253,.18)}
+.ur-host{position:absolute;inset:0}
+.ur-cv{width:100%;height:100%;display:block;touch-action:none}
+.ur-tip{position:absolute;pointer-events:none;background:rgba(3,6,13,.92);border:1px solid rgba(60,227,155,.45);color:#e8f6ff;border-radius:10px;padding:7px 10px;font-size:13px;display:flex;flex-direction:column;gap:2px;max-width:180px}
+.ur-tip span{color:#9fc3d9}
+.sg-slot { position: relative; }

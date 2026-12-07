@@ -1475,11 +1475,7 @@ function radarPageHTML(r) {
       <span class="small rad-key"><span class="k wx-k-storm"></span>Most <span class="k wx-k-watch"></span>Some <span class="k wx-k-clear"></span>Few</span>
     </div>
     <div class="rad-main">
-      <div class="usmap-wrap">${
-        globeSupported()
-          ? `<div class="sg-slot rad-globe" id="sg-radar" role="img" aria-label="${useUS ? "Scam calls reported to the FTC this week, by state, on a 3D map" : "Scams ScamOwl caught this week, by state, on a 3D map"}"></div><div class="sg-views" role="group" aria-label="Go to"><button type="button" data-rfly="us">🇺🇸 USA</button><button type="button" data-rfly="world">🌍 World</button></div><span class="sg-hint">Taller and redder = more scams · drag to turn · tap a state</span>`
-          : `<div class="usmap rad-map"><svg viewBox="0 0 975 610" aria-label="${useUS ? "Scam calls reported to the FTC this week, by state" : "Scams ScamOwl caught this week, by state"}">${usMapInner(states, { clickable: true, fmt: compact })}</svg></div>`
-      }<div class="mpop" id="radpop" hidden role="dialog" aria-label="State details"></div>${
+      <div class="usmap-wrap">${`<div class="ur-slot rad-globe" id="sg-radar" role="img" aria-label="${useUS ? "Scam calls reported to the FTC this week, by state, on a radar map" : "Scams ScamOwl caught this week, by state, on a radar map"}"></div><div class="sg-views" role="group" aria-label="Map"><button type="button" data-rfly="in">＋</button><button type="button" data-rfly="out">－</button><button type="button" data-rfly="us">Whole US</button></div><span class="sg-hint">Redder = more scams · the sweep lights up busy states · tap a state</span>`}<div class="mpop" id="radpop" hidden role="dialog" aria-label="State details"></div>${
         useUS && !f.connected
           ? `<div class="rad-empty"><b>Connect the FTC data</b><span>See scam calls across the whole US. It's free, below.</span></div>`
           : !states.length
@@ -1596,9 +1592,8 @@ function drawRadar() {
   const slot = $("sg-radar");
   if (slot) {
     if (!radarGlobe)
-      radarGlobe = new ScamGlobe({
-        rotate: false,
-        view: { lat: 35, lng: -97, altitude: 1.0 },
+      radarGlobe = new UsRadar({
+        fmt: compact,
         countText: s =>
           compact(s.n) + (radSrc === "us" ? " scam calls reported this week" : " scams caught this week")
       });
@@ -1608,7 +1603,12 @@ function drawRadar() {
       .querySelectorAll("[data-rfly]")
       .forEach(
         b =>
-          (b.onclick = () => (b.dataset.rfly === "us" ? radarGlobe.home() : radarGlobe.flyTo(20, -40, 2.2)))
+          (b.onclick = () =>
+            b.dataset.rfly === "in"
+              ? radarGlobe.zoom(1.4)
+              : b.dataset.rfly === "out"
+                ? radarGlobe.zoom(0.7)
+                : radarGlobe.reset())
       );
   }
   const wrap = main.querySelector(".rad .usmap-wrap");

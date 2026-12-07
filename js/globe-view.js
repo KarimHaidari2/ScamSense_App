@@ -62,20 +62,16 @@ class ScamGlobe {
       this.host
     )
       .backgroundColor("rgba(0,0,0,0)")
+      // ScamOwl's look: the Earth at night (NASA's night-lights photo, public domain), where scams hit the
+      // places people live; attacks fly in as laser arcs and stop at ScamOwl's green shield.
+      .globeImageUrl("img/earth-night.jpg")
+      .bumpImageUrl("img/earth-topology.png")
       .showAtmosphere(true)
-      .atmosphereColor("#f2b134")
-      .atmosphereAltitude(0.16)
-      .hexPolygonsData(world.features)
-      .hexPolygonResolution(3)
-      .hexPolygonMargin(0.42)
-      .hexPolygonUseDots(true)
-      .hexPolygonColor(() => "rgba(242,190,96,0.78)")
-      .hexPolygonAltitude(0.002);
+      .atmosphereColor("#6fa8ff")
+      .atmosphereAltitude(0.17);
+    void world;
     const m = g.globeMaterial();
-    m.color.set("#0b1a3a");
-    m.emissive.set("#060d22");
-    m.emissiveIntensity = 0.6;
-    m.shininess = 6;
+    m.shininess = 4;
     const c = g.controls();
     c.autoRotate = !reduceMotion() && this.opts.rotate !== false;
     c.autoRotateSpeed = 0.35;
@@ -162,16 +158,16 @@ class ScamGlobe {
           startLng: x.ll[1],
           endLat: home.ll[0],
           endLng: home.ll[1],
-          color: [SG_COLOR[x.level] || SG_COLOR.low, "rgba(60,227,155,0.9)"],
-          speed: x.flash ? 1600 : 3200
+          color: [SG_COLOR[x.level] || SG_COLOR.low, "#ffffff"],
+          speed: x.flash ? 1500 : 2600
         }))
     )
       .arcColor("color")
-      .arcStroke(0.7)
-      .arcAltitudeAutoScale(0.45)
-      .arcDashLength(0.35)
-      .arcDashGap(0.65)
-      .arcDashInitialGap(() => Math.random())
+      .arcStroke(0.85)
+      .arcAltitudeAutoScale(0.5)
+      .arcDashLength(0.28)
+      .arcDashGap(1.6)
+      .arcDashInitialGap(() => Math.random() * 1.6)
       .arcDashAnimateTime(d => (reduceMotion() ? 0 : d.speed))
       .arcLabel(d => pts[d.i] && pts[d.i].label)
       .onArcClick(d => onClick && onClick(d.i));
@@ -185,7 +181,10 @@ class ScamGlobe {
           c: SG_COLOR[x.level] || SG_COLOR.low,
           fast: !!x.flash
         }))
-        .concat([{ lat: home.ll[0], lng: home.ll[1], c: SG_COLOR.home, fast: false }])
+        .concat([
+          { lat: home.ll[0], lng: home.ll[1], c: SG_COLOR.home, fast: false, shield: true },
+          { lat: home.ll[0], lng: home.ll[1], c: SG_COLOR.home, fast: true, shield: true }
+        ])
     )
       .ringColor(d => t => {
         const a = Math.max(0, 1 - t);
@@ -193,9 +192,9 @@ class ScamGlobe {
         const n = parseInt(h, 16);
         return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a.toFixed(2)})`;
       })
-      .ringMaxRadius(d => (d.fast ? 4.2 : 3))
-      .ringPropagationSpeed(d => (d.fast ? 4 : 1.6))
-      .ringRepeatPeriod(d => (reduceMotion() ? 1e9 : d.fast ? 650 : 1600));
+      .ringMaxRadius(d => (d.shield ? (d.fast ? 2.2 : 4.5) : d.fast ? 4.2 : 3))
+      .ringPropagationSpeed(d => (d.shield ? (d.fast ? 1.2 : 2) : d.fast ? 4 : 1.6))
+      .ringRepeatPeriod(d => (reduceMotion() ? 1e9 : d.shield ? (d.fast ? 420 : 1400) : d.fast ? 650 : 1600));
     g.labelsData(
       groups
         .map((x, i) => ({ x, i }))
@@ -206,11 +205,12 @@ class ScamGlobe {
           lng: x.ll[1],
           t: String(x.place || "").split(",")[0] + (x.n > 1 ? " · " + x.n : "")
         }))
+        .concat([{ lat: home.ll[0] + 1.6, lng: home.ll[1] + 1.2, t: "ScamOwl shield", home: true }])
     )
       .labelText("t")
       .labelSize(1.3)
       .labelDotRadius(0)
-      .labelColor(() => "rgba(240,245,255,0.95)")
+      .labelColor(d => (d.home ? "#5dffb4" : "rgba(240,245,255,0.95)"))
       .labelResolution(2)
       .labelAltitude(0.015);
   }
