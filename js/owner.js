@@ -1118,7 +1118,7 @@ async function act(uid, body, btn) {
 function alertsTab() {
   const follow = data.users.filter(needsFollow);
   main.innerHTML = `<h1>Danger alerts</h1>
-  <p class="muted">When someone says they were scammed or already paid, ScamOwl emails you and their trusted people right away. Reach out, then mark it done on their page.</p>
+  <p class="muted">When someone says they were scammed or already paid, ScamOwl emails you and their trusted people right away. Reach out, then tap the person and press <b>Mark follow-up done</b> (closing their case in Cases does it too).</p>
   ${follow.length ? `<section class="card warn"><h2>Needs follow-up</h2>${list(follow)}</section>` : `<section class="card ok"><p>Nobody needs follow-up right now.</p></section>`}
   <section class="card"><h2>All alerts</h2>${
     data.alerts.length
@@ -1130,6 +1130,7 @@ function alertsTab() {
           .join("")}</ul>`
       : `<p class="muted">No alerts yet.</p>`
   }</section>`;
+  bindOpen(); // so tapping a person in "Needs follow-up" opens their page
 }
 
 /* ----- Costs and services ----- */

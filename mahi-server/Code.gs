@@ -2891,6 +2891,14 @@ function ownerSupport(who, role, req) {
           "",
           "The ScamOwl team closed this conversation. If you need anything else, just write here."
         );
+        // Closing the case also clears the person's "Needs follow-up" on the Alerts page: one action, not two.
+        try {
+          const pu = c["User ID"] && userById(c["User ID"]);
+          if (pu && /needs/i.test(String(pu["Follow-up"] || ""))) {
+            pu["Follow-up"] = "done";
+            writeUser(pu);
+          }
+        } catch (e) {}
       } else {
         c.Closed = "";
         addMessage(
