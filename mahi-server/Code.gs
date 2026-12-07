@@ -5359,6 +5359,28 @@ function shieldOwner(role, req) {
     });
     return shieldOwner(role, { action: "security" });
   }
+  if (a === "sec_reopen") {
+    // "Undo" right after closing: the case comes back (only cases closed in the last hour).
+    const all = shieldClosed();
+    const keys = [].concat(req.keys || []).map(k => String(k).slice(0, 10));
+    let n = 0;
+    keys.forEach(k => {
+      if (all[k] && Date.now() - Date.parse(all[k].t) < 36e5) {
+        delete all[k];
+        n++;
+      }
+    });
+    shieldProps().setProperty("SHIELD_CLOSED", JSON.stringify(all));
+    const sh = getDb().getSheetByName("Closed incidents");
+    if (sh && sh.getLastRow() > 1) {
+      const rows = sh.getRange(2, 1, sh.getLastRow() - 1, CLOSED_COLS.length).getValues();
+      for (let r = rows.length - 1; r >= 0; r--)
+        if (keys.indexOf(String(rows[r][8])) >= 0 && Date.now() - new Date(rows[r][0]).getTime() < 36e5)
+          sh.deleteRow(r + 2);
+    }
+    if (n) shieldLog("info", "Incident reopened by the team (undo)", req, { details: n + " reopened", action: "reopened" });
+    return shieldOwner(role, { action: "security" });
+  }
   if (a === "sec_unblock") {
     shieldUnblock(req.kind === "acct" ? "acct" : "dev", String(req.id || ""));
     shieldLog("info", "Unblocked by the team", req, {

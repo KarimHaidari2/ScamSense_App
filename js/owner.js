@@ -98,6 +98,7 @@ const people = {}; // person details, by user ID
 /* ----- small helpers ----- */
 function toast(m) {
   const t = $("toast");
+  t.classList.remove("has-undo");
   t.textContent = m;
   t.classList.add("on");
   clearTimeout(toast.t);
@@ -1603,9 +1604,12 @@ function drawRadar() {
       });
     radarGlobe.mount(slot);
     radarGlobe.states(radStates, st => openState(String(st).toUpperCase())).catch(() => {});
-    main.querySelectorAll("[data-rfly]").forEach(
-      b => (b.onclick = () => (b.dataset.rfly === "us" ? radarGlobe.home() : radarGlobe.flyTo(20, -40, 2.2)))
-    );
+    main
+      .querySelectorAll("[data-rfly]")
+      .forEach(
+        b =>
+          (b.onclick = () => (b.dataset.rfly === "us" ? radarGlobe.home() : radarGlobe.flyTo(20, -40, 2.2)))
+      );
   }
   const wrap = main.querySelector(".rad .usmap-wrap");
   if (wrap)
@@ -1794,9 +1798,7 @@ function incidentsHTML(list, canAct) {
     const [lab, cls] = st[i.status] || st.ended;
     return `<li class="inc lv-${i.level}${i.status === "closed" ? " inc-closed" : " inc-open"}"><details><summary><span class="inc-flag" aria-hidden="true">${typeof flagOf === "function" && i.c ? flagOf(i.c) : "🌐"}</span><span class="inc-main"><b>${esc(i.where || "Unknown place")}</b> <span class="chip ${cls}">${lab}</span><small>${i.tries} ${i.tries === 1 ? "step" : "steps"}${i.accounts ? ` · ${i.accounts} ${i.accounts === 1 ? "account" : "accounts"} targeted` : ""} · ${esc(when(i.start))}${i.end !== i.start ? " to " + esc(when(i.end)) : ""}${i.closed ? ` · closed ${esc(when(i.closed.t))}${i.closed.note ? ": " + esc(i.closed.note) : ""}` : ""}</small></span></summary>
       <ol class="inc-steps">${i.steps.map(x => `<li class="lv-${x.level}"><b>${esc(x.what)}</b><small>${esc(when(x.t))}${x.did ? " · " + esc(x.did) : ""}</small></li>`).join("")}</ol>${
-        i.status !== "closed" && canAct
-          ? `<div class="close-case"><input type="text" maxlength="160" data-note="${esc(i.key)}" placeholder="What happened? (optional, e.g. customer forgot password)" aria-label="Note for the weekly report"><button class="btn primary" data-close="${esc(i.key)}">✓ Close case</button></div>`
-          : ""
+        i.status !== "closed" && canAct ? closeBoxHTML([i.key], "note-" + i.key) : ""
       }<div class="inc-ai"><button class="btn" data-explain="${esc(i.key)}">✨ Explain this incident</button><div class="ai-out" id="ai-${esc(i.key)}"></div></div></details></li>`;
   };
   return `<section class="card"><h2>Incidents${open.length ? ` <span class="chip c-follow">${open.length} open</span>` : ""}</h2><p class="muted small">Shield ties together everything one attacker did (same connection or device) into one case. Open cases flash on the map until you close them. Closed cases go in your Monday email.</p>${
@@ -1807,7 +1809,7 @@ function incidentsHTML(list, canAct) {
             : ""
         }`
       : `<p class="muted">No open cases. 👍</p>`
-  }${done.length ? `<details class="closed-list"><summary>Closed this week (${done.length})</summary><ul class="incidents">${done.map(item).join("")}</ul></details>` : ""}</section>`;
+  }${done.length ? `<p class="closed-link"><button type="button" class="linkbtn" id="showclosed">🗂 ${done.length} closed this week</button></p>` : ""}</section>`;
 }
 let radarView = "us"; // Scam Radar map: "us" or "world"
 const capFirst = t =>
@@ -1887,7 +1889,9 @@ function mountShieldGlobe() {
     openMapCard(i);
   };
   shieldGlobe.attacks(shieldGroups, SHIELD_HOME, focus).catch(() => {});
-  main.querySelectorAll(".sg-row").forEach(b => (b.onclick = e => (e.stopPropagation(), focus(+b.dataset.g))));
+  main
+    .querySelectorAll(".sg-row")
+    .forEach(b => (b.onclick = e => (e.stopPropagation(), focus(+b.dataset.g))));
   main.querySelectorAll("[data-fly]").forEach(
     b =>
       (b.onclick = e => {
@@ -2141,32 +2145,122 @@ function openMapCard(i, el) {
       .join(
         ""
       )}</ul>${g.events.length > 4 ? `<small class="muted">and ${g.events.length - 4} more in Incidents below</small>` : ""}${
-      g.keys.length && canAct
-        ? `<div class="close-case"><input id="mpop-note" type="text" maxlength="160" placeholder="What happened? (optional, e.g. forgot password)" aria-label="Note for the weekly report"><button class="btn primary" id="mpop-close">✓ Close ${g.keys.length === 1 ? "case" : g.keys.length + " cases"}</button></div>`
-        : ""
+      g.keys.length && canAct ? closeBoxHTML(g.keys, "mpop-note") : ""
     }`;
   pop.hidden = false;
   pop.querySelector(".mpop-x").onclick = () => (pop.hidden = true);
-  const cb = $("mpop-close");
-  if (cb) cb.onclick = () => closeCases(g.keys, $("mpop-note").value, cb);
+  bindCloseBoxes(pop);
 }
 /* Close one or more cases: their dots leave the map, and they go in the Monday email. */
-async function closeCases(keys, note, btn) {
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Closing…";
-  }
-  try {
-    sec = await api({ action: "sec_close", keys, note: String(note || "").trim(), by: data && data.owner });
-    drawSecurity();
-    toast(keys.length === 1 ? "Case closed. It's in your weekly report." : keys.length + " cases closed.");
-  } catch (e) {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = "✓ Close case";
+/* Closing a case: one tap on what it was (like the big security tools ask for a classification), an optional
+   note, and the case leaves the page right away. "Undo" brings it back for 10 seconds. */
+const CLOSE_REASONS = [
+  ["real", "🛡 Real attack, handled"],
+  ["customer", "🙋 Customer mistake"],
+  ["test", "🧪 My own test"],
+  ["false", "✖ False alarm"]
+];
+const REASON_WORD = {
+  real: "Real attack, handled",
+  customer: "Customer mistake",
+  test: "My own test",
+  false: "False alarm"
+};
+function closeBoxHTML(keys, noteId) {
+  return `<div class="close-case" data-keys="${esc(keys.join(","))}"><span class="cc-q">Close ${keys.length === 1 ? "this case" : keys.length + " cases"}: what was it?</span><input type="text" maxlength="160" id="${noteId}" placeholder="Note (optional), e.g. Joe forgot his password" aria-label="Note for the weekly report"><div class="cc-reasons">${CLOSE_REASONS.map(([k, l]) => `<button type="button" class="cc-r" data-reason="${k}">${l}</button>`).join("")}</div></div>`;
+}
+function bindCloseBoxes(root) {
+  (root || main).querySelectorAll(".close-case[data-keys]").forEach(box => {
+    box.querySelectorAll(".cc-r").forEach(
+      b =>
+        (b.onclick = e => {
+          e.stopPropagation();
+          const n = box.querySelector("input");
+          closeCases(box.dataset.keys.split(","), b.dataset.reason, n ? n.value : "");
+        })
+    );
+  });
+}
+let undoT = 0;
+function undoToast(msg, onUndo) {
+  const t = $("toast");
+  t.innerHTML = `<span>${esc(msg)}</span><button type="button" class="undo">Undo</button>`;
+  t.classList.add("on", "has-undo");
+  clearTimeout(toast.t);
+  clearTimeout(undoT);
+  const done = () => {
+    t.classList.remove("on", "has-undo");
+  };
+  t.querySelector(".undo").onclick = () => {
+    done();
+    onUndo();
+  };
+  undoT = setTimeout(done, 10000);
+}
+async function closeCases(keys, reason, note) {
+  const word = REASON_WORD[reason] || "";
+  const full = [word, String(note || "").trim()].filter(Boolean).join(": ");
+  // Gone from the page at once (the server catches up in the background).
+  const before = sec;
+  sec = Object.assign({}, sec, {
+    incidents: (sec.incidents || []).map(i =>
+      keys.indexOf(i.key) >= 0
+        ? Object.assign({}, i, { status: "closed", closed: { t: new Date().toISOString(), note: full } })
+        : i
+    ),
+    closed: Object.assign({}, sec.closed || {}, ...keys.map(k => ({ [k]: new Date().toISOString() })))
+  });
+  const pop = $("mpop");
+  if (pop) pop.hidden = true;
+  drawSecurity();
+  setSecBadge(sec);
+  undoToast(
+    keys.length === 1 ? "Case closed · " + (word || "done") : keys.length + " cases closed",
+    async () => {
+      sec = before;
+      drawSecurity();
+      setSecBadge(sec);
+      try {
+        sec = await api({ action: "sec_reopen", keys });
+        drawSecurity();
+        setSecBadge(sec);
+      } catch (e) {
+        if (e.message) toast(e.message);
+      }
     }
+  );
+  try {
+    sec = await api({ action: "sec_close", keys, note: full, reason, by: data && data.owner });
+    if (onShield() && !typingNow()) drawSecurity();
+    setSecBadge(sec);
+  } catch (e) {
+    sec = before;
+    drawSecurity();
+    setSecBadge(sec);
     if (e.message) toast(e.message);
   }
+}
+/* Closed cases leave the page; this small window shows the week's closed ones when you ask. */
+function showClosedCases() {
+  const done = (sec.incidents || []).filter(i => i.status === "closed");
+  const m = document.createElement("div");
+  m.className = "cc-modal";
+  m.innerHTML = `<div class="cc-box" role="dialog" aria-modal="true" aria-labelledby="cc-h"><button class="mpop-x" aria-label="Close">×</button><h2 id="cc-h">Closed this week (${done.length})</h2><p class="muted small">They're also in your Monday email and the “Closed incidents” tab of your Google Sheet.</p>${
+    done.length
+      ? `<ul class="cc-list">${done
+          .map(
+            i =>
+              `<li><b>${esc(i.where || "Unknown place")}</b><small>${i.tries} ${i.tries === 1 ? "step" : "steps"} · closed ${esc(when(i.closed.t))}${i.closed.note ? " · " + esc(i.closed.note) : ""}</small></li>`
+          )
+          .join("")}</ul>`
+      : `<p class="muted">None this week.</p>`
+  }</div>`;
+  document.body.appendChild(m);
+  const x = () => m.remove();
+  m.querySelector(".mpop-x").onclick = x;
+  m.onclick = e => e.target === m && x();
+  m.addEventListener("keydown", e => e.key === "Escape" && x());
+  m.querySelector(".mpop-x").focus();
 }
 /* The card that opens when you click a state on the Scam Radar map. */
 function openStateCard(st, world) {
@@ -2389,20 +2483,16 @@ function bindSecurityTab() {
     d.onkeydown = e =>
       (e.key === "Enter" || e.key === " ") && (e.preventDefault(), openMapCard(+d.dataset.g, d));
   });
-  main.querySelectorAll("[data-close]").forEach(
-    b =>
-      (b.onclick = () => {
-        const n = main.querySelector(`[data-note="${CSS.escape(b.dataset.close)}"]`);
-        closeCases([b.dataset.close], n ? n.value : "", b);
-      })
-  );
+  bindCloseBoxes();
+  const sc = $("showclosed");
+  if (sc) sc.onclick = showClosedCases;
   const ca = $("closeall");
   if (ca)
     ca.onclick = () =>
       closeCases(
         (sec.incidents || []).filter(i => i.status === "ended").map(i => i.key),
-        "Closed together (quiet)",
-        ca
+        "",
+        "Closed together (quiet)"
       );
   const mapBox = main.querySelector(".shmap-wrap");
   if (mapBox)
@@ -2857,6 +2947,12 @@ function demoSecurity(d, body) {
       until: new Date(Date.now() + 20 * 3600e3).toISOString()
     });
   }
+  if (body.action === "sec_reopen")
+    (body.keys || []).forEach(k => {
+      delete s.closed[k];
+      const i = s.incidents.find(x => x.key === k);
+      if (i) Object.assign(i, { status: "ended", closed: null });
+    });
   if (body.action === "sec_close")
     (body.keys || []).forEach(k => {
       const t = new Date().toISOString();

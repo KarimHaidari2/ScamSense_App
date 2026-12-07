@@ -1770,3 +1770,26 @@ details.fold[open] > summary .fold-chev { transform: rotate(90deg); }
 .sg-near-t { color: #e8c27a; }
 .sg-row:hover, .sg-row:focus-visible { border-color: #f2b134; }
 .rad .usmap-wrap .sg-slot.rad-globe { background: radial-gradient(70% 90% at 50% 45%, #1a1f3f 0%, #0b1027 55%, #05070f 100%); }
+
+/* ----- Closing a case: one tap on what it was, then it's gone (with Undo) ----- */
+.close-case { flex-direction: column; align-items: stretch; gap: 8px; }
+.cc-q { font-weight: 800; font-size: 14px; color: var(--ink, #111827); }
+.cc-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-r { all: unset; box-sizing: border-box; cursor: pointer; font: 700 13.5px var(--body, system-ui); padding: 8px 12px; min-height: 38px; border-radius: 99px; border: 1.5px solid var(--line, #d9dde5); background: var(--surface, #fff); color: var(--ink, #111827); }
+.cc-r:hover, .cc-r:focus-visible { border-color: var(--brand, #14213d); background: #f3f6fb; }
+.mpop .close-case { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line, #e3e5ea); }
+.mpop .cc-r { font-size: 12.5px; padding: 6px 10px; min-height: 32px; }
+#toast.has-undo { display: flex; align-items: center; gap: 14px; }
+#toast .undo { all: unset; cursor: pointer; font-weight: 800; color: #f2b134; padding: 4px 8px; border-radius: 8px; }
+#toast .undo:hover, #toast .undo:focus-visible { background: rgba(255, 255, 255, 0.12); }
+.closed-link { margin: 10px 0 0; }
+.cc-modal { position: fixed; inset: 0; z-index: 60; background: rgba(6, 10, 22, 0.55); display: grid; place-items: center; padding: 16px; }
+.cc-box { position: relative; width: min(560px, 100%); max-height: 80vh; overflow: auto; background: var(--surface, #fff); border-radius: 18px; padding: 20px 20px 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
+.cc-box h2 { margin: 0 0 4px; }
+.cc-box .mpop-x { position: absolute; top: 10px; right: 12px; }
+.cc-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.cc-list li { padding: 10px 12px; border: 1px solid var(--line, #e3e5ea); border-radius: 12px; }
+.cc-list small { display: block; color: var(--muted, #5f6673); margin-top: 2px; }
+.close-case input { flex: none; min-height: 40px; }
+.inc .close-case { margin: 12px 0 6px 54px; padding: 12px; border: 1px solid var(--line, #e3e5ea); border-radius: 14px; background: var(--bg, #f6f7fb); }
+@media (max-width: 600px) { .inc .close-case { margin-left: 0; } }
