@@ -412,6 +412,9 @@
         $(t2).setAttribute("aria-selected", String(t2 === t));
         $(v2).hidden = v2 !== v;
       });
+    // a globe built while its tab was hidden has no size yet: size it to its box and face ScamOwl
+    const gl = v === "view-attacks" ? liveGlobe : usGlobe;
+    if (gl && gl.fit) requestAnimationFrame(() => (gl.fit(), v === "view-attacks" && gl.home && gl.home()));
   });
   if (/#attacks/.test(location.hash)) $("tab-attacks").click();
   async function tick() {
