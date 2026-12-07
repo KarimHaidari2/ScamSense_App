@@ -4306,3 +4306,16 @@ function demoApi(body) {
     showSignIn();
   });
 })();
+
+/* Map popups (state details, attack details) close when you click or tap anywhere outside them, or press Esc. */
+document.addEventListener(
+  "pointerdown",
+  e =>
+    document.querySelectorAll(".mpop:not([hidden])").forEach(p => {
+      if (!p.contains(e.target)) p.hidden = true;
+    }),
+  true
+);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") document.querySelectorAll(".mpop:not([hidden])").forEach(p => (p.hidden = true));
+});
