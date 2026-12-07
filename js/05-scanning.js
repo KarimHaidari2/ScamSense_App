@@ -10,6 +10,8 @@ let scanning = false;
 /* Results are kept for a week, so the next scan only reads emails it hasn't seen. After a week
    an email is checked again from scratch (that's the regular "full" re-check). */
 const RESULT_KEEP_DAYS = 7;
+// Raised when the checking rules change, so every email is checked again with the new rules.
+const RULES_V = 2;
 function cachedResults(source, box) {
   const rep = S.get("report", null);
   const map = {};
@@ -20,6 +22,7 @@ function cachedResults(source, box) {
       it.source === source &&
       (it.box || "") === (box || "") &&
       it.checkedAt &&
+      it.rv === RULES_V &&
       Date.now() - it.checkedAt < RESULT_KEEP_DAYS * 864e5 &&
       // ScamOwl's own emails are always checked again (an older version could flag the new sender).
       !OWN_SENDERS.includes(String(it.fromEmail || "").toLowerCase())
@@ -137,6 +140,7 @@ async function finishScan(items, source) {
   const now = Date.now();
   // Emails checked earlier this week already have their answer.
   const fresh = items.filter(it => !it._cached);
+  if (!S.get("ownsender", "") && fresh.length) await domainAgesFor(["scamowl.app"]); // learns our sender
   fresh.forEach(it => {
     try {
       it.local = analyze(it);
@@ -152,6 +156,7 @@ async function finishScan(items, source) {
       };
     }
     it.checkedAt = now;
+    it.rv = RULES_V;
   });
   // Proof that's hard to fake: sender history and how old the sender's address is.
   renderToday({ progress: { label: tr("Checking the senders…", "Revisando los remitentes…"), pct: 50 } });

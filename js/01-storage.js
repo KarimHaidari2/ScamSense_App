@@ -136,7 +136,7 @@ async function loadDict() {
         let re = "^",
           order = [];
         parts.forEach((p, i) => {
-          if (i % 2) order.push(+p), (re += "([\\s\\S]*?)");
+          if (i % 2) (order.push(+p), (re += "([\\s\\S]*?)"));
           else re += p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         });
         pats.push({ re: new RegExp(re + "$"), order, dst });
@@ -195,6 +195,7 @@ function slimItem(it) {
     ad: it.ad, // a safe ad or newsletter (grouped in the email list)
     autoMoved: it.autoMoved, // moved to Spam automatically (40-auto-protect.js)
     checkedAt: it.checkedAt,
+    rv: it.rv,
     attachments: it.attachments,
     link: it.link,
     local: it.local,

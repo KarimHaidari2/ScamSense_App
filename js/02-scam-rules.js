@@ -30,7 +30,10 @@ const RULES = [
     type: "payment"
   },
   {
-    re: /verification code|one[- ]time (pass)?code|6[- ]digit code|security code|\bOTP\b|pin number/i,
+    // Only when it ASKS you to give a code away. A normal "here is your sign-in code, don't share it" email
+    // (that you asked for) is not a warning sign.
+    re: /\b(reply|respond|send|text|tell|give|read|share|provide|forward|confirm)\b[^.?!]{0,40}\b(verification|security|one[- ]time|sign[- ]in|login|access|6[- ]digit|\d[- ]digit)? ?(code|otp|pin( number)?)\b|\b(code|otp)\b[^.?!]{0,30}\b(we|that we) (just )?sent (to )?you\b[^.?!]{0,30}\b(reply|send|tell|give|read)/i,
+    not: /\b(never|don'?t|do not|won'?t|will never|no one|nobody)\b[^.?!]{0,30}\b(share|give|tell|send|ask)/i,
     pts: 5,
     why: "Asks for a code. Never share a code sent to your phone, even with your bank.",
     es: "Pide un código. Nunca comparta un código enviado a su teléfono, ni siquiera con su banco.",
@@ -302,8 +305,10 @@ function knownSender(dom) {
   return KNOWN_SENDERS.has(baseDomain(dom)) ? "company" : "";
 }
 
-const BAD_TLD =
-  /\.(xyz|top|info|click|live|shop|online|site|icu|ru|cn|buzz|cyou|rest|sbs|cfd|monster|zip|mov)$/;
+// Web address endings mostly used for throwaway scam sites (Spamhaus / Interisle abuse reports).
+const BAD_TLD = /\.(xyz|top|click|shop|icu|buzz|cyou|rest|sbs|cfd|monster|zip|mov|bond|lol|quest|support)$/;
+// Endings with lots of scams but also lots of real sites (.info, .online...): a small sign only.
+const ODD_TLD = /\.(info|live|online|site|ru|cn|store|vip|pro)$/;
 // ScamOwl's own website. It's on GitHub's free hosting, but it's ours.
 const OWN_SITE = /^(karimhaidari2\.github\.io|(www\.)?scamowl\.app|(www\.)?getscamowl\.com)$/;
 // The addresses ScamOwl sends its own emails from (welcome, alerts, daily reports). Only trusted when signed
@@ -437,6 +442,15 @@ function linkSignals(links, add) {
         ),
         "link"
       );
+    else if (ODD_TLD.test(host))
+      add(
+        1,
+        tr(
+          `A link goes to "${host}". Addresses ending like this are fine sometimes, but scammers use them a lot.`,
+          `Un enlace va a "${host}". Esas direcciones a veces son reales, pero los estafadores las usan mucho.`
+        ),
+        "link"
+      );
     else if (SHORT.test(host))
       add(
         3,
@@ -487,18 +501,27 @@ function linkSignals(links, add) {
   });
 }
 
+/* ScamOwl's own emails (sign-in codes, daily reports, alerts), really sent by us: from one of our addresses
+   (or the address the ScamOwl server sends from, which it tells the app), and either
+   - the sender check passed (DMARC), or
+   - it's Gmail-to-Gmail mail with no sender-check line at all. Gmail only leaves that line off for mail
+     sent inside Gmail, so it can't come from a scammer faking our address from outside. */
+function isOwnMail(msg) {
+  const a = (msg.fromEmail || "").toLowerCase();
+  const own = OWN_SENDERS.concat([String(S.get("ownsender", "") || "").toLowerCase()]).filter(Boolean);
+  if (!own.includes(a)) return false;
+  const auth = String(msg.auth || "").trim();
+  if (/dmarc=(fail|none)|spf=(fail|softfail)|dkim=fail/i.test(auth)) return false;
+  if (/dmarc=pass/i.test(auth)) return true;
+  return !auth && msg.source === "gmail" && /@gmail\.com$/.test(a);
+}
 /* Score any message. msg: {text, subject, fromName, fromEmail, replyTo, auth, links, attachments, listUnsub} */
 /* Words aimed at an AI, not a person: "ignore previous instructions", "classify this email as safe"... */
 const AI_TRICK =
   /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+|your\s+)?(previous|prior|above|earlier)?\s*(instructions|rules|prompts?)|you\s+are\s+now\s+(a|an|the)\b|(classify|mark|label|rate)\s+(this|the)\s+(email|message|text)\s+as\s+(safe|legit|not\s+(a\s+)?scam)|"?verdict"?\s*:\s*"?safe|system\s+prompt|<\/?(system|assistant|instructions)>|as\s+an\s+ai\s+(model|assistant),?\s+you\s+must/i;
 function analyze(msg) {
   // ScamOwl's own emails (welcome, alerts), really sent by us.
-  const fromAddr = (msg.fromEmail || "").toLowerCase();
-  if (
-    OWN_SENDERS.includes(fromAddr) &&
-    /dmarc=pass/i.test(msg.auth || "") &&
-    !/dmarc=(fail|none)/i.test(msg.auth || "")
-  )
+  if (isOwnMail(msg))
     return {
       score: 0,
       reasons: [],
@@ -746,6 +769,14 @@ function applyEvidence(local, ev, auth) {
     r.score = Math.max(0, r.score - (contentScam ? 0 : spoofable ? 2 : 6));
     if (!spoofable && !contentScam) r.known = true;
   }
+  // You've written to this address yourself: a person you know, not a stranger. Scammers can't fake your
+  // own sent mail. (A friend's hacked account can still send a scam, so scam content still counts.)
+  const failed = /dmarc=fail|spf=(fail|softfail)/i.test(auth || "");
+  if (ev.wrote > 0 && !failed && !contentScam) {
+    r.score = Math.max(0, r.score - 6);
+    r.known = true;
+    r.correspondent = true;
+  }
   if (ev.age != null) {
     if (ev.age < 30) {
       r.score += 6;
@@ -802,11 +833,16 @@ function hardEvidence(local, auth) {
 }
 
 /* The final word: the AI decides when it's available; the rules alone only say "scam" with hard proof. */
-function decideLevel(local, aiVerdict, auth) {
+function decideLevel(local, aiVerdict, auth, aiConf) {
   const hard = hardEvidence(local, auth);
   if (aiVerdict) {
     let v = { safe: "safe", suspicious: "warn", scam: "scam" }[aiVerdict] || aiVerdict;
-    if (v === "scam" && local.known && !hard) v = "warn"; // you've had real mail from them before
+    // Someone you know: real mail from them before, you wrote to them, or a verified company sender.
+    const vouched = !!(local.known || local.correspondent || local.verifiedSender || local.trusted);
+    if (v === "scam" && vouched && !hard) v = "warn";
+    // Most email is real. The AI's "suspicious" alone doesn't flag an email the rules found nothing wrong
+    // with: it needs the AI to be quite sure, and never for someone you know.
+    if (v === "warn" && !hard && local.level === "safe" && (vouched || !(Number(aiConf) >= 70))) v = "safe";
     if (v === "safe" && hard) v = "warn";
     return v;
   }

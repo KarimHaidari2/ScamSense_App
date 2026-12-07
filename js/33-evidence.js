@@ -18,16 +18,36 @@ async function domainAgesFor(domains) {
       body: JSON.stringify({ mode: "intel", domains: list })
     });
     const j = await r.json();
+    // The address ScamOwl's server sends its emails from, so they're recognized as ScamOwl's own.
+    if (j && j.sender && /^[^@\s]+@[^@\s]+$/.test(j.sender))
+      S.set("ownsender", String(j.sender).toLowerCase());
     return (j && j.ages) || {};
   } catch (e) {
     return {};
   }
 }
 
+/* How many emails the person has SENT to this address (Gmail: Sent folder; Outlook: Sent Items).
+   Someone you've written to is someone you know. Only for the person's own main mailbox. */
+async function sentToCount(it) {
+  const addr = (it.fromEmail || "").toLowerCase();
+  if (!addr || it.box) return 0;
+  try {
+    if (it.source === "gmail" && typeof token !== "undefined" && token) {
+      const j = await gfetch(`messages?maxResults=2&q=${encodeURIComponent(`in:sent to:${addr}`)}`);
+      return (j.messages || []).length;
+    }
+    if (it.source === "outlook" && typeof outlookConnected === "function" && outlookConnected()) {
+      const j = await msGet(`me/mailFolders/sentitems/messages?$top=2&$select=id&$search="to:${addr}"`);
+      return (j.value || []).length;
+    }
+  } catch (e) {}
+  return 0;
+}
 /* How many earlier emails (2+ weeks old) came from this exact address. */
 async function senderHistory(it) {
   const addr = (it.fromEmail || "").toLowerCase();
-  if (!addr) return 0;
+  if (!addr || it.box) return 0; // an extra mailbox: its history isn't in the main mailbox
   try {
     if (it.source === "gmail" && typeof token !== "undefined" && token) {
       const q = encodeURIComponent(`from:${addr} older_than:14d`);
@@ -47,12 +67,17 @@ const senderDomain = it => baseDomain(((it.fromEmail || "").split("@")[1] || "")
 
 /* For an email scan: check the evidence for every email that isn't clearly safe. */
 async function gatherEvidence(items) {
-  const risky = items.filter(it => it.local && it.local.level !== "safe").slice(0, 25);
+  // Every email that might get a second look (from the rules or the AI) gets its evidence first.
+  const risky = items
+    .filter(it => it.local && (it.local.level !== "safe" || it.local.score >= 2 || it.local.reasons.length))
+    .sort((a, b) => b.local.score - a.local.score)
+    .slice(0, 40);
   if (!risky.length) return;
   const ages = await domainAgesFor(risky.map(senderDomain));
   await pool(risky, 4, async it => {
     const ev = {
       history: await senderHistory(it),
+      wrote: await sentToCount(it),
       age: ages[senderDomain(it)],
       category: ["Promotions", "Updates", "Social"].includes(it.folder) // Gmail sorted it as normal bulk mail
     };

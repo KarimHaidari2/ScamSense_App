@@ -8,6 +8,7 @@ const AI_SYSTEM = `You are ScamOwl, a scam detector that protects people, especi
 Judge the message you are given. Consider who really sent it, what it asks the reader to do (click, call, pay, share a code, install software, keep a secret), pressure or threats, payment methods (gift cards, crypto, wire, Zelle), lookalike websites, and whether the story makes sense.
 Unpaid toll, package fee, or redelivery texts that link to a website that is not the real company's own website are SCAM. Weigh the evidence lines: earlier emails from the same address and a web address registered years ago are strong signs of a real sender; a web address registered in the last 30 days is a strong scam sign. Do not call something a scam only because of a brand name, a sweepstakes, or a marketing tone when the sender is signed and has history.
 Normal newsletters, receipts, account notices and payment reminders from real companies (sent from their official domain, with passing sender checks, pointing to their own website) are SAFE. Do not call something a scam just because it is marketing.
+Most email people get is real, so false alarms do real harm: people stop trusting the warnings. Only say "suspicious" when you can name a specific, concrete red flag in THIS message (a mismatched or lookalike sender or link, a request for money, a code, a password or personal data, a threat, an unbelievable offer). These alone are NOT red flags: containing a link, a sign-in code or password-reset email that only tells the person their own code and warns not to share it, a forwarded personal email with ordinary links, a reply in an ongoing conversation, a survey, a brand name, or a promotional tone. If you are unsure and there is no concrete red flag, answer "safe".
 Reply with ONLY a JSON object, no other text:
 {"verdict":"safe"|"suspicious"|"scam","scam_type":"short name or empty","confidence":0-100,"explanation":"2 short sentences in plain, friendly language a 75-year-old can follow","red_flags":["up to 4 short items"],"what_to_do":["2-4 short steps"]}
 Keep the JSON keys and the verdict word in English, but write scam_type, explanation, red_flags and what_to_do in {LANG}.`;
@@ -67,6 +68,10 @@ async function aiCheck(item) {
     );
   else if (item.fromEmail && ev.history === 0)
     parts.push("Sender history: no earlier emails from this address.");
+  if (ev.wrote > 0)
+    parts.push(
+      "Sender history: the person has sent email TO this address before. This is someone they know, not a stranger."
+    );
   if (ev.age != null)
     parts.push(`Web address age: the sender's or link's domain was registered ${ev.age} days ago.`);
   if (item.subject) parts.push(`Subject: ${item.subject}`);
@@ -94,10 +99,7 @@ async function aiCheck(item) {
   if (!m && aiViaServer()) throw Object.assign(new Error("unreadable"), { quiet: true });
   if (!m)
     throw new Error(
-      tr(
-        "The AI gave an answer ScamOwl couldn't read.",
-        "La IA dio una respuesta que ScamOwl no pudo leer."
-      )
+      tr("The AI gave an answer ScamOwl couldn't read.", "La IA dio una respuesta que ScamOwl no pudo leer.")
     );
   const j = JSON.parse(m[0]);
   j.verdict = { safe: "safe", suspicious: "warn", scam: "scam" }[j.verdict] || "warn";
@@ -153,7 +155,7 @@ async function callClaude(system, user, maxTokens) {
 }
 /* The AI decides when it answered; the built-in rules alone only say "scam" with hard proof. */
 function finalLevel(item) {
-  const v = decideLevel(item.local, item.ai && item.ai.verdict, item.auth);
+  const v = decideLevel(item.local, item.ai && item.ai.verdict, item.auth, item.ai && item.ai.confidence);
   // A verified official sender (real company domain + Gmail's sender checks pass) is at most "suspicious"
   // unless there's hard proof.
   if (v === "scam" && item.local.trusted && !hardEvidence(item.local, item.auth)) return "warn";

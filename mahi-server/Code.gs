@@ -77,7 +77,7 @@ function doPost(e) {
       return json({ error: "Please sign in again.", signin: true });
     }
     if (req.mode === "check") return json(checkMessage(req));
-    if (req.mode === "intel") return json({ ok: true, ages: domainAges(req.domains) });
+    if (req.mode === "intel") return json({ ok: true, ages: domainAges(req.domains), sender: ownSender() });
     if (req.mode === "register") return json(registerUser(req));
     if (req.mode === "events") return json(saveEvents(req));
     if (req.mode === "email_me") return json(emailMe(req));
@@ -146,6 +146,7 @@ const CHECK_RULES = `You are ScamOwl, a scam detector that protects people, espe
 Judge the message you are given. Consider who really sent it, what it asks the reader to do (click, call, pay, share a code, install software, keep a secret), pressure or threats, payment methods (gift cards, crypto, wire, Zelle), lookalike websites, and whether the story makes sense.
 Unpaid toll, package fee, or redelivery texts that link to a website that is not the real company's own website are SCAM. Weigh the evidence lines: earlier emails from the same address and a web address registered years ago are strong signs of a real sender; a web address registered in the last 30 days is a strong scam sign. Do not call something a scam only because of a brand name, a sweepstakes, or a marketing tone when the sender is signed and has history.
 Real, signed mail from a company's own domain (for example pay, delivery-route, or account notices from gig apps like Spark Driver, DoorDash, or Uber) is SAFE even when it mentions accounts, payments, or deadlines. Normal newsletters, receipts, account notices and payment reminders from real companies (sent from their official domain, with passing sender checks, pointing to their own website) are SAFE. Do not call something a scam just because it is marketing.
+Most email people get is real, so false alarms do real harm: people stop trusting the warnings. Only say "suspicious" when you can name a specific, concrete red flag in THIS message (a mismatched or lookalike sender or link, a request for money, a code, a password or personal data, a threat, an unbelievable offer). These alone are NOT red flags: containing a link, a sign-in code or password-reset email that only tells the person their own code and warns not to share it, a forwarded personal email with ordinary links, a reply in an ongoing conversation, a survey, a brand name, or a promotional tone. If you are unsure and there is no concrete red flag, answer "safe".
 Reply with ONLY a JSON object, no other text:
 {"verdict":"safe"|"suspicious"|"scam","scam_type":"short name or empty","confidence":0-100,"explanation":"2 short sentences in plain, friendly language a 75-year-old can follow","red_flags":["up to 4 short items"],"what_to_do":["2-4 short steps"]}
 Keep the JSON keys and the verdict word in English, but write scam_type, explanation, red_flags and what_to_do in {LANG}.
@@ -4477,6 +4478,30 @@ function outlookNew(l, tok) {
   });
 }
 
+/* The address this server sends ScamOwl's emails from (the Google account it runs as). The app uses it to
+   recognize ScamOwl's own emails (sign-in codes, daily reports) as real. */
+function ownSender() {
+  try {
+    return String(Session.getEffectiveUser().getEmail() || "").toLowerCase();
+  } catch (e) {
+    return "";
+  }
+}
+/* Has this person written TO this sender? Then it's someone they know. */
+function sentTo(l, tok, email) {
+  if (!email) return 0;
+  try {
+    if (l.k === "gmail") {
+      const r = gjson(
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=2&q=" +
+          encodeURIComponent("in:sent to:" + email),
+        tok
+      );
+      return ((r && r.messages) || []).length;
+    }
+  } catch (e) {}
+  return 0;
+}
 /* Has this person had mail from this exact sender before (2+ weeks ago)? Strong sign of a real sender. */
 function senderHistory(l, tok, email) {
   if (!email) return 0;
@@ -4503,7 +4528,7 @@ function judge(l, tok, it, aiBudget) {
     return it;
   }
   ev.history = senderHistory(l, tok, it.fromEmail);
-  if (ev.history > 0) it.local.known = true;
+  ev.wrote = sentTo(l, tok, it.fromEmail);
   const ages = domainAges(
     [String(it.fromEmail).split("@")[1]]
       .concat((it.links || []).map(x => x.host))
@@ -4513,7 +4538,9 @@ function judge(l, tok, it, aiBudget) {
   const ageList = Object.keys(ages)
     .map(k => ages[k])
     .filter(x => x != null);
-  if (ageList.length) ev.age = Math.min.apply(null, ageList);
+  ev.age = ageList.length ? Math.min.apply(null, ageList) : null;
+  // The same evidence step as the app: history, "you wrote to them", and the web address's age.
+  it.local = ScamRules.applyEvidence(it.local, ev, it.auth);
   if (aiBudget.n > 0 && takeBackgroundAI()) {
     aiBudget.n--;
     it.ai = aiJudge(it);
@@ -4556,6 +4583,10 @@ function aiJudge(it) {
       `Sender history: the person has received ${ev.history}+ earlier emails from this exact address (2+ weeks ago).`
     );
   else if (ev.history === 0) parts.push("Sender history: no earlier emails from this address.");
+  if (ev.wrote > 0)
+    parts.push(
+      "Sender history: the person has sent email TO this address before. This is someone they know, not a stranger."
+    );
   if (ev.age != null)
     parts.push(`Web address age: the sender's or link's domain was registered ${ev.age} days ago.`);
   parts.push(`Subject: ${it.subject}`);
@@ -7927,7 +7958,7 @@ function shieldEvidenceList() {
 /* ===== 19. SCAM RULES (generated by mahi-server/sync-rules.py from js/02-scam-rules.js; don't edit here) ===== */
 const ScamRules = (function () {
   const tr = a => a;
-  const S = { get: (k, d) => d };
+  const S = { get: (k, d) => (k === "ownsender" ? ownSender() : d) };
   const uiLang = () => "en";
   const xl = x => x;
   // Apps Script has no URL class; the rules only need the host name.
@@ -7971,7 +8002,10 @@ const RULES = [
     type: "payment"
   },
   {
-    re: /verification code|one[- ]time (pass)?code|6[- ]digit code|security code|\bOTP\b|pin number/i,
+    // Only when it ASKS you to give a code away. A normal "here is your sign-in code, don't share it" email
+    // (that you asked for) is not a warning sign.
+    re: /\b(reply|respond|send|text|tell|give|read|share|provide|forward|confirm)\b[^.?!]{0,40}\b(verification|security|one[- ]time|sign[- ]in|login|access|6[- ]digit|\d[- ]digit)? ?(code|otp|pin( number)?)\b|\b(code|otp)\b[^.?!]{0,30}\b(we|that we) (just )?sent (to )?you\b[^.?!]{0,30}\b(reply|send|tell|give|read)/i,
+    not: /\b(never|don'?t|do not|won'?t|will never|no one|nobody)\b[^.?!]{0,30}\b(share|give|tell|send|ask)/i,
     pts: 5,
     why: "Asks for a code. Never share a code sent to your phone, even with your bank.",
     es: "Pide un código. Nunca comparta un código enviado a su teléfono, ni siquiera con su banco.",
@@ -8243,8 +8277,10 @@ function knownSender(dom) {
   return KNOWN_SENDERS.has(baseDomain(dom)) ? "company" : "";
 }
 
-const BAD_TLD =
-  /\.(xyz|top|info|click|live|shop|online|site|icu|ru|cn|buzz|cyou|rest|sbs|cfd|monster|zip|mov)$/;
+// Web address endings mostly used for throwaway scam sites (Spamhaus / Interisle abuse reports).
+const BAD_TLD = /\.(xyz|top|click|shop|icu|buzz|cyou|rest|sbs|cfd|monster|zip|mov|bond|lol|quest|support)$/;
+// Endings with lots of scams but also lots of real sites (.info, .online...): a small sign only.
+const ODD_TLD = /\.(info|live|online|site|ru|cn|store|vip|pro)$/;
 // ScamOwl's own website. It's on GitHub's free hosting, but it's ours.
 const OWN_SITE = /^(karimhaidari2\.github\.io|(www\.)?scamowl\.app|(www\.)?getscamowl\.com)$/;
 // The addresses ScamOwl sends its own emails from (welcome, alerts, daily reports). Only trusted when signed
@@ -8378,6 +8414,15 @@ function linkSignals(links, add) {
         ),
         "link"
       );
+    else if (ODD_TLD.test(host))
+      add(
+        1,
+        tr(
+          `A link goes to "${host}". Addresses ending like this are fine sometimes, but scammers use them a lot.`,
+          `Un enlace va a "${host}". Esas direcciones a veces son reales, pero los estafadores las usan mucho.`
+        ),
+        "link"
+      );
     else if (SHORT.test(host))
       add(
         3,
@@ -8428,18 +8473,27 @@ function linkSignals(links, add) {
   });
 }
 
+/* ScamOwl's own emails (sign-in codes, daily reports, alerts), really sent by us: from one of our addresses
+   (or the address the ScamOwl server sends from, which it tells the app), and either
+   - the sender check passed (DMARC), or
+   - it's Gmail-to-Gmail mail with no sender-check line at all. Gmail only leaves that line off for mail
+     sent inside Gmail, so it can't come from a scammer faking our address from outside. */
+function isOwnMail(msg) {
+  const a = (msg.fromEmail || "").toLowerCase();
+  const own = OWN_SENDERS.concat([String(S.get("ownsender", "") || "").toLowerCase()]).filter(Boolean);
+  if (!own.includes(a)) return false;
+  const auth = String(msg.auth || "").trim();
+  if (/dmarc=(fail|none)|spf=(fail|softfail)|dkim=fail/i.test(auth)) return false;
+  if (/dmarc=pass/i.test(auth)) return true;
+  return !auth && msg.source === "gmail" && /@gmail\.com$/.test(a);
+}
 /* Score any message. msg: {text, subject, fromName, fromEmail, replyTo, auth, links, attachments, listUnsub} */
 /* Words aimed at an AI, not a person: "ignore previous instructions", "classify this email as safe"... */
 const AI_TRICK =
   /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+|your\s+)?(previous|prior|above|earlier)?\s*(instructions|rules|prompts?)|you\s+are\s+now\s+(a|an|the)\b|(classify|mark|label|rate)\s+(this|the)\s+(email|message|text)\s+as\s+(safe|legit|not\s+(a\s+)?scam)|"?verdict"?\s*:\s*"?safe|system\s+prompt|<\/?(system|assistant|instructions)>|as\s+an\s+ai\s+(model|assistant),?\s+you\s+must/i;
 function analyze(msg) {
   // ScamOwl's own emails (welcome, alerts), really sent by us.
-  const fromAddr = (msg.fromEmail || "").toLowerCase();
-  if (
-    OWN_SENDERS.includes(fromAddr) &&
-    /dmarc=pass/i.test(msg.auth || "") &&
-    !/dmarc=(fail|none)/i.test(msg.auth || "")
-  )
+  if (isOwnMail(msg))
     return {
       score: 0,
       reasons: [],
@@ -8687,6 +8741,14 @@ function applyEvidence(local, ev, auth) {
     r.score = Math.max(0, r.score - (contentScam ? 0 : spoofable ? 2 : 6));
     if (!spoofable && !contentScam) r.known = true;
   }
+  // You've written to this address yourself: a person you know, not a stranger. Scammers can't fake your
+  // own sent mail. (A friend's hacked account can still send a scam, so scam content still counts.)
+  const failed = /dmarc=fail|spf=(fail|softfail)/i.test(auth || "");
+  if (ev.wrote > 0 && !failed && !contentScam) {
+    r.score = Math.max(0, r.score - 6);
+    r.known = true;
+    r.correspondent = true;
+  }
   if (ev.age != null) {
     if (ev.age < 30) {
       r.score += 6;
@@ -8743,11 +8805,16 @@ function hardEvidence(local, auth) {
 }
 
 /* The final word: the AI decides when it's available; the rules alone only say "scam" with hard proof. */
-function decideLevel(local, aiVerdict, auth) {
+function decideLevel(local, aiVerdict, auth, aiConf) {
   const hard = hardEvidence(local, auth);
   if (aiVerdict) {
     let v = { safe: "safe", suspicious: "warn", scam: "scam" }[aiVerdict] || aiVerdict;
-    if (v === "scam" && local.known && !hard) v = "warn"; // you've had real mail from them before
+    // Someone you know: real mail from them before, you wrote to them, or a verified company sender.
+    const vouched = !!(local.known || local.correspondent || local.verifiedSender || local.trusted);
+    if (v === "scam" && vouched && !hard) v = "warn";
+    // Most email is real. The AI's "suspicious" alone doesn't flag an email the rules found nothing wrong
+    // with: it needs the AI to be quite sure, and never for someone you know.
+    if (v === "warn" && !hard && local.level === "safe" && (vouched || !(Number(aiConf) >= 70))) v = "safe";
     if (v === "safe" && hard) v = "warn";
     return v;
   }
@@ -8756,7 +8823,7 @@ function decideLevel(local, aiVerdict, auth) {
 }
 
 function finalLevel(item) {
-  const v = decideLevel(item.local, item.ai && item.ai.verdict, item.auth);
+  const v = decideLevel(item.local, item.ai && item.ai.verdict, item.auth, item.ai && item.ai.confidence);
   // A verified official sender (real company domain + Gmail's sender checks pass) is at most "suspicious"
   // unless there's hard proof.
   if (v === "scam" && item.local.trusted && !hardEvidence(item.local, item.auth)) return "warn";
@@ -8764,7 +8831,7 @@ function finalLevel(item) {
   if (v === "safe" && item.local.aiTrick) return "warn";
   return v;
 }
-  return { analyze, finalLevel };
+  return { analyze, applyEvidence, finalLevel };
 })();
 /* ===== end of scam rules ===== */
 

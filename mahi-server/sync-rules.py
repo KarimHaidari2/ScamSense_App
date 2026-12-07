@@ -11,7 +11,7 @@ END = "/* ===== end of scam rules ===== */"
 block = rf"""{START}
 const ScamRules = (function () {{
   const tr = a => a;
-  const S = {{ get: (k, d) => d }};
+  const S = {{ get: (k, d) => (k === "ownsender" ? ownSender() : d) }};
   const uiLang = () => "en";
   const xl = x => x;
   // Apps Script has no URL class; the rules only need the host name.
@@ -25,7 +25,7 @@ const ScamRules = (function () {{
         }};
 {rules}
 {final}
-  return {{ analyze, finalLevel }};
+  return {{ analyze, applyEvidence, finalLevel }};
 }})();
 {END}
 """
