@@ -5327,6 +5327,25 @@ function shieldOwner(role, req) {
     };
   }
   if (role === "viewer") return { error: "Viewers can look, but can't make changes." };
+  if (a === "sec_evidence_del") {
+    // The owner says a kept IP address was really them or the team (a mistyped password, say): delete it.
+    if (role !== "owner") return { error: "Only the owner can remove evidence." };
+    const ev = getDb().getSheetByName("Evidence");
+    const t = String(req.t || ""),
+      ip = String(req.ip || "");
+    if (ev && t && ip && ev.getLastRow() > 1) {
+      const rows = ev.getRange(2, 1, ev.getLastRow() - 1, 4).getValues();
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const rt = rows[i][0] instanceof Date ? rows[i][0].toISOString() : String(rows[i][0]).replace(/^'/, "");
+        if (rt === t && String(rows[i][3]).replace(/^'/, "") === ip) {
+          ev.deleteRow(i + 2);
+          break;
+        }
+      }
+    }
+    shieldLog("info", "Evidence removed by the owner", req, { details: "it was the team", action: "removed" });
+    return shieldOwner(role, { action: "security" });
+  }
   if (a === "sec_close") {
     const keys = [].concat(req.keys || req.key || []).slice(0, 60);
     if (!keys.length) return { error: "Which incident?" };

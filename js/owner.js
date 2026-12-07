@@ -1730,7 +1730,7 @@ function evidenceHTML(list) {
         ? `<ul class="feed">${list
             .map(
               (e, i) =>
-                `<li><span class="fi" aria-hidden="true">🧾</span><span class="fl"><b>${esc(e.what)}</b><span class="ev-ip">IP ${esc(e.ip)}</span><small>${when(e.t)} · ${esc(utc(e.t))}${e.where ? " · near " + esc(e.where) : ""}${e.account ? " · account " + esc(e.account) : ""}${e.did ? " · " + esc(e.did) : ""}</small><span class="ev-acts"><button class="btn sm" data-evcopy="${i}">Copy for the report</button><a class="btn sm" href="https://search.arin.net/rdap/?query=${encodeURIComponent(e.ip)}" target="_blank" rel="noopener">Which internet company ↗</a></span></span></li>`
+                `<li><span class="fi" aria-hidden="true">🧾</span><span class="fl"><b>${esc(e.what)}</b><span class="ev-ip">IP ${esc(e.ip)}</span><small>${when(e.t)} · ${esc(utc(e.t))}${e.where ? " · near " + esc(e.where) : ""}${e.account ? " · account " + esc(e.account) : ""}${e.did ? " · " + esc(e.did) : ""}</small><span class="ev-acts"><button class="btn sm" data-evcopy="${i}">Copy for the report</button><a class="btn sm" href="https://search.arin.net/rdap/?query=${encodeURIComponent(e.ip)}" target="_blank" rel="noopener">Which internet company ↗</a><button class="btn sm" data-evdel="${i}">It was me, remove it</button></span></span></li>`
             )
             .join("")}</ul>`
         : `<p class="muted">Nothing kept. No serious attack has come in since this started. 👍</p>`
@@ -2365,6 +2365,14 @@ function foldCards(storeKey, defaultsOpen, badgeOf) {
 }
 function foldShield() {
   foldCards(FOLD_KEY, FOLD_DEFAULT_OPEN, t => (sec_ ? foldBadge(t, sec_) : ""));
+  // Open cases are what the Shield badge counts, so their section is always open while there are any.
+  const cur = sec_ || sec;
+  const openCases = cur && (cur.incidents || []).some(i => i.status !== "closed");
+  if (openCases)
+    main.querySelectorAll("details.fold").forEach(d => {
+      const h = d.querySelector(".fold-h h2");
+      if (h && /^Incidents/.test(h.textContent.trim())) d.open = true;
+    });
 }
 let sec_ = null;
 function bindSecurityTab() {
@@ -2403,6 +2411,36 @@ function bindSecurityTab() {
         } catch (e) {
           b.disabled = false;
           if (e.message) toast(e.message);
+        }
+      })
+  );
+  // Evidence that was really you or your team (a mistyped password, say): tap twice to remove it.
+  main.querySelectorAll("[data-evdel]").forEach(
+    b =>
+      (b.onclick = async () => {
+        const e = sec && sec.evidence && sec.evidence[+b.dataset.evdel];
+        if (!e) return;
+        if (!b.dataset.sure) {
+          b.dataset.sure = "1";
+          b.textContent = "Tap again to remove";
+          setTimeout(() => {
+            delete b.dataset.sure;
+            b.textContent = "It was me, remove it";
+          }, 5000);
+          return;
+        }
+        const before = sec;
+        sec = Object.assign({}, sec, { evidence: sec.evidence.filter(x => x !== e) });
+        drawSecurity();
+        toast("Removed. It won't be used for a report.");
+        try {
+          sec = await api({ action: "sec_evidence_del", t: e.t, ip: e.ip });
+          if (onShield() && !typingNow()) drawSecurity();
+          setSecBadge(sec);
+        } catch (x) {
+          sec = before;
+          drawSecurity();
+          if (x.message) toast(x.message);
         }
       })
   );
@@ -2953,6 +2991,8 @@ function demoSecurity(d, body) {
       const i = s.incidents.find(x => x.key === k);
       if (i) Object.assign(i, { status: "ended", closed: null });
     });
+  if (body.action === "sec_evidence_del")
+    s.evidence = (s.evidence || []).filter(e => !(e.t === body.t && e.ip === body.ip));
   if (body.action === "sec_close")
     (body.keys || []).forEach(k => {
       const t = new Date().toISOString();
