@@ -8904,7 +8904,7 @@ function finalLevel(item) {
    ======================================================================== */
 const FTC = {
   URL: "https://api.ftc.gov/v0/dnc-complaints",
-  PAGES: 40, // up to 2,000 complaints per hour
+  PAGES: 100, // up to 5,000 complaints per run (hourly)
   MIN_COMPLAINTS: 5, // in the last 30 days, before a number goes on the scam list
   DAYS: 30,
   CALL_COLS: ["Day", "State", "Kind", "Calls", "Robocalls"],
@@ -8963,14 +8963,15 @@ function ftcPull() {
     const fmt = d => Utilities.formatDate(d, "UTC", "yyyy-MM-dd HH:mm:ss");
     // The FTC posts each day's complaints the next weekday around noon Eastern (weekends on Monday), with
     // their real "created" times. So we keep a bookmark at the newest complaint we've read (not "now") and
-    // read forward from it; the first time, from 3 days back. Up to 2,000 a run, catching up hour by hour.
-    if (p.getProperty("FTC_V") !== "2") {
+    // read forward from it; the first time, from 7 days back (the FTC often runs a few days behind). Up to
+    // 5,000 a run, catching up hour by hour.
+    if (p.getProperty("FTC_V") !== "3") {
       // the old version moved the bookmark to "now" and skipped everything: start again
       p.deleteProperty("FTC_LAST");
-      p.setProperty("FTC_V", "2");
+      p.setProperty("FTC_V", "3");
     }
-    let from = new Date(+p.getProperty("FTC_LAST") || now.getTime() - 3 * 864e5);
-    if (now - from > 5 * 864e5) from = new Date(now.getTime() - 3 * 864e5);
+    let from = new Date(+p.getProperty("FTC_LAST") || now.getTime() - 7 * 864e5);
+    if (now - from > 12 * 864e5) from = new Date(now.getTime() - 7 * 864e5);
     const got = [];
     let last = from;
     for (let page = 0; page < FTC.PAGES; page++) {
