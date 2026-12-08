@@ -1484,6 +1484,7 @@ function ownerApi(req) {
       if (/refused the key/.test(r.error || "")) PropertiesService.getScriptProperties().deleteProperty("FTC_API_KEY");
       return { error: r.error || "The FTC didn't answer. Try again in a minute." };
     }
+    CacheService.getScriptCache().removeAll(["ftc:summary", "numbers:list"]); // show "connected" right away
     shieldLog("info", "FTC key added", req, { details: "Scam Radar whole-US data on", action: "saved" });
     return Object.assign(ownerRadar(), { role, ftcOk: true, read: r.read });
   }
