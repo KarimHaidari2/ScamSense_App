@@ -1472,6 +1472,21 @@ function ownerApi(req) {
   if (a === "person") return Object.assign(ownerPerson(req.uid), { role });
   if (a === "security" || /^sec_/.test(a)) return shieldOwner(role, req); // 20. Shield
   if (a === "radar") return Object.assign(ownerRadar(), { role }); // 21 + 23. Scam Radar
+  // Save the free FTC key from the Owner app (Apps Script's settings page only shows 50 properties).
+  // Owner only. The key goes into Script Properties and is never sent back.
+  if (a === "ftc_key") {
+    if (role !== "owner") return { error: "Only the owner can add the FTC key." };
+    const k = String(req.key || "").trim();
+    if (!/^[A-Za-z0-9]{30,64}$/.test(k)) return { error: "That doesn't look like an api.data.gov key. Copy it again." };
+    PropertiesService.getScriptProperties().setProperty("FTC_API_KEY", k);
+    const r = setupFtc();
+    if (!r.ok) {
+      if (/refused the key/.test(r.error || "")) PropertiesService.getScriptProperties().deleteProperty("FTC_API_KEY");
+      return { error: r.error || "The FTC didn't answer. Try again in a minute." };
+    }
+    shieldLog("info", "FTC key added", req, { details: "Scam Radar whole-US data on", action: "saved" });
+    return Object.assign(ownerRadar(), { role, ftcOk: true, read: r.read });
+  }
   if (/^team_(add|remove|approve|deny)$/.test(a)) {
     if (role !== "owner") return { error: "Only the owner can change the team." };
     if (a === "team_approve") return teamApprove(who, req.email, req.role);

@@ -1808,3 +1808,6 @@ details.fold[open] > summary .fold-chev { transform: rotate(90deg); }
 /* the globe always fills its own box, never the window */
 .sg-slot { position: relative; overflow: hidden; }
 .sg-slot > div:not(.ur-host) { position: absolute; inset: 0; }
+
+.rad-ftc form { display: flex; gap: 8px; margin-top: 10px; pointer-events: auto; }
+.rad-ftc input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: #0b1426; color: #fff; }

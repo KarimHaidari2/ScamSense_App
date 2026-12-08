@@ -1477,7 +1477,7 @@ function radarPageHTML(r) {
     <div class="rad-main">
       <div class="usmap-wrap">${`<div class="ur-slot rad-globe" id="sg-radar" role="img" aria-label="${useUS ? "Scam calls reported to the FTC this week, by state, on a map" : "Scams ScamOwl caught this week, by state, on a map"}"></div><div class="sg-views" role="group" aria-label="Map"><button type="button" data-rfly="in">＋</button><button type="button" data-rfly="out">－</button><button type="button" data-rfly="us">Whole US</button></div><span class="sg-hint">Bigger and redder glow = more scams · drag, zoom, tap a state</span>`}<div class="mpop" id="radpop" hidden role="dialog" aria-label="State details"></div>${
         useUS && !f.connected
-          ? `<div class="rad-empty"><b>Connect the FTC data</b><span>Add the free FTC key to see scam calls across the whole US. The steps are in your Owner Cheat Sheet.</span></div>`
+          ? `<div class="rad-empty rad-ftc"><b>Connect the FTC data</b><span>Paste your free key from api.data.gov. It's saved on the server only.</span><form id="ftcform" autocomplete="off"><input type="password" id="ftckey" placeholder="Paste the key" aria-label="FTC key from api.data.gov" spellcheck="false"><button class="btn sm" type="submit">Connect</button></form></div>`
           : !states.length
             ? `<div class="rad-empty"><b>Nothing yet this week</b><span>${useUS ? "The first FTC complaints arrive within the hour." : "When ScamOwl catches a scam, its state lights up here."}</span></div>`
             : ""
@@ -1538,6 +1538,26 @@ function drawRadar() {
   if (!rad) return;
   const y = scrollY;
   main.innerHTML = radarPageHTML(rad);
+  const ftcForm = $("ftcform");
+  if (ftcForm)
+    ftcForm.onsubmit = async e => {
+      e.preventDefault();
+      const key = $("ftckey").value.trim();
+      if (!key) return;
+      const b = ftcForm.querySelector("button");
+      b.disabled = true;
+      b.textContent = "Connecting…";
+      try {
+        rad = await api({ action: "ftc_key", key });
+        cachePut("radar", rad);
+        toast("FTC connected. Read " + (rad.read || 0) + " complaints.");
+        drawRadar();
+      } catch (x) {
+        toast(x.message || "That didn't work.");
+        b.disabled = false;
+        b.textContent = "Connect";
+      }
+    };
   // bar widths and heights (set here: the page's security policy blocks inline styles)
   main.querySelectorAll("[data-w]").forEach(el => (el.style.width = Math.max(2, +el.dataset.w) + "%"));
   main
