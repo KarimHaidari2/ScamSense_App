@@ -1430,7 +1430,15 @@ function radarPageHTML(r) {
   const kMax = Math.max(1, ...kinds.map(k => k.n));
   const spikes = []
     .concat(m.kinds.map(k => ({ name: capFirst(k.name || k.k), n: k.n, before: k.before, src: "ScamOwl" })))
-    .concat(f.kinds.map(k => ({ name: capFirst(k.name), n: k.n, before: k.before, src: "US calls" })))
+    // US changes only once there are two full weeks of FTC data (until then "the week before" is half empty)
+    .concat(
+      (f.full ? f.kinds : []).map(k => ({
+        name: capFirst(k.name),
+        n: k.n,
+        before: k.before,
+        src: "US calls"
+      }))
+    )
     .filter(k => k.before && k.n >= 3 && pct(k.n, k.before) >= 50)
     .sort((a, b) => pct(b.n, b.before) - pct(a.n, a.before))
     .slice(0, 4);
@@ -1467,7 +1475,16 @@ function radarPageHTML(r) {
     <div class="rad-kpis">
       <div class="kpi"><span class="kpi-ic">🛡️</span><b>${compact(m.week)}</b><span>Scams ScamOwl caught this week</span>${trendChip(m.week, m.lastWeek)}</div>
       <div class="kpi"><span class="kpi-ic">👥</span><b>${compact(m.people)}</b><span>People protected this week</span></div>
-      <div class="kpi"><span class="kpi-ic">📞</span><b>${f.connected ? compact(f.today) : "—"}</b><span>Scam calls reported in the US today</span>${f.connected ? trendChip(f.week, f.lastWeek) : `<span class="tr tr-same">not connected</span>`}</div>
+      <div class="kpi"><span class="kpi-ic">📞</span><b>${f.connected ? compact(f.lastDay ? f.lastDayN : f.today) : "—"}</b><span>${
+        f.lastDay
+          ? "US scam calls reported on " +
+            new Date(f.lastDay + "T12:00:00Z").toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric"
+            }) +
+            " (the FTC posts a few days late)"
+          : "Scam calls reported in the US today"
+      }</span>${f.connected ? (f.full ? trendChip(f.week, f.lastWeek) : "") : `<span class="tr tr-same">not connected</span>`}</div>
       <div class="kpi"><span class="kpi-ic">📵</span><b>${compact(r.listSize || 0)}</b><span>Scam numbers on every ScamOwl phone</span></div>
     </div>
     <div class="rad-mapbar">

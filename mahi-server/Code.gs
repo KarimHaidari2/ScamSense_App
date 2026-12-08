@@ -8970,6 +8970,7 @@ function ftcPull() {
       p.deleteProperty("FTC_LAST");
       p.setProperty("FTC_V", "3");
     }
+    if (!p.getProperty("FTC_SINCE")) p.setProperty("FTC_SINCE", String(now.getTime() - 7 * 864e5));
     let from = new Date(+p.getProperty("FTC_LAST") || now.getTime() - 7 * 864e5);
     if (now - from > 12 * 864e5) from = new Date(now.getTime() - 7 * 864e5);
     const got = [];
@@ -9103,6 +9104,10 @@ function ftcScamNumbers() {
     .filter(x => /^\+\d{8,15}$/.test(x.n));
 }
 /* For Scam Radar: the whole US, from FTC complaints. */
+/* When ScamOwl started reading the FTC (week-on-week changes only mean something after 2 full weeks). */
+function p_ftcFullSince() {
+  return PropertiesService.getScriptProperties().getProperty("FTC_SINCE") || String(Date.now());
+}
 function ftcSummary() {
   const c = CacheService.getScriptCache();
   const hit = c.get("ftc:summary");
@@ -9133,6 +9138,18 @@ function ftcSummary() {
         kdPrev[r[2]] = (kdPrev[r[2]] || 0) + n;
       }
     });
+    // The FTC posts days late: the newest day it has, and whether we have two full weeks to compare
+    const perDay = {};
+    let first = "";
+    rows.forEach(r => {
+      const d = String(r[0]).replace(/^'/, "").slice(0, 10);
+      perDay[d] = (perDay[d] || 0) + (+r[3] || 0);
+      if (!first || d < first) first = d;
+    });
+    const newest = Object.keys(perDay).filter(d => d <= today).sort().pop() || "";
+    out.lastDay = newest;
+    out.lastDayN = newest ? perDay[newest] : 0;
+    out.full = !!first && first <= prevFrom && +p_ftcFullSince() <= Date.now() - 14 * 864e5;
     out.states = Object.keys(st)
       .sort((a, b) => st[b] - st[a])
       .map(s => ({ st: s, name: US_STATES[s.toLowerCase()] || s, n: st[s] }));

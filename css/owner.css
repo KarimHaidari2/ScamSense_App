@@ -1698,11 +1698,11 @@ details.fold[open] > summary .fold-chev { transform: rotate(90deg); }
 .spark small { font-size: 10.5px; color: #8fa3c0; }
 .rad-spikes { border-left: 5px solid #e5484d; }
 .spike-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.spike { background: #fff5f5; border: 1px solid #fbd5d6; border-radius: 14px; padding: 12px; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; }
+.spike { background: rgba(229,72,77,.10); border: 1px solid rgba(229,72,77,.35); color: #f2f5fa; border-radius: 14px; padding: 12px; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; }
 .spike .sp-ic { font-size: 24px; grid-row: 1 / span 3; }
-.spike b { font-size: 15px; }
+.spike b { font-size: 15px; color: #fff; }
 .spike .tr { justify-self: start; margin: 2px 0; }
-.spike small { color: var(--muted); }
+.spike small { color: #a9b6c9; }
 .rad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .rad-grid > .card { margin: 0; }
 .rad-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
