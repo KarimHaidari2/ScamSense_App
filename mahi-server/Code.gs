@@ -4792,7 +4792,48 @@ function checkLink(l, budget) {
 }
 
 /* ----- the hourly timer ----- */
+/* Deletes old counters from Script Properties, so the settings page never fills up (Google only shows 50).
+   Daily counters (COUNT_, BGAI_, BGALERT_) only matter for today, or this month for COUNT_ (the Costs page);
+   monthly ones (SMS_, LEAK_...) are kept 3 months; expired Shield blocks go too. Runs once a day by itself,
+   or run cleanProps from the editor any time. */
+function cleanProps() {
+  const p = PropertiesService.getScriptProperties();
+  const all = p.getProperties();
+  const now = new Date();
+  const today = Utilities.formatDate(now, "UTC", "yyyyMMdd");
+  const month = today.slice(0, 6);
+  const keepMonths = [0, 1, 2].map(i =>
+    Utilities.formatDate(new Date(now.getFullYear(), now.getMonth() - i, 15), "UTC", "yyyyMM")
+  );
+  let gone = 0;
+  Object.keys(all).forEach(k => {
+    let m;
+    let drop = false;
+    if ((m = k.match(/^(BGAI|BGALERT_.+)_(\d{8})$/))) drop = m[2] < today;
+    else if ((m = k.match(/^COUNT_(\d{8})$/))) drop = m[1].slice(0, 6) < month;
+    else if ((m = k.match(/^(SMS|LEAK|LOOKUP|Number reports)_(\d{6})$/))) drop = keepMonths.indexOf(m[2]) < 0;
+    else if (k.indexOf("shb:") === 0) {
+      try {
+        drop = JSON.parse(all[k]).until < Date.now();
+      } catch (e) {
+        drop = true;
+      }
+    }
+    if (drop) {
+      p.deleteProperty(k);
+      gone++;
+    }
+  });
+  Logger.log("Removed " + gone + " old properties. " + (Object.keys(all).length - gone) + " left.");
+  return gone;
+}
 function autoScanAll() {
+  try {
+    if (!CacheService.getScriptCache().get("cleanprops")) {
+      CacheService.getScriptCache().put("cleanprops", "1", 21600);
+      cleanProps();
+    }
+  } catch (e) {}
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return; // the last run is still going
   const start = Date.now();
