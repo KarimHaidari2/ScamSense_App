@@ -8953,10 +8953,11 @@ function setupFtc() {
 }
 function ftcPull() {
   const key = ftcKey();
-  if (!key) return { ok: false, error: "Add the Script Property FTC_API_KEY (free from api.data.gov) first." };
+  if (!key)
+    return Logger.log("FTC: no key saved yet."), { ok: false, error: "Add the Script Property FTC_API_KEY (free from api.data.gov) first." };
   const p = PropertiesService.getScriptProperties();
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(1000)) return { ok: false, error: "Already reading." };
+  if (!lock.tryLock(1000)) return Logger.log("FTC: already reading."), { ok: false, error: "Already reading." };
   try {
     const now = new Date();
     const fmt = d => Utilities.formatDate(d, "UTC", "yyyy-MM-dd HH:mm:ss");
@@ -8984,8 +8985,17 @@ function ftcPull() {
         "&sort_order=ASC&items_per_page=50&offset=" +
         page * 50;
       const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-      if (r.getResponseCode() === 403) return { ok: false, error: "The FTC refused the key. Check FTC_API_KEY." };
-      if (r.getResponseCode() !== 200) break;
+      if (r.getResponseCode() === 403)
+        return Logger.log("FTC refused the key."), { ok: false, error: "The FTC refused the key. Check FTC_API_KEY." };
+      if (r.getResponseCode() !== 200) {
+        // say what the FTC answered, so a problem shows in the log instead of an empty map
+        if (!page)
+          return {
+            ok: false,
+            error: "The FTC answered " + r.getResponseCode() + ": " + String(r.getContentText()).slice(0, 300)
+          };
+        break;
+      }
       const j = JSON.parse(r.getContentText());
       const data = j.data || [];
       data.forEach(x => {
@@ -9005,8 +9015,13 @@ function ftcPull() {
     }
     if (last > from) p.setProperty("FTC_LAST", String(last.getTime() + 1000));
     if (got.length) ftcSave(got);
+    Logger.log(
+      "FTC: read " + got.length + " complaints created " + fmt(from) + " to " + fmt(now) + " (UTC)." +
+        (got.length ? "" : " Nothing new posted for those times yet.")
+    );
     return { ok: true, read: got.length };
   } catch (e) {
+    Logger.log("FTC problem: " + e);
     return { ok: false, error: String(e) };
   } finally {
     lock.releaseLock();
