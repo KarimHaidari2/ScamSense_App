@@ -12,7 +12,8 @@ public class ScamOwlProtectPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "enableCalls", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setBlock", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "refreshList", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "refreshList", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "testCall", returnType: CAPPluginReturnPromise)
     ]
     static let callsExtension = "app.scamowl.calls"
 
@@ -47,6 +48,31 @@ public class ScamOwlProtectPlugin: CAPPlugin, CAPBridgedPlugin {
         CXCallDirectoryManager.sharedInstance.reloadExtension(withIdentifier: Self.callsExtension) { _ in self.status(call) }
     }
 
+    /// "Test my call protection": the number shows as "Scam Likely - ScamOwl (TEST)" for a few minutes.
+    /// From the app: testCall({number: "19185551234", minutes: 10}); minutes 0 ends the test.
+    @objc func testCall(_ call: CAPPluginCall) {
+        let digits = (call.getString("number") ?? "").filter(\.isNumber)
+        let minutes = call.getDouble("minutes") ?? 10
+        guard minutes <= 0 || digits.count >= 11 else {
+            call.reject("Type the whole number with the area code.")
+            return
+        }
+        ScamOwlShared.testNumber = digits
+        ScamOwlShared.testUntil = minutes > 0 ? Date().timeIntervalSince1970 + minutes * 60 : 0
+        CXCallDirectoryManager.sharedInstance.reloadExtension(withIdentifier: Self.callsExtension) { err in
+            if let err = err { call.reject("iPhone couldn't load the test: \(err.localizedDescription)") }
+            else { call.resolve(["until": ScamOwlShared.testUntil * 1000]) }
+            // end it by itself afterwards, so the number doesn't stay labeled
+            if minutes > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + minutes * 60 + 5) {
+                    if ScamOwlShared.testUntil <= Date().timeIntervalSince1970 {
+                        CXCallDirectoryManager.sharedInstance.reloadExtension(withIdentifier: Self.callsExtension)
+                    }
+                }
+            }
+        }
+    }
+
     @objc func refreshList(_ call: CAPPluginCall) {
         ScamOwlProtectPlugin.download { count in
             if let n = count { call.resolve(["listCount": n]) } else {
@@ -73,6 +99,11 @@ public class ScamOwlProtectPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Refreshes the list when the app opens, at most every 6 hours.
     static func refreshIfOld() {
+        // a finished call test: take the test label off
+        if !ScamOwlShared.testNumber.isEmpty && ScamOwlShared.testUntil <= Date().timeIntervalSince1970 {
+            ScamOwlShared.testNumber = ""
+            CXCallDirectoryManager.sharedInstance.reloadExtension(withIdentifier: callsExtension)
+        }
         let at = ScamOwlShared.defaults?.double(forKey: "listAt") ?? 0
         if Date().timeIntervalSince1970 - at > 6 * 3600 { download() }
     }

@@ -8,10 +8,18 @@ import Foundation
 final class CallDirectoryHandler: CXCallDirectoryProvider {
     override func beginRequest(with context: CXCallDirectoryExtensionContext) {
         context.delegate = self
-        let entries = loadList()
+        var entries = loadList()
+        let test = ScamOwlShared.activeTest.map { CXCallDirectoryPhoneNumber($0) }
         if ScamOwlShared.block {
-            for e in entries { context.addBlockingEntry(withNextSequentialPhoneNumber: e.number) }
+            for e in entries where e.number != test { context.addBlockingEntry(withNextSequentialPhoneNumber: e.number) }
+            // the test number is only labeled, so you can see the test work
+            if let t = test { context.addIdentificationEntry(withNextSequentialPhoneNumber: t, label: "Scam Likely - ScamOwl (TEST)") }
         } else {
+            if let t = test {
+                entries.removeAll { $0.number == t }
+                entries.append((number: t, label: "Scam Likely - ScamOwl (TEST)"))
+                entries.sort { $0.number < $1.number }
+            }
             for e in entries { context.addIdentificationEntry(withNextSequentialPhoneNumber: e.number, label: e.label) }
         }
         context.completeRequest()

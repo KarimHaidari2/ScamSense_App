@@ -6021,3 +6021,8 @@ details.setsec > summary.setsec-h::before {
 .pp-label { font-weight: 800; font-size: 0.85rem; color: var(--muted); margin-top: 4px !important; }
 .pp-steps { background: var(--bg); border-radius: 10px; padding: 10px 12px; font-weight: 600; color: var(--ink); }
 .pp-note { background: transparent; }
+
+.pp-test { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.1); }
+.pp-testrow { display: flex; gap: 8px; margin-top: 8px; }
+.pp-testrow input { flex: 1; min-width: 0; font-size: 18px; padding: 10px 12px; border-radius: 12px; }
+.pp-testrow .gate-btn { flex: none; width: auto; padding: 10px 16px; }

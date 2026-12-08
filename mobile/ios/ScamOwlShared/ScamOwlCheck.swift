@@ -1,6 +1,8 @@
 import Foundation
 import JavaScriptCore
 
+typealias CXCallDirectoryPhoneNumberValue = Int64
+
 /// Runs ScamOwl's scam rules on the phone (the same rules as the ScamOwl app), with no internet.
 /// Used by the text filter and the Share extension. The text never leaves the phone.
 enum ScamOwlCheck {
@@ -50,5 +52,21 @@ enum ScamOwlShared {
     static var block: Bool {
         get { defaults?.bool(forKey: "block") ?? false }
         set { defaults?.set(newValue, forKey: "block") }
+    }
+
+    /// "Test my call protection": one number (digits with country code) that shows as
+    /// "Scam Likely - ScamOwl (TEST)" until testUntil (seconds since 1970). Always a label, never blocked,
+    /// so the person can see it working.
+    static var testNumber: String {
+        get { defaults?.string(forKey: "testNumber") ?? "" }
+        set { defaults?.set(newValue, forKey: "testNumber") }
+    }
+    static var testUntil: Double {
+        get { defaults?.double(forKey: "testUntil") ?? 0 }
+        set { defaults?.set(newValue, forKey: "testUntil") }
+    }
+    static var activeTest: CXCallDirectoryPhoneNumberValue? {
+        guard testUntil > Date().timeIntervalSince1970 else { return nil }
+        return CXCallDirectoryPhoneNumberValue(testNumber)
     }
 }

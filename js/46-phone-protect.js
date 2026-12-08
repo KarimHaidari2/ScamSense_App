@@ -95,6 +95,17 @@ function showPhoneProtect() {
         "Block it",
         "Bloquearla"
       )}</b><br>${tr("The phone doesn't ring at all.", "El teléfono no suena.")}</span></label>
+      ${
+        ios && st.calls
+          ? `<div class="pp-test"><p class="pp-q">${tr("Test it", "Pruébelo")}</p><p>${tr(
+              "Type the number of a friend or family member. For 10 minutes, their calls show as “Scam Likely - ScamOwl (TEST)”. Ask them to call you.",
+              "Escriba el número de un amigo o familiar. Durante 10 minutos, sus llamadas aparecerán como “Scam Likely - ScamOwl (TEST)”. Pídale que le llame."
+            )}</p><div class="pp-testrow"><input type="tel" id="pp-testnum" inputmode="tel" autocomplete="off" placeholder="(918) 555-1234" aria-label="${tr(
+              "Phone number to test with",
+              "Número para la prueba"
+            )}"><button class="gate-btn" type="button" id="pp-test">${tr("Start test", "Empezar")}</button></div></div>`
+          : ""
+      }
       <p class="pp-meta">${tr("Scam numbers on this phone", "Números de estafa en este teléfono")}: <b>${count}</b> · <button class="linklike" type="button" id="pp-refresh">${tr(
         "Update now",
         "Actualizar ahora"
@@ -188,6 +199,36 @@ function showPhoneProtect() {
         }
       })
   );
+  const testBtn = m.querySelector("#pp-test");
+  if (testBtn)
+    testBtn.onclick = async () => {
+      let d = (m.querySelector("#pp-testnum").value || "").replace(/\D/g, "");
+      if (d.length === 10) d = "1" + d; // a US number without the 1
+      if (d.length < 11)
+        return toast(
+          tr("Type the whole number with the area code.", "Escriba el número completo con el código de área.")
+        );
+      if (typeof p.testCall !== "function")
+        return toast(
+          tr("Update the ScamOwl app first (run it again from Xcode).", "Primero actualice la app ScamOwl.")
+        );
+      try {
+        await p.testCall({ number: d, minutes: 10 });
+        toast(
+          tr(
+            "Test on for 10 minutes. Ask them to call you now.",
+            "Prueba activa por 10 minutos. Pídale que le llame ahora."
+          )
+        );
+      } catch (e) {
+        const old = e.code === "UNIMPLEMENTED" || /not implemented/i.test(e.message || "");
+        toast(
+          old
+            ? tr("Update the ScamOwl app first (run it again from Xcode).", "Primero actualice la app ScamOwl.")
+            : e.message || tr("That didn't work.", "No funcionó.")
+        );
+      }
+    };
   m.querySelector("#pp-refresh").onclick = async () => {
     try {
       const r = await p.refreshList();
