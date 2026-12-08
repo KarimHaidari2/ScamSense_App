@@ -1,14 +1,34 @@
 import UIKit
 import Capacitor
+import BackgroundTasks
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
 
+    /// Once a day, iPhone wakes ScamOwl in the background to download the newest scam-number list,
+    /// so call protection stays up to date even if the person never opens the app.
+    static let refreshTask = "app.scamowl.refresh"
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTask, using: nil) { task in
+            Self.handleRefresh(task as! BGAppRefreshTask)
+        }
+        Self.scheduleRefresh()
         return true
+    }
+
+    static func scheduleRefresh() {
+        let req = BGAppRefreshTaskRequest(identifier: refreshTask)
+        req.earliestBeginDate = Date(timeIntervalSinceNow: 12 * 3600)  // iPhone picks the moment, usually within a day
+        try? BGTaskScheduler.shared.submit(req)
+    }
+
+    static func handleRefresh(_ task: BGAppRefreshTask) {
+        scheduleRefresh()  // the next one
+        task.expirationHandler = { task.setTaskCompleted(success: false) }
+        ScamOwlProtectPlugin.download { count in task.setTaskCompleted(success: count != nil) }
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

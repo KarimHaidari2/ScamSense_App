@@ -8905,7 +8905,7 @@ function finalLevel(item) {
 const FTC = {
   URL: "https://api.ftc.gov/v0/dnc-complaints",
   PAGES: 100, // up to 5,000 complaints per run (hourly)
-  MIN_COMPLAINTS: 5, // in the last 30 days, before a number goes on the scam list
+  MIN_COMPLAINTS: 3, // in the last 30 days, before a number goes on the scam list
   DAYS: 30,
   CALL_COLS: ["Day", "State", "Kind", "Calls", "Robocalls"],
   NUM_COLS: ["Number", "Complaints", "Kind", "First", "Last"],

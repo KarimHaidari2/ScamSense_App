@@ -13,6 +13,16 @@ only an installed app can give:
 The scam-number list comes from the ScamOwl server (`mode: "numbers"`): numbers 2+ different people
 reported, plus ones the owner marked `verified` in the **Scam numbers** tab. `cleared` removes a number.
 
+## Next time on the Mac (to do)
+
+1. `cd ~/ScamSense_App && git pull`, then `open mobile/ios/App/App.xcworkspace`.
+2. Plug in the iPhone, pick it at the top of Xcode, press ▶ Run. This brings:
+   - **Test my call protection** (Phone protection → Scam calls → Test it)
+   - **Daily background update** of the scam-number list (no need to open the app)
+   - a fresh 7 days on the free account (until the $99 account is set up)
+3. On the iPhone: ScamOwl → Phone protection → Scam calls → **Update now**, then **Test it** with a friend's number.
+4. If Xcode shows a red error, take a screenshot and send it to Claude.
+
 ## What's where
 
 - `capacitor.config.json`: app name ScamOwl, ID `app.scamowl`, loads https://scamowl.app
