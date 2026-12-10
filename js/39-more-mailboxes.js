@@ -92,7 +92,7 @@ function showBoxNames(after) {
     <div class="group bn-list">${all
       .map(
         ([e, k], i) =>
-          `<label class="grow bn-row"><span class="gl"><b>${esc(e)}</b><span>${k === "gmail" ? "Gmail" : "Outlook"}</span></span><input class="bn-in" data-bn="${i}" maxlength="20" value="${esc(boxNames()[String(e).toLowerCase()] || boxNameRaw(e))}" aria-label="${esc(tr("Short name for " + e, "Nombre corto para " + e))}"></label>`
+          `<label class="grow bn-row"><span class="gl"><b>${esc(e)}</b><span>${esc(typeof mailKind === "function" ? mailKind(k, e) : k)}</span></span><input class="bn-in" data-bn="${i}" maxlength="20" value="${esc(boxNames()[String(e).toLowerCase()] || boxNameRaw(e))}" aria-label="${esc(tr("Short name for " + e, "Nombre corto para " + e))}"></label>`
       )
       .join("")}</div>
     <button class="gate-btn primary-btn" type="button" id="bn-save">${tr("Save", "Guardar")}</button>
@@ -311,6 +311,8 @@ async function collectExtraBoxes() {
     try {
       let got;
       if (box.kind === "gmail") got = await withGmailBox(box.email, false, () => collectGmail(box.email));
+      else if (box.kind === "imap")
+        got = await collectImap(box.email); // iCloud, Yahoo, AOL (47-other-mail.js)
       else if (box.kind === "outlook") {
         if (box.expired) throw new Error("expired");
         got = await withOutlookBox(box, () => collectOutlook(box.email));
@@ -336,6 +338,8 @@ async function collectExtraBoxes() {
 async function checkWaitingBox(email) {
   const box = extraBoxes().find(b => b.email === email);
   if (!box) return;
+  // iCloud/Yahoo: try again, or ask for a new app-specific password if the old one stopped working.
+  if (box.kind === "imap") return box.broken ? showOtherMail(email) : scanEmail();
   try {
     if (box.kind === "gmail") await extraGmailToken(email, true);
     else {
@@ -386,7 +390,15 @@ function extraBoxesHTML() {
   const rows = extraBoxes()
     .map(
       b =>
-        `<div class="grow"><span class="lead-ic ${b.kind === "gmail" ? "l-red" : "l-blue"}">${ic("mail")}</span><span class="gl"><b>${esc(b.email)}</b><span>${b.kind === "gmail" ? "Gmail" : "Outlook"} · ${b.expired ? tr("Sign-in expired", "Sesión vencida") : tr("Also checked", "También se revisa")}</span></span><button class="btn sm ghost" data-xrm="${esc(b.email)}">${tr("Remove", "Quitar")}</button></div>`
+        `<div class="grow"><span class="lead-ic ${b.kind === "gmail" ? "l-red" : b.kind === "imap" ? "l-gray" : "l-blue"}">${ic("mail")}</span><span class="gl"><b>${esc(b.email)}</b><span>${esc(typeof mailKind === "function" ? mailKind(b.kind, b.email) : b.kind)} · ${
+          b.kind === "imap"
+            ? b.broken
+              ? tr("Password stopped working", "La contraseña dejó de funcionar")
+              : tr("Checked every hour", "Se revisa cada hora")
+            : b.expired
+              ? tr("Sign-in expired", "Sesión vencida")
+              : tr("Also checked", "También se revisa")
+        }</span></span>${b.kind === "imap" && b.broken ? `<button class="btn sm primary" data-xfix="${esc(b.email)}">${tr("Fix", "Arreglar")}</button>` : ""}<button class="btn sm ghost" data-xrm="${esc(b.email)}">${tr("Remove", "Quitar")}</button></div>`
     )
     .join("");
   const room = extraBoxes().length < MAX_EXTRA_BOXES;
@@ -420,10 +432,18 @@ function bindExtraBoxes(rerender) {
     }
   });
   on("xaddo", () => addOutlookBox());
+  document.querySelectorAll("[data-xfix]").forEach(b => (b.onclick = () => showOtherMail(b.dataset.xfix)));
   document.querySelectorAll("[data-xrm]").forEach(
     b =>
-      (b.onclick = () => {
+      (b.onclick = async () => {
         const email = b.dataset.xrm;
+        const box = extraBoxes().find(x => x.email === email);
+        // iCloud/Yahoo: the server forgets its locked password too (it may ask for a code first).
+        if (box && box.kind === "imap") {
+          if (!(await removeOtherMail(email))) return;
+          if (typeof serverEvent === "function") serverEvent({ t: "account", o: "imap_off" });
+          if (typeof refreshLinks === "function") refreshLinks();
+        }
         const k = XTOK[email];
         if (k)
           try {

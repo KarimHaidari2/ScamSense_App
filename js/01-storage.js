@@ -184,6 +184,7 @@ function slimItem(it) {
     id: it.id,
     source: it.source,
     box: it.box, // an extra mailbox's address (39-more-mailboxes.js)
+    mid: it.mid, // Message-ID: finds an iCloud/Yahoo email again to move it (47-other-mail.js)
     channel: it.channel,
     folder: it.folder,
     inSpam: it.inSpam,

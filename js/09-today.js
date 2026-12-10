@@ -168,7 +168,12 @@ function folderSummary(items) {
     : "";
 }
 /* Which inbox an email came from: a small Gmail or Outlook label. */
-const SRC_NAME = { gmail: "Gmail", outlook: "Outlook" };
+const SRC_NAME = { gmail: "Gmail", outlook: "Outlook", imap: "Email" };
+/* "Gmail", "Outlook", or "iCloud Mail", "Yahoo Mail"... for one email account. */
+function mailKind(k, email) {
+  if (k === "imap") return typeof otherMailName === "function" ? otherMailName(email) : "Email";
+  return SRC_NAME[k] || k;
+}
 function srcPill(it) {
   if (!SRC_NAME[it.source]) return "";
   // With more than one mailbox, name the address; otherwise just "Gmail" or "Outlook".

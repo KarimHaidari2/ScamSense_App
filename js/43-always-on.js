@@ -382,12 +382,14 @@ function protectedListHTML() {
   return `<ul class="ao-list">${serverLinks()
     .map(
       l =>
-        `<li class="${l.broken ? "ao-broken" : ""}"><b>${esc(name(l))}</b> <small>${esc(l.k === "gmail" ? "Gmail" : "Outlook")} · ${
+        `<li class="${l.broken ? "ao-broken" : ""}"><b>${esc(name(l))}</b> <small>${esc(typeof mailKind === "function" ? mailKind(l.k, l.e) : l.k)} · ${
           l.broken
-            ? tr(
-                "needs one tap on the device that has it",
-                "necesita un toque en el dispositivo que la tiene"
-              )
+            ? l.k === "imap"
+              ? tr("needs a new app-specific password", "necesita una nueva contraseña de app")
+              : tr(
+                  "needs one tap on the device that has it",
+                  "necesita un toque en el dispositivo que la tiene"
+                )
             : when(l.last)
         }</small></li>`
     )
@@ -414,7 +416,7 @@ function showAlwaysOn() {
           ? list
               .map(
                 (b, i) =>
-                  `<div class="grow"><span class="lead-ic ${b.k === "gmail" ? "l-red" : "l-blue"}">${ic("mail")}</span><span class="gl"><b>${esc(b.e)}</b><span>${b.broken ? tr("Needs one tap", "Necesita un toque") : b.k === "gmail" ? "Gmail" : "Outlook"}</span></span><button class="btn sm primary" data-ao="${i}">${tr("Turn on", "Activar")}</button></div>`
+                  `<div class="grow"><span class="lead-ic ${b.k === "gmail" ? "l-red" : "l-blue"}">${ic("mail")}</span><span class="gl"><b>${esc(b.e)}</b><span>${b.broken ? (b.k === "imap" ? tr("Needs a new app-specific password", "Necesita una nueva contraseña de app") : tr("Needs one tap", "Necesita un toque")) : esc(typeof mailKind === "function" ? mailKind(b.k, b.e) : b.k)}</span></span><button class="btn sm primary" data-ao="${i}">${tr("Turn on", "Activar")}</button></div>`
               )
               .join("")
           : `<p class="about-lead"><b>${tr("All set. Every email account is protected.", "Listo. Todas sus cuentas están protegidas.")}</b></p>`
@@ -426,6 +428,10 @@ function showAlwaysOn() {
         const b = list[+btn.dataset.ao];
         btn.disabled = true;
         try {
+          if (b.k === "imap") {
+            m.remove();
+            return showOtherMail(b.e); // 47-other-mail.js
+          }
           if (b.k === "outlook") return linkOutlook(b.e, !b.main);
           await linkGmail(b.e, !!b.main);
           turnedOn++;

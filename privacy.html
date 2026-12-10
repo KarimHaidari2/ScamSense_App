@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="css/legal.css?v=202612092017">
+<link rel="stylesheet" href="css/legal.css?v=202612092132">
 </head>
 <body>
 <header><div class="wrap">
@@ -59,7 +59,8 @@
 </ul>
 <p>We cannot see any of this, except the account details in section 5. If you clear your browser data or tap <b>Settings → Delete all ScamOwl data on this device</b>, it is gone.</p></section>
 <section><h2 id="email"><span class="n">03</span>Your email</h2>
-<p>Connecting email is optional. You sign in on Google's or Microsoft's own page. ScamOwl never sees your password.</p>
+<p>Connecting email is optional. For Gmail and Outlook you sign in on Google's or Microsoft's own page, and ScamOwl never sees your password.</p>
+<p><b>iCloud, Yahoo, AOL and other email</b> have no such page. For those you make an <b>app-specific password</b> on your email company's website and paste it into ScamOwl once. It is not your real password, it can only be used to read and sort mail, and you can delete it on your email company's website at any time (ScamOwl then stops checking that mailbox). The password goes straight to ScamOwl's front door (Google App Engine), which checks it and locks it (AES-256 encryption). The ScamOwl server keeps only the locked copy and cannot unlock it; only the front door can, at the moment it reads new emails for you. Nothing on your device keeps it. When you tap <b>Remove</b> in Settings, the locked copy is deleted.</p>
 
 <h3>What ScamOwl asks permission for</h3>
 <div class="table-wrap"><table>
@@ -68,6 +69,7 @@
     <tr><td>Gmail: <code>gmail.readonly</code></td><td>When you connect Gmail</td><td>Read your recent emails to check them for scams.</td></tr>
     <tr><td>Gmail: <code>gmail.modify</code> and <code>gmail.settings.basic</code></td><td>The first time you tap <b>Move to Spam</b> or <b>Block sender</b>, or turn on <b>Move scams to Spam for me</b></td><td>Move that email to Spam (with "Move scams to Spam for me" on: clear scams are moved after each scan, and you can put any one back), and create a Gmail filter that sends future emails from a blocked address to Trash.</td></tr>
     <tr><td>Outlook: <code>Mail.Read</code>, <code>User.Read</code>, <code>offline_access</code></td><td>When you connect Outlook</td><td>Read your recent emails and your email address, and stay connected without signing in every time.</td></tr>
+    <tr><td>iCloud, Yahoo, AOL and others: an app-specific password (IMAP)</td><td>When you connect one of them</td><td>Read your recent inbox emails (the first 64 KB of each, to check them for scams), look up whether you've had mail from or written to a sender before, and move a scam to Junk (or back) when you tap <b>Move to Spam</b>, block a sender, or turn on <b>Move scams to Spam for me</b>.</td></tr>
     <tr><td>Outlook: <code>Mail.ReadWrite</code> and <code>MailboxSettings.ReadWrite</code></td><td>The first time you tap <b>Move to Spam</b> or <b>Block sender</b> on an Outlook email, or turn on <b>Move scams to Spam for me</b></td><td>Move that email to Junk, and create an Outlook rule that sends future emails from a blocked address to Junk.</td></tr>
   </tbody>
 </table></div>
@@ -142,6 +144,7 @@
   <li><b>Google Fonts</b> provides the app's easy-to-read fonts.</li>
   <li><b>Google Identity Services</b> shows the "Sign in with Google" window when you connect Gmail.</li>
   <li><b>Microsoft identity platform</b> shows the Microsoft sign-in page when you connect Outlook.</li>
+  <li><b>Google App Engine</b> runs ScamOwl's front door. It passes the app's requests to the ScamOwl server and, if you connect iCloud, Yahoo, AOL or other email, reads that mailbox for the server as described in section 3. It doesn't store your emails or your password.</li>
   <li><b>Google Apps Script and Google Sheets</b> run the ScamOwl server (Mahi, your account, reports, and alerts) and keep the account list.</li>
   <li><b>Data leak check</b> ("Is my info out there?"): only when you type an email and tap Check, the ScamOwl server looks it up in public lists of data leaks (<a href="https://xposedornot.com/" target="_blank" rel="noopener">XposedOrNot</a>, or <a href="https://haveibeenpwned.com/" target="_blank" rel="noopener">Have I Been Pwned</a>) and shows you which leaks it was in. The server keeps the result for one day so it doesn't ask twice, then forgets it. The last result is kept on your device.</li>
   <li><b>Phone check</b> ("Is my info out there?"): only when you type your phone number and tap Check. ScamOwl first texts a code to that number through <a href="https://www.twilio.com/legal/privacy" target="_blank" rel="noopener">Twilio</a>, so only the owner of the number can see the result. After you enter the code, the ScamOwl server looks the number up with <a href="https://trestleiq.com/privacy-policy/" target="_blank" rel="noopener">Trestle</a> and shows you the name, age range, address, and phone company linked to it. The server does not save the result. It keeps only a count, so each person can do 3 phone checks a month.</li>

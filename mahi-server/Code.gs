@@ -832,7 +832,7 @@ function cleanEv(x) {
     c: cleanText(x.c, 12),
     l: ["scam", "warn", "safe"].includes(x.l) ? x.l : "",
     k: cleanText(x.k, 40),
-    o: ["paid", "gmail_on", "gmail_off", "outlook_on", "outlook_off"].indexOf(x.o) >= 0 ? x.o : "",
+    o: ["paid", "gmail_on", "gmail_off", "outlook_on", "outlook_off", "imap_on", "imap_off"].indexOf(x.o) >= 0 ? x.o : "",
     n: Math.max(0, Math.min(5000, +x.n || 0)),
     s: Math.max(0, Math.min(5000, +x.s || 0)),
     w: Math.max(0, Math.min(5000, +x.w || 0)),
@@ -866,7 +866,9 @@ const ACCOUNT = {
   gmail_on: "Connected Gmail",
   gmail_off: "Disconnected Gmail",
   outlook_on: "Connected Outlook",
-  outlook_off: "Disconnected Outlook"
+  outlook_off: "Disconnected Outlook",
+  imap_on: "Connected iCloud/Yahoo/other email",
+  imap_off: "Disconnected iCloud/Yahoo/other email"
 };
 
 function saveEvents(req) {
@@ -3935,7 +3937,7 @@ function cleanSetup(x) {
   const okMail = e => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(String(e || ""));
   const boxes = []
     .concat(x.boxes || [])
-    .filter(b => b && (b.k === "gmail" || b.k === "outlook") && okMail(b.e))
+    .filter(b => b && (b.k === "gmail" || b.k === "outlook" || b.k === "imap") && okMail(b.e))
     .slice(0, 6)
     .map(b => ({ k: b.k, e: String(b.e).toLowerCase().slice(0, 80), main: !!b.main }));
   return JSON.stringify({
@@ -4068,7 +4070,8 @@ const linkInfo = l => ({
   on: !l.broken,
   broken: !!l.broken,
   last: l.lastRun || 0,
-  spam: !!l.spam
+  spam: !!l.spam,
+  prov: l.prov || ""
 });
 
 /* ----- the app's requests: { mode: "link", uid, action, ... } ----- */
@@ -4089,8 +4092,13 @@ function linkApi(req) {
   if (a === "status") return { ok: true, links: linksOf(uid).map(linkInfo) };
   if (a === "google_code") return linkGoogle(u, req);
   if (a === "ms_code") return linkMicrosoft(u, req);
+  if (a === "imap_add") return linkImap(u, req);
   const l = linksOf(uid).find(x => x.e === String(req.email || "").toLowerCase() && x.k === req.kind);
   if (!l) return { error: "That email isn't linked.", notLinked: true };
+  if (l.k === "imap") {
+    const r = imapApi(l, a, req);
+    if (r) return r;
+  }
   if (a === "token") {
     // A fresh key for the app, so it can check email right away without asking Google again.
     const t = linkToken(l);
@@ -4119,6 +4127,93 @@ function linkApi(req) {
     return { ok: true };
   }
   return { error: "Unknown action." };
+}
+
+/* ----- iCloud, Yahoo, AOL and other email (IMAP) -----
+   Apps Script can't read those mailboxes, so the front door does (door/mail.js). When someone connects
+   one, the door tries their app-specific password and locks it; this server only ever stores the locked
+   copy (l.box), which it can't open. To read or move email it sends the locked copy back to the door
+   with a signed request. */
+const sha32 = t => sha(t).slice(0, 32);
+function mailDoor(l, op, extra) {
+  const t = Date.now();
+  const ask = Object.assign({ op, t, box: l.box, sig: doorSign(["mail", op, t, sha32(l.box)]) }, extra || {});
+  try {
+    const r = UrlFetchApp.fetch(DOOR_URL, {
+      method: "post",
+      contentType: "text/plain;charset=utf-8",
+      payload: JSON.stringify({ _mail: ask }),
+      muteHttpExceptions: true,
+      followRedirects: true
+    });
+    const j = JSON.parse(r.getContentText() || "{}") || {};
+    if (j.auth) markBroken(l);
+    return j;
+  } catch (e) {
+    return { error: "The front door didn't answer." };
+  }
+}
+function linkImap(u, req) {
+  const email = String(req.email || "")
+    .trim()
+    .toLowerCase();
+  const box = String(req.box || "");
+  if (!doorSecret()) return { error: "Other email isn't set up on the server yet (DOOR_SECRET)." };
+  // Only a locked password the door itself made (it signs it) is accepted. A plain password never is.
+  if (!/^v1\.[A-Za-z0-9_-]{20,4000}$/.test(box) || String(req.boxSig || "") !== doorSign(["box", email, sha32(box)]))
+    return { error: "That didn't connect. Please try again in a minute." };
+  const uid = u["User ID"];
+  const mine = linksOf(uid);
+  const old = mine.find(x => x.k === "imap" && x.e === email);
+  if (!old && mine.length >= 8) return { error: "ScamOwl already checks the most email accounts it can for you." };
+  const l = Object.assign(
+    old || { u: uid, k: "imap", e: email, since: Date.now() - ALWAYS.FIRST_LOOK_HOURS * 36e5, spam: false },
+    { box, prov: String(req.provider || "").slice(0, 40), broken: "", linkedAt: Date.now() }
+  );
+  saveLink(l);
+  acctEvent(u, req.uid, "Turned on automatic checking for " + email, false);
+  return { ok: true, email, link: linkInfo(l) };
+}
+/* The app's requests for one IMAP mailbox. Returns null for the shared ones (settings, unlink...). */
+function imapApi(l, a, req) {
+  if (a === "token") return { error: "This email doesn't use a key.", noKey: true };
+  if (a === "fetch") {
+    if (l.broken) return { error: "Please connect this email again.", broken: true };
+    const j = mailDoor(l, "read", {
+      days: Math.min(7, Math.max(1, Number(req.days) || 1)),
+      max: Math.min(200, Math.max(1, Number(req.max) || 100)),
+      have: [].concat(req.have || []).slice(0, 400).map(String)
+    });
+    if (!j.ok)
+      return {
+        error: j.auth
+          ? "Please connect " + l.e + " again with a new app-specific password."
+          : "Couldn't read " + l.e + " right now. Please try again.",
+        broken: !!j.auth
+      };
+    return { ok: true, items: j.items || [] };
+  }
+  if (a === "move") {
+    const j = mailDoor(l, "move", {
+      uv: String(req.id || "").split(":")[0],
+      uid: Number(req.muid) || 0, // "uid" is the person, so the email's number is muid
+      mid: String(req.mid || "").slice(0, 300),
+      to: req.to === "inbox" ? "inbox" : "junk"
+    });
+    return j.ok ? { ok: true } : { error: j.gone ? "That email isn't there anymore." : j.error || "Couldn't move it." };
+  }
+  if (a === "block" || a === "unblock") {
+    const who = String(req.sender || "")
+      .toLowerCase()
+      .slice(0, 120);
+    if (!who) return { error: "Which sender?" };
+    l.block = (l.block || []).filter(x => x !== who);
+    if (a === "block") l.block.unshift(who);
+    l.block = l.block.slice(0, 200);
+    saveLink(l);
+    return { ok: true };
+  }
+  return null;
 }
 
 /* Google: the app sends a one-time code (popup code flow); the server swaps it for a lasting key. */
@@ -4285,8 +4380,10 @@ function markBroken(l) {
   if (u && u.Email)
     acctMail(
       u.Email,
-      "ScamOwl: tap once to keep checking " + l.e,
-      `ScamOwl can't check ${l.e} by itself anymore, because the sign-in with ${l.k === "gmail" ? "Google" : "Microsoft"} ended. Open ScamOwl and tap "Turn on automatic protection" on Home. It takes one tap.`,
+      (l.k === "imap" ? "ScamOwl: please reconnect " : "ScamOwl: tap once to keep checking ") + l.e,
+      l.k === "imap"
+        ? `ScamOwl can't check ${l.e} anymore, because the app-specific password it uses stopped working (it may have been removed or changed). Open ScamOwl, go to Settings, then Email, and connect ${l.e} again with a new app-specific password.`
+        : `ScamOwl can't check ${l.e} by itself anymore, because the sign-in with ${l.k === "gmail" ? "Google" : "Microsoft"} ended. Open ScamOwl and tap "Turn on automatic protection" on Home. It takes one tap.`,
       `<p style="text-align:center;margin:18px 0 0"><a href="${OWNER.APP_URL}" style="display:inline-block;background:#172036;color:#fff;text-decoration:none;font-weight:800;padding:12px 22px;border-radius:12px">Open ScamOwl</a></p>`
     );
 }
@@ -4543,8 +4640,9 @@ function judge(l, tok, it, aiBudget) {
     it.level = it.local.level;
     return it;
   }
-  ev.history = senderHistory(l, tok, it.fromEmail);
-  ev.wrote = sentTo(l, tok, it.fromEmail);
+  // iCloud/Yahoo/AOL: the door already looked these up while reading (door/mail.js).
+  ev.history = l.k === "imap" ? (it.evHistory == null ? null : it.evHistory) : senderHistory(l, tok, it.fromEmail);
+  ev.wrote = l.k === "imap" ? it.evWrote || 0 : sentTo(l, tok, it.fromEmail);
   const ages = domainAges(
     [String(it.fromEmail).split("@")[1]]
       .concat((it.links || []).map(x => x.host))
@@ -4636,6 +4734,8 @@ function aiJudge(it) {
 
 /* ----- doing something about it ----- */
 function moveToSpamServer(l, tok, it) {
+  if (l.k === "imap")
+    return !!mailDoor(l, "move", { uv: String(it.id).split(":")[0], uid: it.uid, mid: it.mid, to: "junk" }).ok;
   if (l.k === "gmail")
     return !!gjson("https://gmail.googleapis.com/gmail/v1/users/me/messages/" + it.id + "/modify", tok, {
       method: "post",
@@ -4705,9 +4805,23 @@ function riskOf(it) {
 
 /* ----- one mailbox, once ----- */
 function checkLink(l, budget) {
-  const t = linkToken(l);
+  const isImap = l.k === "imap";
+  const t = isImap ? { access: null } : linkToken(l);
   if (!t) return { error: "no key" };
-  const items = l.k === "gmail" ? gmailNew(l, t.access) : outlookNew(l, t.access);
+  let items,
+    imap = null;
+  if (isImap) {
+    // New emails since the last one read (by number), oldest first; the rest come next hour.
+    imap = mailDoor(l, "read", {
+      uv: l.uv || 0,
+      afterUid: l.uv ? l.lastUid || 0 : 0,
+      days: 1,
+      max: ALWAYS.MAX_NEW_PER_RUN,
+      oldestFirst: true
+    });
+    if (!imap.ok) return { error: imap.error || "couldn't read" };
+    items = imap.items || [];
+  } else items = l.k === "gmail" ? gmailNew(l, t.access) : outlookNew(l, t.access);
   // Only emails we haven't seen (Gmail's "after:" works in whole seconds and days overlap a little).
   const seen = l.seenIds || [];
   const fresh = items.filter(it => seen.indexOf(it.id) < 0);
@@ -4739,6 +4853,13 @@ function checkLink(l, budget) {
       if (it.level === "scam") campaignSeen(l.u, it);
     } catch (e) {}
     if (it.level === "scam") radarFound.push({ c: "email", k: (it.local && it.local.kindKey) || "", n: 1 });
+    // Senders they blocked in ScamOwl (iCloud/Yahoo/AOL have no filters ScamOwl can set): straight to Junk.
+    if (isImap && (l.block || []).indexOf(it.fromEmail) >= 0 && !it.inSpam) {
+      try {
+        it.moved = moveToSpamServer(l, null, it);
+      } catch (e) {}
+      if (it.level !== "scam") return;
+    }
     n++;
     if (it.level === "scam") s++;
     if (it.level === "warn") w++;
@@ -4763,6 +4884,10 @@ function checkLink(l, budget) {
   const newest = items.reduce((m, it) => Math.max(m, it.date || 0), l.lastSeen || 0);
   l.lastSeen = newest || l.lastSeen || Date.now() - 36e5;
   l.seenIds = seen.concat(fresh.map(x => x.id)).slice(-100); // the newest ones matter: they overlap next hour
+  if (isImap) {
+    l.uv = imap.uv;
+    l.lastUid = imap.lastUid;
+  }
   l.lastRun = Date.now();
   l.lastCount = n;
   saveLink(l);
@@ -4841,7 +4966,7 @@ function autoScanAll() {
   const budget = { ai: ALWAYS.MAX_AI_PER_DAY };
   try {
     const links = allLinks()
-      .filter(l => !l.broken && l.rt)
+      .filter(l => !l.broken && (l.rt || l.box))
       .sort((a, b) => (a.lastRun || 0) - (b.lastRun || 0)); // longest waiting first
     for (let i = 0; i < links.length; i++) {
       if (Date.now() - start > ALWAYS.MAX_RUN_MS) break;

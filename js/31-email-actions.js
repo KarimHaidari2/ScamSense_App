@@ -121,7 +121,9 @@ async function moveToSpam(it, quiet) {
   } else if (it.source === "outlook") {
     if (outlookNeedsWrite("spam", it)) return false;
     await msGet(`me/messages/${encodeURIComponent(it.id)}/move`, "POST", { destinationId: "junkemail" });
-  } else return false;
+  } else if (it.source === "imap")
+    await imapAction(it, "move", { to: "junk" }); // 47-other-mail.js
+  else return false;
   markMoved(it.id, "Spam");
   if (quiet !== true) toast(tr("Moved to Spam.", "Movido a Spam."));
   return true;
@@ -153,6 +155,11 @@ async function blockSender(it) {
       destinationId: "junkemail"
     }).catch(() => {});
     markMoved(it.id, "Spam");
+  } else if (it.source === "imap") {
+    // iCloud/Yahoo have no filters ScamOwl can set: the server's hourly check moves their emails to Junk.
+    await imapAction(it, "block", { sender: email });
+    ref = it.box;
+    await moveToSpam(it, true).catch(() => {});
   } else return false;
   const list = S.get("blockedSenders", []).filter(b => !(b.email === email && b.source === it.source));
   list.unshift({ email, name: it.fromName || "", source: it.source, ref, at: Date.now() });
@@ -170,6 +177,7 @@ async function unblockSender(email, source) {
     await gsend(`settings/filters/${encodeURIComponent(b.ref)}`, "DELETE").catch(e => {
       if (!/not found/i.test(e.message)) throw e;
     });
+  else if (source === "imap") await imapAction({ box: b.ref }, "unblock", { sender: email });
   else
     await msGet(`me/mailFolders/inbox/messageRules/${encodeURIComponent(b.ref)}`, "DELETE").catch(e => {
       if (e.status !== 404) throw e;
@@ -201,10 +209,11 @@ function markMoved(id, folder) {
 
 /* ----- Buttons inside an email's details ----- */
 function emailActionsHTML(it) {
-  if (!["gmail", "outlook"].includes(it.source) || !it.fromEmail) return "";
+  if (!["gmail", "outlook", "imap"].includes(it.source) || !it.fromEmail) return "";
   // Emails from an extra mailbox: moving them needs that account's own permission, which ScamOwl
   // doesn't ask for yet. Say where to do it instead of showing buttons that would act on the wrong inbox.
-  if (it.box)
+  // (iCloud/Yahoo can: the server moves them, 47-other-mail.js.)
+  if (it.box && it.source !== "imap")
     return `<p class="small muted" style="margin:8px 0 0">${tr(
       `To move or block this one, open it in ${esc(it.box)}.`,
       `Para mover o bloquear este correo, ábralo en ${esc(it.box)}.`
@@ -282,7 +291,7 @@ function blockedSendersHTML() {
   return `<ul class="blocked-list">${list
     .map(
       (b, i) =>
-        `<li><span style="min-width:0"><b>${esc(b.name || b.email)}</b><br><span class="small muted">${esc(b.email)} · ${b.source === "gmail" ? "Gmail" : "Outlook"}</span></span><button class="btn ghost" data-unblock="${i}">${tr("Unblock", "Desbloquear")}</button></li>`
+        `<li><span style="min-width:0"><b>${esc(b.name || b.email)}</b><br><span class="small muted">${esc(b.email)} · ${esc(b.source === "imap" && typeof mailKind === "function" ? mailKind("imap", b.ref) : b.source === "gmail" ? "Gmail" : "Outlook")}</span></span><button class="btn ghost" data-unblock="${i}">${tr("Unblock", "Desbloquear")}</button></li>`
     )
     .join("")}</ul>`;
 }

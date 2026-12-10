@@ -31,6 +31,7 @@ async function domainAgesFor(domains) {
    Someone you've written to is someone you know. Only for the person's own main mailbox. */
 async function sentToCount(it) {
   const addr = (it.fromEmail || "").toLowerCase();
+  if (it.source === "imap") return it.evWrote || 0; // the front door looked it up while reading
   if (!addr || it.box) return 0;
   try {
     if (it.source === "gmail" && typeof token !== "undefined" && token) {
@@ -47,6 +48,7 @@ async function sentToCount(it) {
 /* How many earlier emails (2+ weeks old) came from this exact address. */
 async function senderHistory(it) {
   const addr = (it.fromEmail || "").toLowerCase();
+  if (it.source === "imap") return it.evHistory || 0; // the front door looked it up while reading
   if (!addr || it.box) return 0; // an extra mailbox: its history isn't in the main mailbox
   try {
     if (it.source === "gmail" && typeof token !== "undefined" && token) {

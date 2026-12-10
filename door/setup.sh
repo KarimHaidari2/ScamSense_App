@@ -9,7 +9,8 @@ echo "== ScamOwl Shield front door =="
 mkdir -p ~/scamsense-door && cd ~/scamsense-door
 curl -fsSL "$RAW/server.js" -o server.js
 curl -fsSL "$RAW/package.json" -o package.json
-grep -q "const HIDDEN" server.js || { echo "GitHub is still updating the newest door. Please wait 5 minutes and run this again."; exit 1; }
+curl -fsSL "$RAW/mail.js" -o mail.js
+grep -q "mail.serverAsk" server.js && grep -q "serverAsk" mail.js || { echo "GitHub is still updating the newest door. Please wait 5 minutes and run this again."; exit 1; }
 # The secret is made here once and stays in your Cloud Shell and App Engine. It's never on GitHub.
 [ -s .secret ] || openssl rand -hex 24 > .secret
 chmod 600 .secret

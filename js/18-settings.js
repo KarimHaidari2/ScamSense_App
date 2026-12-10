@@ -16,7 +16,8 @@ function foldSettings() {
     d.className = "sect setsec";
     const startOpen = open
       ? open.indexOf(key) >= 0
-      : key === tr("Email", "Correo") && !S.get("connected", false) && !outlookConnected();
+      : key === tr("Email", "Correo") &&
+        !(typeof anyMailboxOn === "function" ? anyMailboxOn() : S.get("connected", false));
     if (startOpen) d.open = true;
     const sum = document.createElement("summary");
     sum.className = "sect-h setsec-h";
@@ -46,7 +47,7 @@ function renderSettings() {
      people out, so it doesn't count toward the score. */
   const allSteps = [
     [
-      gmailOn || outlookOn,
+      gmailOn || outlookOn || (typeof imapBoxes === "function" && imapBoxes().length > 0),
       "mail",
       tr("Your email is checked", "Su correo se revisa"),
       "connect",

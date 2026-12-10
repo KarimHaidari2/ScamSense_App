@@ -40,6 +40,18 @@ function greeting() {
 
 /* Which inboxes were checked, in words: "Gmail", "Gmail and Outlook", "the demo inbox". */
 function inboxWords(rep) {
+  const other = typeof imapBoxes === "function" ? imapBoxes() : [];
+  // With iCloud/Yahoo too, name the accounts (or count them) instead of "Gmail".
+  if (rep.source !== "demo" && other.length) {
+    const names = [];
+    if (S.get("connected", false)) names.push("Gmail");
+    if (typeof outlookConnected === "function" && outlookConnected()) names.push("Outlook");
+    other.forEach(b => names.push(typeof otherMailName === "function" ? otherMailName(b.email) : b.email));
+    const uniq = [...new Set(names)];
+    return uniq.length <= 2
+      ? uniq.join(tr(" and ", " y "))
+      : tr(`Your ${uniq.length} email accounts`, `Sus ${uniq.length} cuentas de correo`);
+  }
   return rep.source === "demo"
     ? tr("The demo inbox", "La bandeja de prueba")
     : rep.source === "outlook"
@@ -78,7 +90,7 @@ function homeStatus(rep) {
   const ao = typeof alwaysOnStatusHTML === "function" ? alwaysOnStatusHTML() : "";
   if (ao) return ao;
   if (!rep)
-    return `<button class="nw-status off" data-home="connect"><i>${ic("mail")}</i><span><b>${tr("Let ScamOwl watch your email", "Deje que ScamOwl vigile su correo")}</b><small>${tr("Connect Gmail or Outlook, or try the demo", "Conecte Gmail u Outlook, o pruebe la demostración")}</small></span>${ic("chev", "chev")}</button>`;
+    return `<button class="nw-status off" data-home="connect"><i>${ic("mail")}</i><span><b>${tr("Let ScamOwl watch your email", "Deje que ScamOwl vigile su correo")}</b><small>${tr("Gmail, Outlook, iCloud, Yahoo or AOL, or try the demo", "Gmail, Outlook, iCloud, Yahoo o AOL, o pruebe la demostración")}</small></span>${ic("chev", "chev")}</button>`;
   // Only what's still in the inbox (or other normal folders) needs them. Scams Gmail/Outlook already put in
   // Spam or Trash, and scams ScamOwl moved for them, are counted apart.
   const isAway = i => typeof awayAlready === "function" && awayAlready(i);

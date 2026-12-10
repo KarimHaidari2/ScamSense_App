@@ -87,7 +87,7 @@ function showSetupDevice() {
           ? list
               .map(
                 (b, i) =>
-                  `<div class="grow"><span class="lead-ic ${b.k === "gmail" ? "l-red" : "l-blue"}">${ic("mail")}</span><span class="gl"><b>${esc(b.e)}</b><span>${b.k === "gmail" ? "Gmail" : "Outlook"}</span></span><button class="btn sm primary" data-sd="${i}">${tr("Connect", "Conectar")}</button></div>`
+                  `<div class="grow"><span class="lead-ic ${b.k === "gmail" ? "l-red" : "l-blue"}">${ic("mail")}</span><span class="gl"><b>${esc(b.e)}</b><span>${esc(typeof mailKind === "function" ? mailKind(b.k, b.e) : b.k)}</span></span><button class="btn sm primary" data-sd="${i}">${tr("Connect", "Conectar")}</button></div>`
               )
               .join("")
           : `<p class="about-lead">${tr("All set. Every account is connected here.", "Listo. Todas las cuentas están conectadas aquí.")}</p>`
@@ -99,7 +99,13 @@ function showSetupDevice() {
         const b = list[+btn.dataset.sd];
         btn.disabled = true;
         try {
-          if (b.k === "gmail" && typeof linkGmail === "function" && serverOn()) {
+          if (b.k === "imap") {
+            // The server already has it: nothing to type (unless its password stopped working).
+            if (!(await addOtherMailHere(b.e))) {
+              m.remove();
+              return;
+            }
+          } else if (b.k === "gmail" && typeof linkGmail === "function" && serverOn()) {
             try {
               await linkGmail(b.e, !!b.main && !S.get("connected", false)); // connected and protected in one step
             } catch (e) {

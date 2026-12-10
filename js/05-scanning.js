@@ -88,16 +88,24 @@ async function scanEmail() {
   holdScreen(true);
   try {
     const useOutlook = outlookConnected();
-    const useGmail = S.get("connected", false) || !useOutlook;
+    // Only iCloud/Yahoo/AOL connected (47-other-mail.js): no Gmail sign-in needed.
+    const onlyOther =
+      !S.get("connected", false) && !useOutlook && typeof imapBoxes === "function" && imapBoxes().length > 0;
+    const useGmail = S.get("connected", false) || (!useOutlook && !onlyOther);
     const g = useGmail ? await collectGmail() : [];
     const o = useOutlook ? await collectOutlook() : [];
     // Any other email addresses they added (39-more-mailboxes.js).
     const x =
-      typeof collectExtraBoxes === "function" && (useGmail || useOutlook) ? await collectExtraBoxes() : [];
+      typeof collectExtraBoxes === "function" && (useGmail || useOutlook || onlyOther)
+        ? await collectExtraBoxes()
+        : [];
     const items = g.concat(o, x);
     items._skipped = (g._skipped || 0) + (o._skipped || 0) + (x._skipped || 0);
     items._stopped = g._stopped || null;
-    await finishScan(items, useGmail && useOutlook ? "mixed" : useOutlook ? "outlook" : "gmail");
+    await finishScan(
+      items,
+      onlyOther ? "imap" : useGmail && useOutlook ? "mixed" : useOutlook ? "outlook" : "gmail"
+    );
   } catch (e) {
     toast(e.message);
     renderToday();

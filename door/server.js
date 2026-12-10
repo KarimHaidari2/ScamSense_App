@@ -9,11 +9,13 @@
  *  - signs the location with a secret only the door and the Mahi Server know, so nobody can fake it,
  *  - and passes the request on to the Mahi Server (Google Apps Script) at a private address that only
  *    the door knows (MAHI_URL), so nobody can go around the door.
+ * It also reads other email (iCloud, Yahoo, AOL...) for the Mahi Server: see mail.js.
  * No outside packages: plain Node.js.
  */
 "use strict";
 const http = require("http");
 const crypto = require("crypto");
+const mail = require("./mail");
 
 const MAHI = process.env.MAHI_URL;
 const SECRET = process.env.DOOR_SECRET;
@@ -26,6 +28,7 @@ const PUBLIC_ID = "AKfycbz_Lw2GX89fmcu1Dq2T_ueiPwPD8-JkvKHiCmqDqlkY01GmiR7Cw9wE5
 const HIDDEN = !!MAHI && MAHI.indexOf(PUBLIC_ID) < 0;
 
 const blocked = new Map(); // private IP code -> blocked until (ms)
+const mailTries = new Map(); // private IP code -> { n, start }: "connect this email" tries (password guessing)
 const hits = new Map(); // private IP code -> { n, start }
 const ipCode = ip =>
   crypto
@@ -56,6 +59,7 @@ setInterval(() => {
   const now = Date.now();
   for (const [k, v] of blocked) if (v < now) blocked.delete(k);
   for (const [k, v] of hits) if (now - v.start > 60000) hits.delete(k);
+  for (const [k, v] of mailTries) if (now - v.start > 15 * 60000) mailTries.delete(k);
 }, 60000).unref();
 
 http
@@ -66,7 +70,8 @@ http
         ok: true,
         door: "ScamOwl Shield",
         ready: !!(MAHI && SECRET),
-        hidden: HIDDEN
+        hidden: HIDDEN,
+        mail: true // reads iCloud/Yahoo/AOL (mail.js)
       });
     if (req.method !== "POST") return send(res, 405, { error: "Not allowed." });
     if (!MAHI || !SECRET) return send(res, 503, { error: "The door isn't set up yet." });
@@ -110,6 +115,25 @@ http
       } catch (e) {
         return send(res, 400, { error: "Bad request." });
       }
+      // The Mahi Server asking the door to read or move email in an iCloud/Yahoo/AOL mailbox (signed).
+      if (body._mail && typeof body._mail === "object")
+        return send(res, 200, await mail.serverAsk(body._mail, SECRET, sign));
+      // The app connecting an iCloud/Yahoo/AOL mailbox: the door tries the password and locks it.
+      // The Mahi Server only ever gets the locked copy.
+      if (body.mode === "link" && body.action === "imap_add") {
+        const mt = mailTries.get(h);
+        if (!mt || now - mt.start > 15 * 60000) mailTries.set(h, { n: 1, start: now });
+        else if (++mt.n > 8) {
+          delete body.pw;
+          return send(res, 429, {
+            error: "Too many tries. Please wait 15 minutes and try again.",
+            shield: true
+          });
+        }
+        const r = await mail.connect(body, SECRET, sign);
+        if (r.answer) return send(res, 200, r.answer);
+        body = r.forward;
+      } else delete body.pw; // a password only ever goes to the step above
       // Where the visitor is, from Google. Unknown values are "".
       const g = k =>
         String(req.headers["x-appengine-" + k] || "")

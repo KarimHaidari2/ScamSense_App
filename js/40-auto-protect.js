@@ -121,6 +121,8 @@ async function putBack(it) {
     });
   else if (it.source === "outlook")
     await msGet(`me/messages/${encodeURIComponent(it.id)}/move`, "POST", { destinationId: "inbox" });
+  else if (it.source === "imap")
+    await imapAction(it, "move", { to: "inbox" }); // 47-other-mail.js
   else return false;
   const who = String(it.fromEmail || "").toLowerCase();
   if (typeof tellNotScam === "function") tellNotScam(it); // the server's hourly check learns it too

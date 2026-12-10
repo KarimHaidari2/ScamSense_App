@@ -18,7 +18,11 @@ function lastScanAt() {
   return rep && rep.source !== "demo" ? +rep.at || 0 : 0;
 }
 function anyMailboxOn() {
-  return !!S.get("connected", false) || outlookConnected();
+  return (
+    !!S.get("connected", false) ||
+    outlookConnected() ||
+    (typeof imapBoxes === "function" && imapBoxes().length > 0)
+  );
 }
 /* How many mailboxes a scan checks: the main Gmail and Outlook, plus any extra ones. */
 function mailboxCount() {
