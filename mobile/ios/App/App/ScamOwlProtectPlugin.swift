@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Capacitor
 import CallKit
 import Foundation
@@ -13,8 +14,36 @@ public class ScamOwlProtectPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "enableCalls", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setBlock", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "refreshList", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "testCall", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "testCall", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "webAuth", returnType: CAPPluginReturnPromise)
     ]
+    private var authSession: ASWebAuthenticationSession?
+
+    /// Google sign-in in Apple's own secure sign-in window (Google doesn't allow it inside an app's web view).
+    /// The sign-in page ends at scamowl.app/auth-done.html, which hands the answer back as scamowl://auth?…
+    /// From the app: webAuth({url: "https://accounts.google.com/…"}) → {url: "scamowl://auth?code=…"}.
+    @objc func webAuth(_ call: CAPPluginCall) {
+        guard let s = call.getString("url"), let url = URL(string: s), url.scheme == "https" else {
+            call.reject("That sign-in address isn't right.")
+            return
+        }
+        DispatchQueue.main.async {
+            let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "scamowl") { back, error in
+                self.authSession = nil
+                if let back = back {
+                    call.resolve(["url": back.absoluteString])
+                } else if let e = error as? ASWebAuthenticationSessionError, e.code == .canceledLogin {
+                    call.reject("The sign-in window was closed.", "CANCELLED")
+                } else {
+                    call.reject(error?.localizedDescription ?? "Sign-in didn't finish.")
+                }
+            }
+            session.presentationContextProvider = self
+            session.prefersEphemeralWebBrowserSession = false
+            self.authSession = session
+            if !session.start() { call.reject("The sign-in window didn't open.") }
+        }
+    }
     static let callsExtension = "app.scamowl.calls"
 
     private func listCount() -> Int {
@@ -106,5 +135,11 @@ public class ScamOwlProtectPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let at = ScamOwlShared.defaults?.double(forKey: "listAt") ?? 0
         if Date().timeIntervalSince1970 - at > 6 * 3600 { download() }
+    }
+}
+
+extension ScamOwlProtectPlugin: ASWebAuthenticationPresentationContextProviding {
+    public func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        return self.bridge?.webView?.window ?? ASPresentationAnchor()
     }
 }

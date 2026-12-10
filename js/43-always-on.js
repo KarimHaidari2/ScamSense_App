@@ -119,9 +119,53 @@ if (typeof msTokenNow === "function") {
 
 /* ----- linking ----- */
 /* Gmail: Google's window → a one-time code → the server. `want` is the address we expect (or ""). */
+/* In the iPhone app: Google only signs in through Apple's secure sign-in window (not the app's web view).
+   It ends on auth-done.html, which hands the one-time code back. Same result as Google's popup. */
+const AUTH_DONE = "https://scamowl.app/auth-done.html";
+const inIosApp = () =>
+  !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins);
+async function appGoogleCode(hint, again) {
+  const p = Capacitor.Plugins.ScamOwlProtect;
+  if (!p || typeof p.webAuth !== "function")
+    throw new Error(
+      tr(
+        "Please update ScamOwl in TestFlight to connect Gmail on this iPhone.",
+        "Actualice ScamOwl en TestFlight para conectar Gmail en este iPhone."
+      )
+    );
+  const state = randomText(16);
+  const q = new URLSearchParams({
+    client_id: cfg().clientId,
+    redirect_uri: AUTH_DONE,
+    response_type: "code",
+    scope: ALWAYS_SCOPE,
+    access_type: "offline",
+    include_granted_scopes: "true",
+    prompt: again ? "consent" : "consent select_account",
+    state
+  });
+  if (hint) q.set("login_hint", hint);
+  let back;
+  try {
+    back = await p.webAuth({ url: "https://accounts.google.com/o/oauth2/v2/auth?" + q });
+  } catch (e) {
+    throw new Error(tr("Google sign-in was cancelled.", "Se canceló el inicio de Google."));
+  }
+  const r = new URLSearchParams(String((back && back.url) || "").split("?")[1] || "");
+  if (r.get("state") !== state || !r.get("code"))
+    throw new Error(
+      r.get("error") === "access_denied"
+        ? tr("Google sign-in was cancelled.", "Se canceló el inicio de Google.")
+        : tr(
+            "That Google sign-in didn't match. Please try again.",
+            "Ese inicio de Google no coincide. Intente de nuevo."
+          )
+    );
+  return r.get("code");
+}
 function linkGmail(want, main) {
   return new Promise((resolve, reject) => {
-    if (!(window.google && google.accounts && google.accounts.oauth2))
+    if (!inIosApp() && !(window.google && google.accounts && google.accounts.oauth2))
       return reject(
         new Error(
           tr(
@@ -131,92 +175,106 @@ function linkGmail(want, main) {
         )
       );
     let retried = false;
-    const cc = google.accounts.oauth2.initCodeClient({
-      client_id: cfg().clientId,
-      scope: ALWAYS_SCOPE,
-      ux_mode: "popup",
-      select_account: true,
-      hint: want || S.get("gmail_box", "") || (typeof myAcctEmail === "function" ? myAcctEmail() : ""),
-      callback: async r => {
-        if (r.error || !r.code)
-          return reject(new Error(tr("Google sign-in was cancelled.", "Se canceló el inicio de Google.")));
-        try {
-          const j = await serverPost({
-            mode: "link",
-            action: "google_code",
-            code: r.code,
-            spam: !!S.get("autoSpam", false)
-          });
-          if (j && j.retryConsent && !retried) {
-            // Google needed the older permission cleared first (the server just did). One more approval.
-            retried = true;
-            return googleHeadsUp(
-              () => cc.requestCode(),
-              () => reject(new Error(tr("Not connected.", "No se conectó."))),
-              tr(
-                "Almost done. Google needs you to approve one more time, so ScamOwl can keep checking this Gmail by itself.",
-                "Casi listo. Google necesita que apruebe una vez más, para que ScamOwl pueda seguir revisando este Gmail por sí solo."
-              )
-            );
-          }
-          if (!j || !j.ok) {
-            const err = new Error(
-              (j && j.error) ||
-                tr("Couldn't connect. Please try again.", "No se pudo conectar. Intente de nuevo.")
-            );
-            err.notSetUp = /isn't set up/.test((j && j.error) || "");
-            return reject(err);
-          }
-          const email = j.email;
-          // The same safety question as before: is this really their own mailbox?
-          const isMain = main && (!want || want === email);
-          if (typeof mailboxAllowed === "function" && !(await mailboxAllowed(email, "Gmail"))) {
-            serverPost({ mode: "link", action: "unlink", kind: "gmail", email });
-            return reject(new Error(tr("That Gmail wasn't connected.", "Ese Gmail no se conectó.")));
-          }
-          rememberLink(j.link);
-          SKEYS["gmail:" + email] = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
-          const mainBox = String(S.get("gmail_box", "")).toLowerCase();
-          if (isMain || (!S.get("connected", false) && !mainBox) || email === mainBox) {
-            const first = !S.get("connected", false);
-            S.set("gmail_box", email);
-            S.set("connected", true);
-            token = j.access_token;
-            tokenExp = SKEYS["gmail:" + email].exp;
-            if (typeof wtoken !== "undefined") {
-              wtoken = token;
-              wtokenExp = tokenExp;
-            }
-            if (first && typeof serverEvent === "function") serverEvent({ t: "account", o: "gmail_on" });
-          } else if (!extraBoxes().some(b => b.email === email)) {
-            saveExtraBoxes(extraBoxes().concat({ kind: "gmail", email, at: Date.now() }));
-          }
-          XTOK[email] = SKEYS["gmail:" + email] && { t: j.access_token, exp: SKEYS["gmail:" + email].exp };
-          setStatus();
-          if (typeof registerSoon === "function") registerSoon();
-          resolve(email);
-        } catch (e) {
-          reject(e);
-        }
-      },
-      error_callback: e =>
-        reject(
-          new Error(
-            e && e.type === "popup_closed"
-              ? tr(
-                  "The Google window was closed before finishing.",
-                  "La ventana de Google se cerró antes de terminar."
-                )
-              : tr(
-                  "Google sign-in didn't open. Allow pop-ups for this site and try again.",
-                  "El inicio de Google no se abrió. Permita ventanas emergentes e intente de nuevo."
-                )
+    const hint = want || S.get("gmail_box", "") || (typeof myAcctEmail === "function" ? myAcctEmail() : "");
+    // The iPhone app: Apple's sign-in window instead of Google's popup.
+    const app = inIosApp();
+    const requestCode = () =>
+      app
+        ? appGoogleCode(hint, retried).then(
+            code => onCode({ code }),
+            e => reject(e)
           )
-        )
-    });
+        : cc.requestCode();
+    const onCode = async r => {
+      if (r.error || !r.code)
+        return reject(new Error(tr("Google sign-in was cancelled.", "Se canceló el inicio de Google.")));
+      try {
+        const j = await serverPost({
+          mode: "link",
+          action: "google_code",
+          code: r.code,
+          redirect: app ? AUTH_DONE : undefined,
+          spam: !!S.get("autoSpam", false)
+        });
+        if (j && j.retryConsent && !retried) {
+          // Google needed the older permission cleared first (the server just did). One more approval.
+          retried = true;
+          return googleHeadsUp(
+            () => requestCode(),
+            () => reject(new Error(tr("Not connected.", "No se conectó."))),
+            tr(
+              "Almost done. Google needs you to approve one more time, so ScamOwl can keep checking this Gmail by itself.",
+              "Casi listo. Google necesita que apruebe una vez más, para que ScamOwl pueda seguir revisando este Gmail por sí solo."
+            )
+          );
+        }
+        if (!j || !j.ok) {
+          const err = new Error(
+            (j && j.error) ||
+              tr("Couldn't connect. Please try again.", "No se pudo conectar. Intente de nuevo.")
+          );
+          err.notSetUp = /isn't set up/.test((j && j.error) || "");
+          return reject(err);
+        }
+        const email = j.email;
+        // The same safety question as before: is this really their own mailbox?
+        const isMain = main && (!want || want === email);
+        if (typeof mailboxAllowed === "function" && !(await mailboxAllowed(email, "Gmail"))) {
+          serverPost({ mode: "link", action: "unlink", kind: "gmail", email });
+          return reject(new Error(tr("That Gmail wasn't connected.", "Ese Gmail no se conectó.")));
+        }
+        rememberLink(j.link);
+        SKEYS["gmail:" + email] = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+        const mainBox = String(S.get("gmail_box", "")).toLowerCase();
+        if (isMain || (!S.get("connected", false) && !mainBox) || email === mainBox) {
+          const first = !S.get("connected", false);
+          S.set("gmail_box", email);
+          S.set("connected", true);
+          token = j.access_token;
+          tokenExp = SKEYS["gmail:" + email].exp;
+          if (typeof wtoken !== "undefined") {
+            wtoken = token;
+            wtokenExp = tokenExp;
+          }
+          if (first && typeof serverEvent === "function") serverEvent({ t: "account", o: "gmail_on" });
+        } else if (!extraBoxes().some(b => b.email === email)) {
+          saveExtraBoxes(extraBoxes().concat({ kind: "gmail", email, at: Date.now() }));
+        }
+        XTOK[email] = SKEYS["gmail:" + email] && { t: j.access_token, exp: SKEYS["gmail:" + email].exp };
+        setStatus();
+        if (typeof registerSoon === "function") registerSoon();
+        resolve(email);
+      } catch (e) {
+        reject(e);
+      }
+    };
+    const cc = app
+      ? null
+      : google.accounts.oauth2.initCodeClient({
+          client_id: cfg().clientId,
+          scope: ALWAYS_SCOPE,
+          ux_mode: "popup",
+          select_account: true,
+          hint,
+          callback: onCode,
+          error_callback: e =>
+            reject(
+              new Error(
+                e && e.type === "popup_closed"
+                  ? tr(
+                      "The Google window was closed before finishing.",
+                      "La ventana de Google se cerró antes de terminar."
+                    )
+                  : tr(
+                      "Google sign-in didn't open. Allow pop-ups for this site and try again.",
+                      "El inicio de Google no se abrió. Permita ventanas emergentes e intente de nuevo."
+                    )
+              )
+            )
+        });
     // Tell them about Google's "hasn't verified this app" screen first; Google opens from their tap.
     googleHeadsUp(
-      () => cc.requestCode(),
+      () => requestCode(),
       () => reject(new Error(tr("Not connected.", "No se conectó.")))
     );
   });

@@ -4346,7 +4346,8 @@ function linkGoogle(u, req) {
       code: String(req.code || ""),
       client_id: GOOGLE_CLIENT_ID,
       client_secret: secret,
-      redirect_uri: "postmessage",
+      // The iPhone app signs in through Apple's sign-in window, which ends on auth-done.html.
+      redirect_uri: req.redirect === "https://scamowl.app/auth-done.html" ? req.redirect : "postmessage",
       grant_type: "authorization_code"
     }
   });

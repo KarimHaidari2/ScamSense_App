@@ -4,7 +4,15 @@
   "webDir": "www",
   "server": {
     "url": "https://scamowl.app/",
-    "allowNavigation": ["scamowl.app", "*.scamowl.app"],
+    "allowNavigation": [
+      "scamowl.app",
+      "*.scamowl.app",
+      "login.microsoftonline.com",
+      "login.live.com",
+      "account.live.com",
+      "login.microsoft.com",
+      "account.microsoft.com"
+    ],
     "errorPath": "offline.html"
   },
   "ios": {

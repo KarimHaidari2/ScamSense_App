@@ -61,7 +61,11 @@ function showOnboarding(step, note) {
         <h1 id="gate-h">${title}</h1>
         ${sub ? `<p>${sub}</p>` : ""}
       </section>`;
-  const sso = () => `
+  // In the iPhone app, people sign up with their email; Gmail and Outlook are connected afterwards in
+  // Settings (Apple asks apps with "Continue with Google" sign-in to also offer Sign in with Apple).
+  const inIos = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+  const sso = () => (inIos ? "" : ssoButtons());
+  const ssoButtons = () => `
         <button class="gate-btn" id="ob-google"><span class="gate-logo g" aria-hidden="true">G</span><span>${tr("Continue with Google", "Continuar con Google")}</span></button>
         <button class="gate-btn" id="ob-ms"><span class="gate-logo ms" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>${tr("Continue with Outlook", "Continuar con Outlook")}</span></button>
         <p class="gate-or"><span>${tr("or use your email", "o use su correo")}</span></p>`;
