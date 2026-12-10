@@ -174,7 +174,11 @@ const Fab = (() => {
   }
   return { update };
 })();
+/* The screen showing now. A scan running in the background only draws on Home (renderToday), so it never
+   pulls someone off Settings or Family in the middle of what they're doing. */
+var curTab = "today";
 function go(tab) {
+  curTab = OLD_SCREENS[tab] || tab;
   if (Reader.active) stopSpeaking();
   clearInterval(stillTimer);
   if (typeof simClear === "function") simClear();

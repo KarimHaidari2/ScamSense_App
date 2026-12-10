@@ -386,7 +386,7 @@ body {
 textarea.short {
   min-height: 84px;
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 0.9rem;
+  font-size: 1rem; /* 16px: iPhone zooms in on smaller boxes */
 }
 .seg2 {
   display: grid;

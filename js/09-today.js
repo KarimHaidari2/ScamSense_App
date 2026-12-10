@@ -25,6 +25,8 @@ const FIRST_ITEMS = 40;
 let listRender = 0;
 function renderToday(opt) {
   opt = opt || {};
+  // Called by a background scan while another screen is open: leave that screen alone.
+  if (typeof curTab !== "undefined" && curTab !== "today" && !opt.force) return;
   const c = cfg();
   const rep = S.get("report", null);
   let h = "";

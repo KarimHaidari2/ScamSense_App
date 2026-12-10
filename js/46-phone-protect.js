@@ -11,6 +11,13 @@ const PP_TEXT_SAMPLE =
   "USPS FINAL NOTICE: Your package is on hold due to an unpaid $1.99 fee. Pay within 12 hours at https://usps-redelivery-help.top or it will be returned. Reply Y, then reopen this message to activate the link.";
 
 const inApp = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+/* In the iPhone app, tapping a box to type made iPhone zoom in, and the app couldn't zoom back out.
+   There, the page keeps its size (people make text bigger in Settings → Look instead). */
+(function noStuckZoom() {
+  if (!inApp()) return;
+  const m = document.querySelector('meta[name="viewport"]');
+  if (m && !/maximum-scale/.test(m.content)) m.content += ", maximum-scale=1";
+})();
 const protectPlugin = () => (inApp() && Capacitor.Plugins && Capacitor.Plugins.ScamOwlProtect) || null;
 let protectState = null;
 
