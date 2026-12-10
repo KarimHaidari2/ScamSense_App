@@ -37,7 +37,7 @@ function renderPreview() {
   const isText = previewMode !== "call";
   view.innerHTML = `${pageHead(isText ? tr("How texts will be caught", "Cómo se atraparán los textos") : tr("How calls will be caught", "Cómo se atraparán las llamadas"), "", "check")}
   <section class="card"><div class="titlerow"><span class="tag">${tr("iPhone app preview", "Vista previa de la app")}</span></div>
-    <p class="muted small" style="margin:0">${tr("This is a simulation of the coming iPhone app. Tap a button and watch what happens on the phone and inside ScamOwl.", "Esta es una simulación de la próxima app para iPhone. Toque un botón y vea qué pasa en el teléfono y dentro de ScamOwl.")}</p>
+    <p class="muted small" style="margin:0">${tr("A simulation of what happens on your iPhone. Tap a button to watch it step by step.", "Una simulación de lo que pasa en su iPhone. Toque un botón para verlo paso a paso.")}</p>
     <div class="simbtns">${
       isText
         ? `<button class="chip" data-st="toll">${tr("Scam text: toll", "Texto falso: peaje")}</button><button class="chip" data-st="bank">${tr("Scam text: bank", "Texto falso: banco")}</button><button class="chip" data-st="safe">${tr("Real text: doctor", "Texto real: doctor")}</button>`
@@ -89,18 +89,19 @@ function simText(k) {
       "Llega un texto de un número que no está en sus contactos."
     ),
     tr("iPhone asks ScamOwl: is this junk?", "El iPhone le pregunta a ScamOwl: ¿es basura?"),
-    tr("ScamOwl checks it on the phone.", "ScamOwl lo revisa en el teléfono."),
     tr(
-      "If it's not sure, the AI double-checks it through the ScamOwl server.",
-      "Si no está seguro, la IA lo revisa por el servidor de ScamOwl."
+      "ScamOwl checks it on the phone. The text never leaves the phone.",
+      "ScamOwl lo revisa en el teléfono. El texto nunca sale del teléfono."
     ),
     tr("iPhone puts it in the right place.", "El iPhone lo pone en el lugar correcto.")
   ]);
   const sc = document.getElementById("screen");
   simAt(300, () => {
     stepOn(0, `<span class="mono">${esc(m.from)}</span>`);
-    document.getElementById("notifs").innerHTML =
-      `<div class="notif in"><b>💬 ${esc(m.from)}</b><span>${tr("Checking with ScamOwl…", "Revisando con ScamOwl…")}</span></div>`;
+    // A scam arrives silently (no buzz); a real text notifies as usual.
+    if (lvl === "safe")
+      document.getElementById("notifs").innerHTML =
+        `<div class="notif in"><b>💬 ${esc(m.from)}</b><span>${esc(m.text.slice(0, 60))}…</span></div>`;
   });
   simAt(1100, () => stepOn(1));
   simAt(1900, () =>
@@ -114,22 +115,10 @@ function simText(k) {
         : tr("No warning signs found.", "No se encontraron señales de alerta.")
     )
   );
-  simAt(2700, () =>
-    stepOn(
-      3,
-      lvl === "warn"
-        ? tr("AI checked it: suspicious.", "La IA lo revisó: sospechoso.")
-        : tr(
-            "Not needed: the on-device check was sure.",
-            "No hizo falta: la revisión en el teléfono estaba segura."
-          ),
-      lvl === "warn" ? "done" : "skip"
-    )
-  );
-  simAt(3500, () => {
+  simAt(2700, () => {
     const junk = lvl !== "safe";
     stepOn(
-      4,
+      3,
       junk
         ? `<b class="red">${tr("Moved to Junk. No sound, no alert.", "Movido a Basura. Sin sonido ni alerta.")}</b>`
         : `<b class="green">${tr("Delivered normally.", "Entregado normalmente.")}</b>`
@@ -139,8 +128,8 @@ function simText(k) {
       <div class="msg-head"><b>${tr("Messages", "Mensajes")}</b></div>
       <div class="msg-tabs"><span class="${junk ? "" : "on"}">${tr("Known", "Conocidos")}</span><span>${tr("Unknown", "Desconocidos")}</span><span class="${junk ? "on" : ""}">${tr("Junk", "Basura")}${junk ? " · 1" : ""}</span></div>
       <div class="msg-row ${junk ? "junk" : ""}"><div class="av">${junk ? "!" : "✓"}</div><div><b>${esc(m.from)}</b><span>${esc(m.text)}</span>
-      ${junk ? `<em class="ss-tag">ScamOwl: ${esc(cap(r.kind || tr("scam", "estafa")))}</em>` : `<em class="ss-tag ok">ScamOwl: ${tr("looks safe", "parece seguro")}</em>`}</div></div>
-      ${junk ? `<div class="msg-note">${tr("Links in Junk are turned off. You can still read it.", "Los enlaces en Basura están desactivados. Aún puede leerlo.")}</div>` : ""}`;
+      </div></div>
+      ${junk ? `<div class="msg-note">${tr("Links in Junk are turned off. You can still read it. iPhone doesn't show why it's junk: to see why, press and hold the text, tap Share, then ScamOwl.", "Los enlaces en Basura están desactivados. Aún puede leerlo. El iPhone no dice por qué es basura: para verlo, mantenga presionado el texto, toque Compartir y luego ScamOwl.")}</div>` : ""}`;
   });
 }
 function simCall(k) {
