@@ -756,15 +756,19 @@ function barChart(title, rows, note) {
 function connectChart(U) {
   const g = u => /connected/i.test(String(u.Gmail || "")) && !/disconnected/i.test(String(u.Gmail || ""));
   const o = u => /connected/i.test(String(u.Outlook || "")) && !/disconnected/i.test(String(u.Outlook || ""));
+  const x = u =>
+    /connected/i.test(String(u["Other email"] || "")) &&
+    !/disconnected/i.test(String(u["Other email"] || ""));
   return barChart(
     "How people connect their email",
     [
       ["Gmail", U.filter(u => g(u) && !o(u)).length, "#4285F4"],
       ["Outlook", U.filter(u => o(u) && !g(u)).length, "#0078D4"],
       ["Both", U.filter(u => g(u) && o(u)).length, "#14213D"],
-      ["Not connected yet", U.filter(u => !g(u) && !o(u)).length, "#9AA4B8"]
+      ["iCloud, Yahoo, other", U.filter(x).length, "#7A5AF8"],
+      ["Not connected yet", U.filter(u => !g(u) && !o(u) && !x(u)).length, "#9AA4B8"]
     ],
-    `${U.length} people in total`
+    `${U.length} people in total. iCloud/Yahoo also counts people who connected Gmail or Outlook too.`
   );
 }
 function checksChart(rows) {
@@ -1040,7 +1044,7 @@ function drawPerson(d) {
         ${row("Signs in with", esc(u["Signs in with"]))}
         ${row("Joined", u["First seen"] ? when(u["First seen"]) : "")}${row("Last active", u["Last active"] ? ago(u["Last active"]) : "")}
         ${row("ScamOwl as helper", teamHelperText(u))}
-        ${row("Gmail", esc(u.Gmail))}${row("Outlook", esc(u.Outlook))}${row("Language", esc(u.Language))}
+        ${row("Gmail", esc(u.Gmail))}${row("Outlook", esc(u.Outlook))}${u["Other email"] ? row("iCloud, Yahoo, other", esc(u["Other email"])) : ""}${row("Language", esc(u.Language))}
         ${row("Daily report email", esc(u["Daily report"]))}${row("Danger alerts", esc(u["Danger alerts"]))}
         ${row("Devices", devices.length + (devices.length === 1 ? " device" : " devices"))}${row("Follow-up", esc(u["Follow-up"]))}
         ${row("User ID", `<code>${esc(uid)}</code>`)}
