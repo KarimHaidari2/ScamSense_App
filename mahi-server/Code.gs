@@ -67,8 +67,10 @@ function doPost(e) {
     if (skipped) return json(skipped);
     const stop = shieldGate(req, raw); // 20. Shield: ScamOwl's own firewall
     if (stop) return json(stop);
-    if (isBlocked(req.uid)) return json(BLOCKED);
-    if (isBanned("", req.uid)) return json(BANNED); // a device whose account the owner deleted for good
+    // The owner's requests carry "uid" = the person they're looking at, not who is asking (ownerApi checks
+    // the owner's own Google sign-in), so a blocked or removed person never locks the owner out of their page.
+    if (req.mode !== "owner" && isBlocked(req.uid)) return json(BLOCKED);
+    if (req.mode !== "owner" && isBanned("", req.uid)) return json(BANNED); // a device whose account the owner deleted for good
     if (req.mode === "auth") return json(authApi(req));
     if (req.mode === "live") return json(shieldLive()); // the public Shield Live page
     if (req.mode === "weather") return json(scamWeather(cleanText(req.state, 4), cleanText(req.country, 60))); // Scam Weather (public)
