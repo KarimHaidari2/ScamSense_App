@@ -6026,3 +6026,9 @@ details.setsec > summary.setsec-h::before {
 .pp-testrow { display: flex; gap: 8px; margin-top: 8px; }
 .pp-testrow input { flex: 1; min-width: 0; font-size: 18px; padding: 10px 12px; border-radius: 12px; }
 .pp-testrow .gate-btn { flex: none; width: auto; padding: 10px 16px; }
+
+/* Donald's feedback: a flagged email must look safe to tap (it opens ScamOwl's explanation, not the email) */
+.item .seewhy { display: block; margin-top: 8px; color: var(--ink, inherit); font-weight: 700; font-size: 15px; }
+.item .seewhy small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.item button[aria-expanded="true"] .seewhy { display: none; }
+.list .item:not(:first-child) .seewhy small { display: none; }

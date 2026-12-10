@@ -222,7 +222,11 @@ function itemHTML(it, idx) {
     <span class="dot ${L.dot}" aria-hidden="true">${L.icon}</span>
     <span style="min-width:0"><span class="who">${esc(it.fromName || it.fromEmail || "")}</span>
       <span class="subj" style="display:block">${esc(it.subject || "")}</span>
-      <span class="why" style="display:block"><span class="pill ${L.pill}">${L.word}</span>${riskPill(it)}${it.autoMoved ? `<span class="pill moved">${tr("Moved to Spam for you", "Movido a Spam")}</span>` : ""}${srcPill(it)}${it.folder ? `<span class="pill" style="background:var(--line);color:var(--muted)">${esc(fname(it.folder))}</span>` : ""}<span dir="auto">${it.level !== "safe" && kind ? esc(kind) : ""}</span></span></span>
+      <span class="why" style="display:block"><span class="pill ${L.pill}">${L.word}</span>${riskPill(it)}${it.autoMoved ? `<span class="pill moved">${tr("Moved to Spam for you", "Movido a Spam")}</span>` : ""}${srcPill(it)}${it.folder ? `<span class="pill" style="background:var(--line);color:var(--muted)">${esc(fname(it.folder))}</span>` : ""}<span dir="auto">${it.level !== "safe" && kind ? esc(kind) : ""}</span></span>${
+        it.level !== "safe"
+          ? `<span class="seewhy">${tr("See why ScamOwl flagged it ›", "Vea por qué ScamOwl lo marcó ›")}<small>${tr("Safe to tap: this opens ScamOwl's explanation, not the email.", "Es seguro tocar: abre la explicación de ScamOwl, no el correo.")}</small></span>`
+          : ""
+      }</span>
   </button><div class="detail" hidden id="d${idx}"></div></article>`;
 }
 function detailHTML(it) {

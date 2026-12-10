@@ -109,9 +109,17 @@ async function gfetch(path) {
   for (let n = 0; ; n++) {
     let r;
     try {
-      r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/" + path, {
-        headers: { Authorization: "Bearer " + token }
-      });
+      // A request that hangs counts as a failed try after 20 seconds, so a scan never freezes.
+      const ctl = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = ctl && setTimeout(() => ctl.abort(), 20000);
+      try {
+        r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/" + path, {
+          headers: { Authorization: "Bearer " + token },
+          signal: ctl ? ctl.signal : undefined
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     } catch (e) {
       if (n < 4) {
         await backoff(n);
@@ -144,11 +152,14 @@ async function gfetch(path) {
       if (!slowDown) throw new Error("Gmail error 403");
     }
     if (slowDown && n < 5) {
+      // Gmail asked us to slow down: say so, so the scan doesn't look frozen.
+      if (typeof scanWaiting === "function") scanWaiting();
       const ra = Number(r.headers.get("Retry-After"));
       if (ra > 0 && ra < 30) await new Promise(res => setTimeout(res, ra * 1000));
       else await backoff(n);
       continue;
     }
+    if (slowDown) throw Object.assign(new Error("Gmail asked to slow down"), { slow: true });
     if (!r.ok) throw new Error("Gmail error " + r.status);
     return r.json();
   }

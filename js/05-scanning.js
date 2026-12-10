@@ -39,12 +39,26 @@ function isAdMail(it) {
   return ["Promotions", "Social", "Forums"].includes(it.folder) || !!it.listUnsub;
 }
 /* Progress shows at most a few times a second; redrawing for every email slows phones down. */
-let lastProgress = 0;
+let lastProgress = 0,
+  lastPct = 0;
 function showProgress(label, pct, force) {
   const now = Date.now();
+  lastPct = pct;
   if (!force && now - lastProgress < 250) return;
   lastProgress = now;
   renderToday({ progress: { label, pct } });
+}
+/* Gmail asked ScamOwl to slow down: tell the person it's waiting, not frozen. */
+function scanWaiting() {
+  if (!scanning) return;
+  showProgress(
+    tr(
+      "Gmail asked us to slow down. Waiting a few seconds…",
+      "Gmail nos pidió ir más despacio. Esperando unos segundos…"
+    ),
+    lastPct,
+    true
+  );
 }
 /* Keep the phone's screen on during a long scan (a locked phone pauses the scan). */
 let scanWake = null;
@@ -82,6 +96,7 @@ async function scanEmail() {
       typeof collectExtraBoxes === "function" && (useGmail || useOutlook) ? await collectExtraBoxes() : [];
     const items = g.concat(o, x);
     items._skipped = (g._skipped || 0) + (o._skipped || 0) + (x._skipped || 0);
+    items._stopped = g._stopped || null;
     await finishScan(items, useGmail && useOutlook ? "mixed" : useOutlook ? "outlook" : "gmail");
   } catch (e) {
     toast(e.message);
@@ -119,18 +134,24 @@ async function collectGmail(box) {
   const items = ids.filter(id => seen[id]).map(id => Object.assign({}, seen[id], { _cached: true }));
   const fresh = ids.filter(id => !seen[id]);
   let done = items.length,
-    skipped = 0;
-  await pool(fresh, 4, async id => {
+    skipped = 0,
+    slowInRow = 0,
+    stop = false;
+  await pool(fresh, 3, async id => {
+    if (stop) return; // Gmail keeps saying "slow down": keep what we have, finish the rest next time
     try {
       items.push(parseGmail(await getGmailMessage(id)));
+      slowInRow = 0;
     } catch (e) {
       if (/sign-in expired|vencí/i.test(e.message)) throw e;
+      if (e.slow && ++slowInRow >= 3) stop = true;
       skipped++; // one email Gmail wouldn't give us doesn't stop the scan
     }
     done++;
     showProgress(t("prog_read", { d: done, n: ids.length }), 10 + (40 * done) / Math.max(1, ids.length));
   });
-  if (skipped) items._skipped = skipped;
+  if (stop) items._stopped = { done: items.length, total: ids.length };
+  else if (skipped) items._skipped = skipped;
   return items;
 }
 async function finishScan(items, source) {
@@ -198,7 +219,14 @@ async function finishScan(items, source) {
   // The team's numbers count each email once, not again on every scan.
   if (source !== "demo" && typeof serverScanEvent === "function" && fresh.length)
     serverScanEvent(fresh, source);
-  if (skipped)
+  if (items._stopped)
+    toast(
+      tr(
+        `Gmail asked ScamOwl to slow down, so it checked ${items._stopped.done} of ${items._stopped.total} emails and saved them. Tap Scan again in a minute to finish the rest.`,
+        `Gmail pidió ir más despacio: se revisaron y guardaron ${items._stopped.done} de ${items._stopped.total} correos. Toque Revisar otra vez en un minuto para terminar.`
+      )
+    );
+  else if (skipped)
     toast(
       tr(
         `${skipped} email${skipped === 1 ? "" : "s"} couldn't be read this time. They'll be checked on the next scan.`,
