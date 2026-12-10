@@ -13,6 +13,21 @@ only an installed app can give:
 The scam-number list comes from the ScamOwl server (`mode: "numbers"`): numbers 2+ different people
 reported, plus ones the owner marked `verified` in the **Scam numbers** tab. `cleared` removes a number.
 
+## If Xcode says "Missing package product 'CapApp-SPM'"
+
+`npx cap sync ios` on the Mac once wrote a broken line into `ios/App/CapApp-SPM/Package.swift`
+(`.iOS(.v"$)` instead of `.iOS(.v15)`). Fix, then check it resolves:
+
+```
+cd ~/ScamSense_App/mobile && sed -i '' -E 's/\.iOS\(\.v[^)]*\)/.iOS(.v15)/' ios/App/CapApp-SPM/Package.swift && cd ios/App/CapApp-SPM && swift package resolve
+```
+
+## Shipping a new TestFlight build
+
+1. Raise the build number (General tab → Build, e.g. 1 → 2) on all four targets.
+2. Pick "Any iOS Device (arm64)" → Product → Archive → Distribute App → App Store Connect.
+3. In App Store Connect → TestFlight, add the build to the "Testers" group.
+
 ## Next time on the Mac (to do)
 
 1. `cd ~/ScamSense_App && git pull`, then `open mobile/ios/App/App.xcworkspace`.
