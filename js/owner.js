@@ -1019,6 +1019,15 @@ function drawPerson(d) {
       ${needsFollow(u) ? `<button class="btn" data-act="followup_done">Mark follow-up done</button>` : ""}
       <button class="btn ${blocked ? "" : "danger"}" data-act="${blocked ? "unblock" : "block"}">${blocked ? "Unblock" : "Block"}</button>
       <button class="btn" id="print">Print / save as PDF</button>
+      ${data.role === "owner" ? `<button class="btn danger" id="delopen">Delete account…</button>` : ""}
+    </div>
+    <div id="delbox" hidden class="card compose warn">
+      <h2>Delete ${esc(name(u))}'s account for good?</h2>
+      <p class="small">This removes their account, activity, help cases and sign-ins, and stops automatic email checking. Every device they use is signed out. It can't be undone.</p>
+      <label class="chk"><input type="checkbox" id="delban" checked> Also stop ${u.Email ? esc(u.Email) + " and their" : "their"} ${devices.length === 1 ? "device" : devices.length + " devices"} from ever making a ScamOwl account again</label>
+      <label for="delconf">Type DELETE to confirm</label><input id="delconf" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE">
+      <div class="row"><button class="btn danger" id="delgo">Delete forever</button><button class="btn" id="delcancel">Cancel</button></div>
+      <p class="muted small">To let a blocked person back later, delete their row in the "Removed accounts" sheet.</p>
     </div>
     <div id="compose" hidden class="card compose">
       <label for="esub">Subject</label><input id="esub" value="A message from ScamOwl">
@@ -1084,6 +1093,30 @@ function drawPerson(d) {
       })
   );
   $("ecancel").onclick = () => (compose.hidden = true);
+  if ($("delopen")) {
+    $("delopen").onclick = () => {
+      $("delbox").hidden = false;
+      $("delconf").focus();
+    };
+    $("delcancel").onclick = () => ($("delbox").hidden = true);
+    $("delgo").onclick = async () => {
+      const btn = $("delgo");
+      if ($("delconf").value.trim().toUpperCase() !== "DELETE") return toast("Type DELETE first.");
+      btn.disabled = true;
+      btn.textContent = "Deleting…";
+      try {
+        const j = await api({ action: "delete", uid, confirm: "DELETE", ban: $("delban").checked });
+        toast(j.done || "Deleted.");
+        delete people[uid];
+        data.users = data.users.filter(x => x["User ID"] !== uid);
+        go("people");
+      } catch (e) {
+        toast(e.message);
+        btn.disabled = false;
+        btn.textContent = "Delete forever";
+      }
+    };
+  }
   $("esend").onclick = () =>
     act(uid, { action: "email", subject: $("esub").value, body: $("ebody").value }, $("esend"));
   if ($("savenote"))

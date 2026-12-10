@@ -68,6 +68,7 @@ function doPost(e) {
     const stop = shieldGate(req, raw); // 20. Shield: ScamOwl's own firewall
     if (stop) return json(stop);
     if (isBlocked(req.uid)) return json(BLOCKED);
+    if (isBanned("", req.uid)) return json(BANNED); // a device whose account the owner deleted for good
     if (req.mode === "auth") return json(authApi(req));
     if (req.mode === "live") return json(shieldLive()); // the public Shield Live page
     if (req.mode === "weather") return json(scamWeather(cleanText(req.state, 4), cleanText(req.country, 60))); // Scam Weather (public)
@@ -681,6 +682,7 @@ function registerUser(req) {
     const now = new Date();
     let u = findUser(req.uid);
     let ve = verifiedEmail(req);
+    if (ve && isBanned(ve, "")) return BANNED; // "Continue with Google/Outlook" with a removed email
     // This phone is signed in to an account with a different email, and connected someone else's
     // (or a second) mailbox: that mailbox is only something to scan. It never changes who this
     // account is, and it never moves the phone into another person's account.
@@ -1521,6 +1523,21 @@ function ownerApi(req) {
   if (role === "viewer") return { error: "Viewers can look, but can't make changes." };
   const u = userById(req.uid);
   if (!u) return { error: "Couldn't find that person." };
+  if (a === "delete") {
+    // Deletes everything about them (account, activity, help cases, sign-ins, automatic email checks).
+    // With ban: their email and devices can never make an account or use ScamOwl again.
+    if (role !== "owner") return { error: "Only the owner can delete an account." };
+    if (String(req.confirm || "").trim().toUpperCase() !== "DELETE") return { error: "Type DELETE to confirm." };
+    const label = fullName(u) || u.Email || "this person";
+    removedAdd(u, who, !!req.ban);
+    ownerLog(who, "Deleted the account" + (req.ban ? " and blocked it from coming back" : ""), u);
+    deleteAccount(u);
+    return {
+      ok: true,
+      deleted: true,
+      done: "Deleted " + label + (req.ban ? ". They can't make a new account or use ScamOwl again." : ".")
+    };
+  }
   let did = "";
   if (a === "block") {
     u.Blocked = "yes";
@@ -2076,6 +2093,80 @@ const BLOCKED = {
   blocked: true,
   error: "ScamOwl is turned off for this account. Please contact the ScamOwl team."
 };
+/* ----- Accounts the owner deleted for good -----
+   The owner can delete a person and also stop them coming back: their email and their devices go on the
+   "Removed accounts" sheet with Banned = yes, and nothing with that email or from those devices can make
+   an account, sign in or use the server again. To let someone back, delete their row in that sheet
+   (it takes up to 10 minutes). */
+const BANNED = {
+  signin: true,
+  banned: true,
+  error: "This ScamOwl account was removed. If you think this is a mistake, email scamsense.karim@outlook.com."
+};
+const REMOVED_COLS = ["Time", "Email", "Devices", "Removed by", "Banned", "Name"];
+function removedSheet() {
+  const db = getDb();
+  let sh = db.getSheetByName("Removed accounts");
+  if (!sh) {
+    sh = db.insertSheet("Removed accounts");
+    sh.appendRow(safeRow(REMOVED_COLS));
+    sh.getRange(1, 1, 1, REMOVED_COLS.length)
+      .setFontWeight("bold")
+      .setBackground("#14213D")
+      .setFontColor("#FFFFFF");
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function bannedSet() {
+  const c = CacheService.getScriptCache();
+  const hit = c.get("banned:v1");
+  if (hit) return JSON.parse(hit);
+  const out = { e: [], d: [] };
+  try {
+    const sh = getDb().getSheetByName("Removed accounts");
+    if (sh && sh.getLastRow() > 1)
+      sh.getRange(2, 1, sh.getLastRow() - 1, REMOVED_COLS.length)
+        .getValues()
+        .forEach(r => {
+          if (!isYes(r[4])) return;
+          const e = String(r[1] || "")
+            .trim()
+            .toLowerCase();
+          if (e) out.e.push(e);
+          String(r[2] || "")
+            .split(/\s+/)
+            .filter(Boolean)
+            .forEach(d => out.d.push(d));
+        });
+  } catch (e) {}
+  try {
+    c.put("banned:v1", JSON.stringify(out), 600);
+  } catch (e) {}
+  return out;
+}
+function isBanned(email, uid) {
+  const e = String(email || "")
+    .trim()
+    .toLowerCase();
+  if (!e && !uid) return false;
+  const b = bannedSet();
+  if (!b.e.length && !b.d.length) return false;
+  return (!!e && b.e.indexOf(e) >= 0) || (!!uid && b.d.indexOf(String(uid)) >= 0);
+}
+function removedAdd(u, who, ban) {
+  removedSheet().appendRow(
+    safeRow([
+      new Date(),
+      ban ? String(u.Email || "").toLowerCase() : "",
+      ban ? devicesOf(u).join(" ") : "",
+      who,
+      ban ? "yes" : "no",
+      fullName(u) || ""
+    ])
+  );
+  CacheService.getScriptCache().remove("banned:v1");
+}
 function isBlocked(uid) {
   if (!okUid(uid)) return false;
   try {
@@ -3618,6 +3709,7 @@ function authApi(req) {
   if (!okUid(req.uid)) return { error: "bad id" };
   const a = String(req.action || "");
   const email = cleanEmail(req.email);
+  if (email && isBanned(email, "")) return BANNED;
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
