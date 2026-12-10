@@ -292,7 +292,8 @@ async function withOutlookBox(box, fn) {
     const list = extraBoxes();
     const i = list.findIndex(b => b.email === box.email);
     if (i >= 0) {
-      if (now && now.refresh) list[i].ms = now;
+      if (now && (now.refresh || now.linked))
+        list[i].ms = now; // linked: the server keeps its sign-in
       else list[i].expired = true;
       saveExtraBoxes(list);
     }

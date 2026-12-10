@@ -484,7 +484,9 @@ function tellNotScam(it) {
 
 setTimeout(() => {
   pickUpOutlookLink();
-  refreshLinks().then(() => {
+  refreshLinks().then(async () => {
+    // Mailboxes the server protects come back on this device by themselves (42-new-device.js).
+    if (typeof restoreLinkedBoxes === "function" && (await restoreLinkedBoxes())) return;
     if ((location.hash.slice(1) || "today") === "today" && !document.querySelector(".onb")) renderToday();
   });
 }, 1200);

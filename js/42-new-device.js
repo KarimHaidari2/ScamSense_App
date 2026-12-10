@@ -26,6 +26,7 @@ function setupToSend() {
 function applySetup(setup) {
   if (!setup || !Array.isArray(setup.boxes)) return;
   S.set("known_setup", setup);
+  setTimeout(() => typeof restoreLinkedBoxes === "function" && restoreLinkedBoxes(), 300);
   // They already said these mailboxes are theirs on their other device.
   const ok = S.get("mailbox_ok", []) || [];
   S.set("mailbox_ok", [...new Set(ok.concat(setup.boxes.map(b => b.e)))].slice(-10));
@@ -139,4 +140,65 @@ function showSetupDevice() {
   };
   document.body.appendChild(m);
   draw();
+}
+
+/* Mailboxes with automatic protection on: the ScamOwl server already holds their lasting sign-in and
+   gives this device short keys (43-always-on.js). So after signing in on a new device, or signing in
+   again, they come back by themselves, with nothing to tap. Only mailboxes the server doesn't check
+   (or whose sign-in ended) still show a Connect button. */
+let restoring = false;
+async function restoreLinkedBoxes() {
+  if (restoring || !serverOn() || !S.get("acct", null) || typeof linkOf !== "function") return 0;
+  restoring = true;
+  let n = 0;
+  try {
+    if (typeof refreshLinks === "function") await refreshLinks();
+    for (const b of missingBoxes()) {
+      const l = linkOf(b.k, b.e);
+      if (!l || !l.on) continue;
+      const e = String(b.e).toLowerCase();
+      if (b.k === "gmail") {
+        if (b.main && !S.get("connected", false)) {
+          S.set("gmail_box", e);
+          S.set("connected", true);
+        } else if (!extraBoxes().some(x => x.email === e) && e !== mainBoxEmail("gmail"))
+          saveExtraBoxes(extraBoxes().concat({ kind: "gmail", email: e, at: Date.now() }));
+        else continue;
+      } else if (b.k === "outlook") {
+        if (!outlookConnected()) S.set("ms", { email: e, linked: true, write: true });
+        else if (
+          !extraBoxes().some(x => x.email === e) &&
+          e !== String(mainBoxEmail("outlook")).toLowerCase()
+        )
+          saveExtraBoxes(
+            extraBoxes().concat({ kind: "outlook", email: e, ms: { email: e, linked: true }, at: Date.now() })
+          );
+        else continue;
+      } else if (b.k === "imap") {
+        if (extraBoxes().some(x => x.email === e)) continue;
+        saveExtraBoxes(
+          extraBoxes().concat({
+            kind: "imap",
+            email: e,
+            prov: l.prov || (typeof otherMailName === "function" ? otherMailName(e) : ""),
+            at: Date.now()
+          })
+        );
+      } else continue;
+      n++;
+    }
+    if (n) {
+      setStatus();
+      if (typeof registerSoon === "function") registerSoon();
+      const view = location.hash.slice(1) || "today";
+      if (view === "today" && !document.querySelector(".onb")) {
+        renderToday();
+        if (typeof scanEmail === "function") scanEmail();
+      } else if (view === "settings" && typeof renderSettings === "function") renderSettings();
+    }
+  } catch (e) {
+  } finally {
+    restoring = false;
+  }
+  return n;
 }
