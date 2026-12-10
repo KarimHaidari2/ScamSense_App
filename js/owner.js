@@ -149,7 +149,11 @@ const chip = u => {
   const helps = /^yes/.test(String(u["Team helper"] || ""))
     ? `<span class="chip c-helper">We're their helper</span>`
     : "";
-  return `<span class="chip c-${c}">${t}</span>${helps}`;
+  // Their email is checked automatically every hour, even when they don't open the app.
+  const auto = u._auto
+    ? `<span class="chip c-active" title="ScamOwl checks their email every hour, even when they don't open the app">Email checked ${u._auto > 1 ? esc(ago(u._auto)) : "automatically"}</span>`
+    : "";
+  return `<span class="chip c-${c}">${c === "quiet" ? "App quiet 7+ days" : t}</span>${auto}${helps}`;
 };
 
 /* ----- talking to the server ----- */

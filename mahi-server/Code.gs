@@ -1629,6 +1629,15 @@ function userObj(head, r) {
 function ownerOverview(who) {
   const U = rowsOf("Users", 2000);
   const users = U.rows.map(r => userObj(U.head, r)).filter(u => u["User ID"]);
+  // Automatic email checking keeps running when someone doesn't open the app: show when it last ran,
+  // so "Quiet" (no app use) isn't mistaken for "not protected".
+  const auto = {};
+  allLinks().forEach(l => {
+    if (l && !l.broken && (l.rt || l.box)) auto[l.u] = Math.max(auto[l.u] || 0, l.lastRun || 1);
+  });
+  users.forEach(u => {
+    if (auto[u["User ID"]]) u._auto = auto[u["User ID"]];
+  });
   const A = rowsOf("Activity", 400);
   const activity = A.rows.map(r => userObj(A.head, r)).reverse();
   const L = rowsOf("Alerts", 100);
