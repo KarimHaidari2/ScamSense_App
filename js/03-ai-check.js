@@ -101,9 +101,32 @@ async function aiCheck(item) {
     throw new Error(
       tr("The AI gave an answer ScamOwl couldn't read.", "La IA dio una respuesta que ScamOwl no pudo leer.")
     );
-  const j = JSON.parse(m[0]);
+  const j = readAiJson(m[0]);
+  // An answer that isn't clean JSON (rare: cut off, or odd quotes) is skipped without an error on screen:
+  // ScamOwl's own rules still give the result.
+  if (!j) throw Object.assign(new Error("unreadable"), { quiet: true });
   j.verdict = { safe: "safe", suspicious: "warn", scam: "scam" }[j.verdict] || "warn";
   return j;
+}
+/* Reads the AI's JSON answer, fixing small mistakes (trailing commas, smart quotes, text after it). */
+function readAiJson(raw) {
+  const tries = [
+    raw,
+    raw.replace(/,\s*([}\]])/g, "$1"),
+    raw.replace(/[\u201c\u201d]/g, '"').replace(/,\s*([}\]])/g, "$1")
+  ];
+  // Also try up to each closing brace, from the end: drops anything the AI wrote after the object.
+  for (let i = raw.lastIndexOf("}"); i > 0; i = raw.lastIndexOf("}", i - 1)) {
+    tries.push(raw.slice(0, i + 1));
+    if (tries.length > 12) break;
+  }
+  for (const t of tries) {
+    try {
+      const j = JSON.parse(t);
+      if (j && typeof j === "object") return j;
+    } catch (e) {}
+  }
+  return null;
 }
 async function callClaude(system, user, maxTokens) {
   const c = cfg();

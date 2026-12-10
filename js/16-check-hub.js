@@ -165,7 +165,7 @@ function renderCheck() {
   </section>
   <div id="result" aria-live="polite"></div>
   <p class="footnote">${ic("lock")}${tr("Checks run on this device. Nothing you type is saved.", "Las revisiones se hacen en este dispositivo. No se guarda lo que escribe.")}</p>
-  <button class="textlink soon" data-go="preview">${tr("Coming soon: iPhone catches scam texts and calls for you", "Pronto: el iPhone atrapará textos y llamadas de estafa por usted")} ${ic("chev", "chev")}</button>`;
+  <button class="textlink soon" data-go="preview">${tr("See how your iPhone catches scam texts and calls", "Vea cómo su iPhone atrapa textos y llamadas de estafa")} ${ic("chev", "chev")}</button>`;
   bindBack();
   bindEmailAccounts(renderCheck);
   view.querySelectorAll("[data-kind]").forEach(
