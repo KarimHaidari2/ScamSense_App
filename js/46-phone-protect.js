@@ -98,8 +98,8 @@ function showPhoneProtect() {
       ${
         ios && st.calls
           ? `<div class="pp-test"><p class="pp-q">${tr("Test it", "Pruébelo")}</p><p>${tr(
-              "Type the number of a friend or family member. For 10 minutes, their calls show as “Scam Likely - ScamOwl (TEST)”. Ask them to call you.",
-              "Escriba el número de un amigo o familiar. Durante 10 minutos, sus llamadas aparecerán como “Scam Likely - ScamOwl (TEST)”. Pídale que le llame."
+              "Type the number of a friend or family member. For 10 minutes, their calls show as “Scam Likely - ScamOwl (TEST)”. Ask them to call you with a normal phone call (not WhatsApp or FaceTime). Use a number that is NOT saved in your Contacts: iPhone always shows a saved contact's name instead of any warning.",
+              "Escriba el número de un amigo o familiar. Durante 10 minutos, sus llamadas aparecerán como “Scam Likely - ScamOwl (TEST)”. Pídale que le llame con una llamada normal (no WhatsApp ni FaceTime). Use un número que NO esté guardado en sus Contactos: el iPhone siempre muestra el nombre de un contacto guardado en lugar de cualquier aviso."
             )}</p><div class="pp-testrow"><input type="tel" id="pp-testnum" inputmode="tel" autocomplete="off" placeholder="(918) 555-1234" aria-label="${tr(
               "Phone number to test with",
               "Número para la prueba"
@@ -224,7 +224,10 @@ function showPhoneProtect() {
         const old = e.code === "UNIMPLEMENTED" || /not implemented/i.test(e.message || "");
         toast(
           old
-            ? tr("Update the ScamOwl app first (run it again from Xcode).", "Primero actualice la app ScamOwl.")
+            ? tr(
+                "Update the ScamOwl app first (run it again from Xcode).",
+                "Primero actualice la app ScamOwl."
+              )
             : e.message || tr("That didn't work.", "No funcionó.")
         );
       }
