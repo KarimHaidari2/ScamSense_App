@@ -6,6 +6,10 @@
  */
 "use strict";
 
+/* A pretend scam text for testing the text filter: the rules mark it a clear scam (checked: score 9). */
+const PP_TEXT_SAMPLE =
+  "USPS FINAL NOTICE: Your package is on hold due to an unpaid $1.99 fee. Pay within 12 hours at https://usps-redelivery-help.top or it will be returned. Reply Y, then reopen this message to activate the link.";
+
 const inApp = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 const protectPlugin = () => (inApp() && Capacitor.Plugins && Capacitor.Plugins.ScamOwlProtect) || null;
 let protectState = null;
@@ -125,6 +129,10 @@ function showPhoneProtect() {
               "Settings → Apps → Messages → Text Message Filter → ScamOwl",
               "Ajustes → Apps → Mensajes → Filtro de mensajes → ScamOwl"
             )}</p>
+            <div class="pp-test"><p class="pp-q">${tr("Test it", "Pruébelo")}</p><p>${tr(
+              "Copy this pretend scam text and ask someone who is NOT in your Contacts to send it to you as a normal text (green bubble, not iMessage or WhatsApp). It should go straight to Junk with no buzz.",
+              "Copie este mensaje de estafa de prueba y pida a alguien que NO esté en sus Contactos que se lo envíe como mensaje normal (burbuja verde, no iMessage ni WhatsApp). Debería ir directo a Basura sin sonar."
+            )}</p><p class="pp-steps" id="pp-sample">${esc(PP_TEXT_SAMPLE)}</p><button class="gate-btn" type="button" id="pp-copytext">${tr("Copy the test text", "Copiar el mensaje de prueba")}</button></div>
             <p class="pp-label">${tr("See what was moved", "Ver lo que se movió")}</p>
             <p class="pp-steps">${tr(
               "Messages → Filters (top left) → Junk. Not a scam? Open it and tap “Not Junk”.",
@@ -199,6 +207,26 @@ function showPhoneProtect() {
         }
       })
   );
+  const copyText = m.querySelector("#pp-copytext");
+  if (copyText)
+    copyText.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(PP_TEXT_SAMPLE);
+        toast(
+          tr(
+            "Copied. Send it to the person who will text you.",
+            "Copiado. Envíelo a la persona que le escribirá."
+          )
+        );
+      } catch (e) {
+        toast(
+          tr(
+            "Press and hold the text above to copy it.",
+            "Mantenga presionado el texto de arriba para copiarlo."
+          )
+        );
+      }
+    };
   const testBtn = m.querySelector("#pp-test");
   if (testBtn)
     testBtn.onclick = async () => {
