@@ -83,8 +83,8 @@ function showPhoneProtect() {
       )}</b> <em>${tr("(recommended)", "(recomendado)")}</em><br>${
         ios
           ? tr(
-              "The phone rings and shows “Scam Likely - ScamOwl”.",
-              "El teléfono suena y muestra “Scam Likely - ScamOwl”."
+              "The phone rings and shows “Scam Likely” (with the kind of scam when ScamOwl knows it, like “Scam Likely (Bank scam)”).",
+              "El teléfono suena y muestra “Scam Likely” (con el tipo de estafa cuando ScamOwl lo sabe, como “Scam Likely (Bank scam)”)."
             )
           : tr(
               "The call is silenced and you get a note saying why.",
@@ -98,8 +98,8 @@ function showPhoneProtect() {
       ${
         ios && st.calls
           ? `<div class="pp-test"><p class="pp-q">${tr("Test it", "Pruébelo")}</p><p>${tr(
-              "Type the number of a friend or family member. For 10 minutes, their calls show as “Scam Likely - ScamOwl (TEST)”. Ask them to call you with a normal phone call (not WhatsApp or FaceTime). Use a number that is NOT saved in your Contacts: iPhone always shows a saved contact's name instead of any warning.",
-              "Escriba el número de un amigo o familiar. Durante 10 minutos, sus llamadas aparecerán como “Scam Likely - ScamOwl (TEST)”. Pídale que le llame con una llamada normal (no WhatsApp ni FaceTime). Use un número que NO esté guardado en sus Contactos: el iPhone siempre muestra el nombre de un contacto guardado en lugar de cualquier aviso."
+              "Type the number of a friend or family member. For 10 minutes, their calls show as “Scam Likely (TEST)”. Ask them to call you with a normal phone call (not WhatsApp or FaceTime). Use a number that is NOT saved in your Contacts: iPhone always shows a saved contact's name instead of any warning.",
+              "Escriba el número de un amigo o familiar. Durante 10 minutos, sus llamadas aparecerán como “Scam Likely (TEST)”. Pídale que le llame con una llamada normal (no WhatsApp ni FaceTime). Use un número que NO esté guardado en sus Contactos: el iPhone siempre muestra el nombre de un contacto guardado en lugar de cualquier aviso."
             )}</p><div class="pp-testrow"><input type="tel" id="pp-testnum" inputmode="tel" autocomplete="off" placeholder="(918) 555-1234" aria-label="${tr(
               "Phone number to test with",
               "Número para la prueba"

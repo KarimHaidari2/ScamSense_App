@@ -48,7 +48,7 @@ public class ScamOwlProtectPlugin: CAPPlugin, CAPBridgedPlugin {
         CXCallDirectoryManager.sharedInstance.reloadExtension(withIdentifier: Self.callsExtension) { _ in self.status(call) }
     }
 
-    /// "Test my call protection": the number shows as "Scam Likely - ScamOwl (TEST)" for a few minutes.
+    /// "Test my call protection": the number shows as "Scam Likely (TEST)" for a few minutes.
     /// From the app: testCall({number: "19185551234", minutes: 10}); minutes 0 ends the test.
     @objc func testCall(_ call: CAPPluginCall) {
         let digits = (call.getString("number") ?? "").filter(\.isNumber)

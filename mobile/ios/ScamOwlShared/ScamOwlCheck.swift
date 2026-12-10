@@ -48,14 +48,14 @@ enum ScamOwlShared {
     static var listFile: URL? { folder?.appendingPathComponent("scam-numbers.json") }
     static var defaults: UserDefaults? { UserDefaults(suiteName: group) }
 
-    /// true = block calls from listed numbers; false = only label them "Scam Likely - ScamOwl".
+    /// true = block calls from listed numbers; false = only label them "Scam Likely".
     static var block: Bool {
         get { defaults?.bool(forKey: "block") ?? false }
         set { defaults?.set(newValue, forKey: "block") }
     }
 
     /// "Test my call protection": one number (digits with country code) that shows as
-    /// "Scam Likely - ScamOwl (TEST)" until testUntil (seconds since 1970). Always a label, never blocked,
+    /// "Scam Likely (TEST)" until testUntil (seconds since 1970). Always a label, never blocked,
     /// so the person can see it working.
     static var testNumber: String {
         get { defaults?.string(forKey: "testNumber") ?? "" }
