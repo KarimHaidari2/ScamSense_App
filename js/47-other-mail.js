@@ -416,7 +416,7 @@ async function imapAction(it, action, extra) {
 
 /* ----- Settings ----- */
 function otherMailRowHTML() {
-  const lead = `<span class="lead-ic l-gray">${ic("mail")}</span>`;
+  const lead = `<span class="lead-ic l-purple">${ic("mail")}</span>`;
   const n = imapBoxes().length;
   return `<div class="grow">${lead}<span class="gl"><b>${tr("iCloud, Yahoo, AOL and others", "iCloud, Yahoo, AOL y otros")}</b><span>${
     n

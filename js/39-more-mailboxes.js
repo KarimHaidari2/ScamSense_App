@@ -390,7 +390,7 @@ function extraBoxesHTML() {
   const rows = extraBoxes()
     .map(
       b =>
-        `<div class="grow"><span class="lead-ic ${b.kind === "gmail" ? "l-red" : b.kind === "imap" ? "l-gray" : "l-blue"}">${ic("mail")}</span><span class="gl"><b>${esc(b.email)}</b><span>${esc(typeof mailKind === "function" ? mailKind(b.kind, b.email) : b.kind)} · ${
+        `<div class="grow"><span class="lead-ic ${b.kind === "gmail" ? "l-red" : b.kind === "imap" ? "l-purple" : "l-blue"}">${ic("mail")}</span><span class="gl"><b>${esc(b.email)}</b><span>${esc(typeof mailKind === "function" ? mailKind(b.kind, b.email) : b.kind)} · ${
           b.kind === "imap"
             ? b.broken
               ? tr("Password stopped working", "La contraseña dejó de funcionar")
