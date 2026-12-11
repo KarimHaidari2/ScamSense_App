@@ -142,11 +142,11 @@ async function appGoogleCode(hint, again) {
       e.restored = true;
       throw e;
     }
-    openInSafari();
+    // No jumping out of the app (that showed an "offline" page): just say where to do it.
     const e = new Error(
       tr(
-        "Connect Gmail in Safari (it just opened), then come back to ScamOwl. The next app update connects it right here.",
-        "Conecte Gmail en Safari (se acaba de abrir) y vuelva a ScamOwl. La próxima actualización lo conecta aquí mismo."
+        "For now, add a new Gmail on scamowl.app in your web browser (Safari or Chrome), signed in to ScamOwl. It then shows up here by itself. The next app update adds it right here.",
+        "Por ahora, agregue un Gmail nuevo en scamowl.app en su navegador (Safari o Chrome), con su sesión de ScamOwl. Luego aparece aquí solo. La próxima actualización lo agrega aquí mismo."
       )
     );
     throw e;
