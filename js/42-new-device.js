@@ -111,7 +111,7 @@ function showSetupDevice() {
               await linkGmail(b.e, !!b.main && !S.get("connected", false)); // connected and protected in one step
             } catch (e) {
               if (!e.notSetUp) throw e;
-              if (b.main && !S.get("connected", false)) {
+              if ((b.main || !S.get("gmail_box", "")) && !S.get("connected", false)) {
                 S.set("gmail_box", b.e);
                 await getToken(true);
               } else await addGmailBox(b.e);
@@ -152,8 +152,17 @@ async function restoreLinkedBoxes() {
   restoring = true;
   let n = 0;
   try {
-    if (typeof refreshLinks === "function") await refreshLinks();
-    for (const b of missingBoxes()) {
+    const links = (typeof refreshLinks === "function" && (await refreshLinks())) || [];
+    // Every mailbox the server protects for this account, even ones no device listed before.
+    const here = new Set(mySetup().boxes.map(b => b.k + ":" + b.e));
+    const me = String((S.get("acct", null) || {}).email || "").toLowerCase();
+    const extra = links
+      .filter(l => l && l.on && !here.has(l.k + ":" + l.e))
+      .map(l => ({ k: l.k, e: l.e, main: l.k === "gmail" && l.e === me }));
+    const seen = new Set();
+    for (const b of missingBoxes().concat(extra)) {
+      if (seen.has(b.k + ":" + b.e)) continue;
+      seen.add(b.k + ":" + b.e);
       const l = linkOf(b.k, b.e);
       if (!l || !l.on) continue;
       const e = String(b.e).toLowerCase();

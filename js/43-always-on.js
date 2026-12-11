@@ -124,15 +124,31 @@ if (typeof msTokenNow === "function") {
 const AUTH_DONE = "https://scamowl.app/auth-done.html";
 const inIosApp = () =>
   !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins);
+/* Opens scamowl.app → Settings in Safari (outside the app). */
+function openInSafari() {
+  try {
+    location.href = "x-safari-https://scamowl.app/#settings";
+  } catch (e) {}
+}
 async function appGoogleCode(hint, again) {
   const p = Capacitor.Plugins.ScamOwlProtect;
-  if (!p || typeof p.webAuth !== "function")
-    throw new Error(
+  if (!p || typeof p.webAuth !== "function") {
+    // This app version can't open Google's sign-in. Bring back any Gmail the server already protects;
+    // otherwise send them to Safari, where connecting works, and the app picks it up after.
+    if (typeof restoreLinkedBoxes === "function" && (await restoreLinkedBoxes())) {
+      const e = new Error(tr("Your Gmail is connected again.", "Su Gmail está conectado de nuevo."));
+      e.restored = true;
+      throw e;
+    }
+    openInSafari();
+    const e = new Error(
       tr(
-        "Please update ScamOwl in TestFlight to connect Gmail on this iPhone.",
-        "Actualice ScamOwl en TestFlight para conectar Gmail en este iPhone."
+        "Connect Gmail in Safari (it just opened), then come back to ScamOwl. The next app update connects it right here.",
+        "Conecte Gmail en Safari (se acaba de abrir) y vuelva a ScamOwl. La próxima actualización lo conecta aquí mismo."
       )
     );
+    throw e;
+  }
   const state = randomText(16);
   const q = new URLSearchParams({
     client_id: cfg().clientId,
@@ -272,6 +288,9 @@ function linkGmail(want, main) {
               )
             )
         });
+    // An app version without Apple's sign-in window: skip the note (appGoogleCode explains what to do).
+    if (app && typeof (Capacitor.Plugins.ScamOwlProtect || {}).webAuth !== "function")
+      return appGoogleCode(hint).catch(reject);
     // Tell them about Google's "hasn't verified this app" screen first; Google opens from their tap.
     googleHeadsUp(
       () => requestCode(),

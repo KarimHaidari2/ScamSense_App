@@ -69,6 +69,10 @@ function bindEmailAccounts(rerender) {
       scanEmail();
     } catch (e) {
       toast(e.message);
+      if (e.restored) {
+        go("today");
+        scanEmail();
+      }
     }
   });
   on("gdisc", () => {
