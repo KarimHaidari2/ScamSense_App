@@ -4181,7 +4181,8 @@ const linkInfo = l => ({
   broken: !!l.broken,
   last: l.lastRun || 0,
   spam: !!l.spam,
-  prov: l.prov || ""
+  prov: l.prov || "",
+  err: l.err && (l.errAt || 0) > (l.lastRun || 0) ? l.err : ""
 });
 
 /* ----- the app's requests: { mode: "link", uid, action, ... } ----- */
@@ -4484,6 +4485,7 @@ function linkToken(l) {
       )
     )
       markBroken(l);
+    else noteLinkError(l, "Couldn't renew the sign-in: " + (j.error_description || j.error || r.getResponseCode()));
     return null;
   }
   if (j.refresh_token && j.refresh_token !== l.rt) {
@@ -4493,6 +4495,14 @@ function linkToken(l) {
   l.at_ = j.access_token;
   l.atExp_ = Date.now() + (j.expires_in || 3600) * 1000;
   return { access: j.access_token, expires: j.expires_in || 3600 };
+}
+/* An hourly check that failed for another reason: kept on the link so the app and the Owner app can show it. */
+function noteLinkError(l, msg) {
+  try {
+    l.err = String(msg || "unknown").slice(0, 200);
+    l.errAt = Date.now();
+    saveLink(l);
+  } catch (e) {}
 }
 /* The lasting sign-in stopped working (7-day Testing limit, password change, or they removed access). */
 function markBroken(l) {
@@ -5015,6 +5025,8 @@ function checkLink(l, budget) {
   }
   l.lastRun = Date.now();
   l.lastCount = n;
+  delete l.err;
+  delete l.errAt;
   saveLink(l);
   if (n) {
     // The same line the app writes, so the daily report and the Owner app count it.
@@ -5098,9 +5110,11 @@ function autoScanAll() {
       const u = userById(links[i].u);
       if (!u || isYes(u.Blocked)) continue;
       try {
-        checkLink(links[i], budget);
+        const r = checkLink(links[i], budget);
+        if (r && r.error) noteLinkError(links[i], r.error);
       } catch (e) {
         console.log("Automatic check failed for one mailbox: " + e.message);
+        noteLinkError(links[i], e.message);
       }
     }
   } finally {

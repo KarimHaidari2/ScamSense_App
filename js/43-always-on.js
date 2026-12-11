@@ -463,11 +463,8 @@ function protectedListHTML() {
           l.broken
             ? l.k === "imap"
               ? tr("needs a new app-specific password", "necesita una nueva contraseña de app")
-              : tr(
-                  "needs one tap on the device that has it",
-                  "necesita un toque en el dispositivo que la tiene"
-                )
-            : when(l.last)
+              : tr("needs to be connected again", "hay que conectarlo de nuevo")
+            : when(l.last) + (l.err ? tr(" · the last check didn't work", " · la última revisión falló") : "")
         }</small></li>`
     )
     .join("")}</ul>`;
