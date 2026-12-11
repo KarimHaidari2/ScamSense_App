@@ -126,8 +126,10 @@ const inIosApp = () =>
   !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins);
 /* Opens scamowl.app → Settings in Safari (outside the app). */
 function openInSafari() {
+  // The app keeps scamowl.app pages inside itself, so go through the GitHub address instead: the app hands
+  // it to Safari, and GitHub forwards Safari to scamowl.app.
   try {
-    location.href = "x-safari-https://scamowl.app/#settings";
+    location.href = "https://karimhaidari2.github.io/ScamSense_App/#settings";
   } catch (e) {}
 }
 async function appGoogleCode(hint, again) {
