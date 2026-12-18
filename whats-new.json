@@ -2,6 +2,58 @@
   "note": "What's new in ScamOwl. Newest first. Each item: date, kind (new | better | fixed), icon, en, es. The app shows a 'New' badge for items newer than the last time the person opened this page.",
   "items": [
     {
+      "date": "2026-12-18",
+      "kind": "fixed",
+      "icon": "check",
+      "en": {
+        "title": "Disconnecting an email now stays off",
+        "text": "When you disconnect Gmail or Outlook, it now stays disconnected, even after you close and reopen the app."
+      },
+      "es": {
+        "title": "Desconectar un correo ahora se queda apagado",
+        "text": "Cuando desconecta Gmail u Outlook, ahora permanece desconectado, aun después de cerrar y reabrir la app."
+      }
+    },
+    {
+      "date": "2026-12-11",
+      "kind": "better",
+      "icon": "phone",
+      "en": {
+        "title": "Clearer scam call warnings",
+        "text": "When a likely scam calls, your phone now shows a short, clear label like “Scam Likely (Bank scam)”, so you know what it is before you answer."
+      },
+      "es": {
+        "title": "Avisos de llamada más claros",
+        "text": "Cuando llama una posible estafa, su teléfono ahora muestra una etiqueta corta y clara como “Posible estafa (banco)”, para que sepa qué es antes de contestar."
+      }
+    },
+    {
+      "date": "2026-12-11",
+      "kind": "better",
+      "icon": "lock",
+      "en": {
+        "title": "Connect Gmail and Outlook inside the app",
+        "text": "On iPhone, connecting Gmail now opens Apple’s secure sign-in, and Outlook signs in right inside the app. No more being sent out to a browser."
+      },
+      "es": {
+        "title": "Conecte Gmail y Outlook dentro de la app",
+        "text": "En iPhone, conectar Gmail ahora abre el inicio seguro de Apple, y Outlook inicia sesión dentro de la app. Ya no le envía al navegador."
+      }
+    },
+    {
+      "date": "2026-12-10",
+      "kind": "new",
+      "icon": "mail",
+      "en": {
+        "title": "Now protects iCloud, Yahoo and AOL email",
+        "text": "You can now connect iCloud (me.com, mac.com), Yahoo and AOL email, with the same automatic checking as Gmail and Outlook. Add yours in Check → your email accounts."
+      },
+      "es": {
+        "title": "Ahora protege iCloud, Yahoo y AOL",
+        "text": "Ahora puede conectar correo de iCloud (me.com, mac.com), Yahoo y AOL, con la misma revisión automática que Gmail y Outlook. Agréguelo en Revisar → sus cuentas de correo."
+      }
+    },
+    {
       "date": "2026-12-02",
       "kind": "new",
       "icon": "shield",
