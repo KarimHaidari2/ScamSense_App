@@ -4,44 +4,44 @@
  */
 /* Layout: one phone-width column, app header on top, tab bar fixed at the bottom. */
 :root {
-  /* Midnight Navy: navy on warm white, with a gold accent */
-  --bg: #ffffff;
+  /* Sentinel: graphite + a single secure green — serious, modern, calm */
+  --bg: #eef1f6;
   --surface: #ffffff;
-  --ink: #111827;
-  --muted: #5f6673;
-  --line: #e3e5ea;
-  --brand: #14213d;
+  --ink: #0e141f;
+  --muted: #5b6576;
+  --line: #e4e8ef;
+  --brand: #0e141f;
   --brand-ink: #ffffff;
-  --brand-soft: #eceef3;
-  --gold: #c8932a;
-  --amber: #e0a93b;
-  --safe: #1f7a3e;
-  --safe-bg: #e4f4e9;
-  --warn: #9a5b00;
-  --warn-bg: #fff2dc;
-  --scam: #b42318;
-  --scam-bg: #fde7e4;
-  --display: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --brand-soft: #eef1f6;
+  --gold: #0c9e6c;
+  --amber: #b07209;
+  --safe: #0c9e6c;
+  --safe-bg: #e4f3ec;
+  --warn: #b07209;
+  --warn-bg: #faeeda;
+  --scam: #d83a34;
+  --scam-bg: #fce9e6;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
   --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0b1120;
-    --surface: #141c2f;
-    --ink: #e8ecf4;
-    --muted: #9aa4b8;
-    --line: #263149;
-    --brand: #e6ebf5;
-    --brand-ink: #0b1120;
-    --brand-soft: #1d2843;
-    --gold: #e8b85a;
-    --safe: #6fd394;
-    --safe-bg: #12321f;
-    --warn: #f5b95a;
-    --warn-bg: #3a2a0e;
-    --scam: #ff8a7e;
-    --scam-bg: #3d1714;
+    --bg: #0b0e14;
+    --surface: #12161f;
+    --ink: #f4f7fc;
+    --muted: #8b94a6;
+    --line: #1e2633;
+    --brand: #f4f7fc;
+    --brand-ink: #0b0e14;
+    --brand-soft: #1a2130;
+    --gold: #30d59b;
+    --safe: #30d59b;
+    --safe-bg: #102a20;
+    --warn: #f5b13c;
+    --warn-bg: #2a1f0a;
+    --scam: #ff5a52;
+    --scam-bg: #2e100e;
     color-scheme: dark;
   }
 }
@@ -50,18 +50,19 @@
  */
 :root[data-theme="dark"] {
   --bg: #000000;
-  --surface: #000000;
-  --ink: #f2f2f2;
-  --muted: #a6a6a6;
-  --line: #333333;
+  --surface: #0c0f15;
+  --ink: #f4f7fc;
+  --muted: #9aa3b4;
+  --line: #262d38;
   --brand: #ffffff;
   --brand-ink: #000000;
-  --brand-soft: #000000;
-  --safe: #6fd394;
-  --safe-bg: #0f2417;
-  --warn: #f5b95a;
+  --brand-soft: #0c0f15;
+  --gold: #30d59b;
+  --safe: #30d59b;
+  --safe-bg: #0f2a20;
+  --warn: #f5b13c;
   --warn-bg: #2a1f0a;
-  --scam: #ff8a7e;
+  --scam: #ff5a52;
   --scam-bg: #2e100e;
   color-scheme: dark;
 }
