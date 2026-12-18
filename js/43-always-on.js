@@ -39,6 +39,20 @@ function rememberLink(info) {
       .concat(info)
   );
 }
+/* Disconnect a mailbox for real: drop it from the local list right away so the auto-restore on the
+   next app open won't bring it back, and tell the server to unlink it so the hourly check stops. */
+async function forgetLink(kind, email) {
+  const e = String(email || "").toLowerCase();
+  if (!e) return;
+  S.set(
+    "links",
+    serverLinks().filter(l => !(l.k === kind && l.e === e))
+  );
+  if (!serverOn() || !S.get("acct", null)) return;
+  try {
+    await serverPost({ mode: "link", action: "unlink", kind, email: e });
+  } catch (err) {}
+}
 
 /* Every mailbox this device checks, with whether the server checks it too. */
 function myMailboxes() {

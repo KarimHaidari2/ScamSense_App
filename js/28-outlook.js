@@ -161,9 +161,12 @@ async function finishOutlookSignIn() {
   }
 }
 function disconnectOutlook() {
-  if (S.get("ms", null) && typeof serverEvent === "function") serverEvent({ t: "account", o: "outlook_off" });
+  const ms = S.get("ms", null);
+  const box = String((ms && ms.email) || "").toLowerCase();
+  if (ms && typeof serverEvent === "function") serverEvent({ t: "account", o: "outlook_off" });
   S.del("ms");
   msAccess = null;
+  if (box && typeof forgetLink === "function") forgetLink("outlook", box);
   setStatus();
   toast(
     tr(

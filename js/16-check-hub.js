@@ -75,13 +75,16 @@ function bindEmailAccounts(rerender) {
       }
     }
   });
-  on("gdisc", () => {
+  on("gdisc", async () => {
+    const box = String(S.get("gmail_box", "") || "").toLowerCase();
     try {
-      if (token) google.accounts.oauth2.revoke(token, () => {});
+      if (window.google && google.accounts && google.accounts.oauth2 && token)
+        google.accounts.oauth2.revoke(token, () => {});
     } catch (e) {}
     token = null;
     S.set("connected", false);
     S.del("gmail_box");
+    if (box && typeof forgetLink === "function") await forgetLink("gmail", box);
     if (typeof serverEvent === "function") serverEvent({ t: "account", o: "gmail_off" });
     setStatus();
     toast(t("gmail_off"));
