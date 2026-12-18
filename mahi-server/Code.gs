@@ -18,18 +18,33 @@
    3. Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone
    4. Copy the Web app URL into ScamOwl > Settings > Advanced > Mahi server
 
-   PARTS OF THIS FILE
-     1. Settings      daily limit, model, answer length
-     2. Web app       doGet (health check) and doPost (answer a chat)
-     3. Safety        checks the request and counts today's answers
-     4. AI call       asks Anthropic's AI (with web search)
-     5. Mahi's rules  how Mahi talks
-     6. Users         the owner dashboard, sign-up, activity
-     7. Alerts        danger emails to the owner and family
-     8. Reports       the daily email to every user, and "email me"
-     9. Owner         weekly summary, welcome email, follow-up, blocking
-    11. Support       live help: cases, messages, photos, quick replies
-    12. Phone alerts  push notifications to the Owner app
+   MAP OF THIS FILE (top to bottom)
+     1. Settings         daily limit, model, answer length
+     2. Web app          doGet (health check) + doPost (handles every request)
+     3. Safety           checks each request, counts the day's answers
+     4. AI call          asks Anthropic's AI (with web search)
+     5. Mahi's rules     how Mahi talks to people
+     6. Users            the owner dashboard Sheet, sign-up, activity
+     7. Alerts           instant danger emails to the owner and family
+     8. Reports          the daily email to every user, and "email me"
+     9. Clean up my info data-leak check for a person's own details
+    10. Owner dashboard  the private owner.html page's requests
+    11. Owner tools      weekly summary, welcome email, blocking, quiet users
+    12. Domain age       how long ago a web address was registered
+    13. Support          live help between a person and the ScamOwl team
+    14. Phone alerts     push notifications to the Owner app
+    15. Accounts         create account, sign in, sign out, forgot password
+    16. Always-on        checks every linked mailbox each hour, on its own
+    17. Shield           ScamOwl's own firewall (built up in parts 1-5)
+    18. Self-attack test runs real attacks against a sandbox each week
+    19. Scam Radar       the scam map and local "Scam Weather"
+    20. Scam-call list   the numbers the iPhone warns about
+    21. Scam rules       the ScamRules engine the checks use
+    22. FTC scam calls   the US Do-Not-Call public complaint feed
+
+   NOTE: the section headers further down still carry their older, uneven
+   numbers (there are two "10"s, and some jumps). Renumbering those headers to
+   match this map is a safe, comment-only next step — no code logic changes.
    ======================================================================== */
 
 /* ========================================================================
