@@ -81,6 +81,35 @@ function homeHeadline(rep) {
     ? tr("You're protected tonight.", "Está protegido esta noche.")
     : tr("You're protected today.", "Está protegido hoy.");
 }
+/* Sentinel: the precise shield emblem at the top of the Home panel. */
+const SEN_SHIELD = `<svg viewBox="0 0 110 110" fill="none" aria-hidden="true">
+  <circle cx="55" cy="55" r="50" stroke="var(--hero-line)" stroke-width="1"/>
+  <circle cx="55" cy="55" r="50" stroke="var(--safe)" stroke-width="2" stroke-linecap="round" stroke-dasharray="235 80" transform="rotate(-90 55 55)" opacity=".9"/>
+  <g stroke="var(--hero-line)" stroke-width="1"><path d="M55 5v6M105 55h-6M55 105v-6M5 55h6"/></g>
+  <path d="M55 26l19 7.4v13.6c0 12.3-8 21.3-19 24.8-11-3.5-19-12.5-19-24.8V33.4L55 26z" fill="rgba(48,213,155,.1)" stroke="var(--safe)" stroke-width="2"/>
+  <path d="M46 54l6.5 6.5L68 44" stroke="var(--safe)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+/* Sentinel: the three-number strip under the status. */
+function metricsStripHTML(rep, m) {
+  if (!rep) return "";
+  const isAway = i => typeof awayAlready === "function" && awayAlready(i);
+  const inboxScam = rep.items.filter(i => !isAway(i) && !i.autoMoved && i.level === "scam").length;
+  let acct = 0;
+  if (rep.source === "demo") acct = 1;
+  else {
+    if (S.get("connected", false)) acct++;
+    if (typeof outlookConnected === "function" && outlookConnected()) acct++;
+    if (typeof imapBoxes === "function") acct += imapBoxes().length;
+  }
+  const cell = (n, lab, ok) =>
+    `<div class="sen-m"><div class="sen-n${ok ? " ok" : ""}">${n}</div><span>${lab}</span></div>`;
+  return `<div class="sen-metrics">
+    ${cell(m.caught, tr("caught this month", "detectadas este mes"), true)}
+    ${cell(acct, tr("accounts watched", "cuentas vigiladas"))}
+    ${cell(inboxScam, tr("in your inbox", "en su bandeja"))}
+  </div>`;
+}
+
 /* Today's email status, shown as one tappable line in the navy panel. */
 function homeStatus(rep) {
   // A new device: their email accounts from their other device are one tap away (42-new-device.js).
@@ -174,11 +203,12 @@ function homeHTML(rep) {
         tr("See how it works with made-up emails", "Vea cómo funciona con correos inventados")
       );
   return `<div class="home">
-  <section class="nw-hero home-hero">
-    <div class="nw-owl">${OWL_LIGHT}</div>
+  <section class="nw-hero home-hero sen-hero">
     <p class="nw-greet">${esc(greeting() + (cfg().name ? ", " + cfg().name : ""))}</p>
+    ${rep ? `<div class="sen-emblem">${SEN_SHIELD}</div>` : `<div class="nw-owl">${OWL_LIGHT}</div>`}
     <h1>${esc(homeHeadline(rep))}</h1>
     ${homeStatus(rep)}
+    ${metricsStripHTML(rep, m)}
     ${typeof scamWeatherHTML === "function" ? scamWeatherHTML() : ""}
     ${typeof phoneProtectHTML === "function" ? phoneProtectHTML() : ""}
     ${typeof newsStripHTML === "function" ? newsStripHTML() : ""}

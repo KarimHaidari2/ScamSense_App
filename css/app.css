@@ -3651,6 +3651,55 @@ details.fold > summary .gl span {
   font-size: 2.05rem;
   max-width: calc(100% - 100px);
 }
+/* Sentinel Home: centered emblem + status + metrics */
+.sen-hero {
+  text-align: center;
+}
+.sen-hero .nw-greet {
+  text-align: center;
+}
+.sen-hero h1 {
+  max-width: 100%;
+  text-align: center;
+  font-size: 2rem;
+}
+.sen-emblem {
+  width: 104px;
+  height: 104px;
+  margin: 6px auto 2px;
+}
+.sen-emblem svg {
+  width: 100%;
+  height: 100%;
+}
+.sen-metrics {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+.sen-metrics .sen-m {
+  flex: 1;
+  background: var(--hero-glass);
+  border: 1px solid var(--hero-line);
+  border-radius: 16px;
+  padding: 14px 6px;
+}
+.sen-metrics .sen-n {
+  font-family: var(--display);
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.sen-metrics .sen-n.ok {
+  color: var(--safe);
+}
+.sen-metrics .sen-m span {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.8rem;
+  color: var(--hero-muted);
+  line-height: 1.25;
+}
 
 /* Header on top of the navy panel: white text and a light owl */
 body.tophero .app > header {
