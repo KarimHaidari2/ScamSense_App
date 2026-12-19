@@ -18,33 +18,38 @@
    3. Deploy > New deployment > Web app > Execute as: Me, Who has access: Anyone
    4. Copy the Web app URL into ScamOwl > Settings > Advanced > Mahi server
 
-   MAP OF THIS FILE (top to bottom)
-     1. Settings         daily limit, model, answer length
-     2. Web app          doGet (health check) + doPost (handles every request)
-     3. Safety           checks each request, counts the day's answers
-     4. AI call          asks Anthropic's AI (with web search)
-     5. Mahi's rules     how Mahi talks to people
-     6. Users            the owner dashboard Sheet, sign-up, activity
-     7. Alerts           instant danger emails to the owner and family
-     8. Reports          the daily email to every user, and "email me"
-     9. Clean up my info data-leak check for a person's own details
-    10. Owner dashboard  the private owner.html page's requests
-    11. Owner tools      weekly summary, welcome email, blocking, quiet users
-    12. Domain age       how long ago a web address was registered
-    13. Support          live help between a person and the ScamOwl team
-    14. Phone alerts     push notifications to the Owner app
-    15. Accounts         create account, sign in, sign out, forgot password
-    16. Always-on        checks every linked mailbox each hour, on its own
-    17. Shield           ScamOwl's own firewall (built up in parts 1-5)
-    18. Self-attack test runs real attacks against a sandbox each week
-    19. Scam Radar       the scam map and local "Scam Weather"
-    20. Scam-call list   the numbers the iPhone warns about
-    21. Scam rules       the ScamRules engine the checks use
-    22. FTC scam calls   the US Do-Not-Call public complaint feed
+   MAP OF THIS FILE (top to bottom — the section headers below match these
+   numbers exactly, in order)
+     1. Settings          daily limit, model, answer length
+     2. Web app           doGet (health check) + doPost (handles every request)
+     3. Safety            checks each request, counts the day's answers
+     4. AI call           asks Anthropic's AI (with web search)
+     5. Mahi's rules      how Mahi talks to people
+     6. Users             the owner dashboard Sheet, sign-up, activity
+     7. Alerts            instant danger emails to the owner and family
+     8. Reports           the daily email to every user, and "email me"
+     9. Clean up my info  data-leak check for a person's own details
+    10. Owner dashboard   the private owner.html page's requests
+    11. Owner tools       weekly summary, welcome email, blocking, quiet users
+    12. Domain age        how long ago a web address was registered
+    13. Support           live help between a person and the ScamOwl team
+    14. Phone alerts      push notifications to the Owner app
+    15. Accounts          create account, sign in, sign out, forgot password
+    16. Always-on         checks every linked mailbox each hour, on its own
+    17. Shield            ScamOwl's own firewall, part 1
+    18. Self-attack test  runs real attacks against a sandbox each week
+    19. Shield, part 2    traps, Family Shield, "Not me", campaigns, sealed log
+    20. Shield, part 3    where attacks come from (the App Engine front door)
+    21. Scam-call list    the numbers the iPhone warns about
+    22. Scam Radar        the scam map and local "Scam Weather"
+    23. Shield, part 4    lockdown, incidents, Shield Score
+    24. Shield, part 5    evidence for the police (serious attacks only)
+    25. Scam rules        the ScamRules engine the checks use
+    26. FTC scam calls    the US Do-Not-Call public complaint feed
 
-   NOTE: the section headers further down still carry their older, uneven
-   numbers (there are two "10"s, and some jumps). Renumbering those headers to
-   match this map is a safe, comment-only next step — no code logic changes.
+   NOTE: Shield is in five parts (17, 19, 20, 23, 24) because the scam-call
+   list and Scam Radar sit between them in the file. Grouping them would mean
+   moving code, so that is left for a separate, carefully tested pass.
    ======================================================================== */
 
 /* ========================================================================
@@ -1099,7 +1104,7 @@ function emailMe(req) {
 }
 
 /* ========================================================================
-   8b. CLEAN UP MY INFO — data leak check and (later) automatic removal
+   9. CLEAN UP MY INFO — data leak check and (later) automatic removal
    ======================================================================== */
 
 // "Was my email in a data leak?" The person types an email; we look it up in public breach lists
@@ -2111,7 +2116,7 @@ function mailShell(inner, footer) {
 }
 
 /* ========================================================================
-   9. OWNER — blocking, welcome email, quiet users, weekly summary
+   11. OWNER — blocking, welcome email, quiet users, weekly summary
    ======================================================================== */
 
 const isYes = v => /^\s*(yes|y|true|blocked)\s*$/i.test(String(v || ""));
@@ -2361,7 +2366,7 @@ function sendWeeklyNow() {
 }
 
 /* ========================================================================
-   10. DOMAIN AGE — how long ago a web address was registered
+   12. DOMAIN AGE — how long ago a web address was registered
    Scammers use brand-new addresses; real companies have had theirs for years.
    Uses the public RDAP registry (rdap.org). Results are remembered for 6 hours.
    ======================================================================== */
@@ -2404,7 +2409,7 @@ function domainAges(list) {
 }
 
 /* ========================================================================
-   11. SUPPORT — live help between a person and the ScamOwl team
+   13. SUPPORT — live help between a person and the ScamOwl team
    A "case" is one conversation. The person writes from the app (Talk to the ScamOwl team);
    the team answers from the Owner page. Messages live in the Owner Dashboard spreadsheet
    ("Cases" and "Messages" tabs); photos live in a private Google Drive folder.
@@ -3171,7 +3176,7 @@ function quickSave(list) {
 }
 
 /* ========================================================================
-   12. PHONE ALERTS — push notifications to the Owner app
+   14. PHONE ALERTS — push notifications to the Owner app
    The team taps "Turn on phone alerts" in the Owner app (on iPhone: from the home-screen app).
    When a case comes in, the server "taps" each phone through Apple's or Google's push service
    (no message inside). The phone then asks this server, with its own secret device key, what's new,
@@ -3406,7 +3411,7 @@ function pushPeek(req) {
 }
 
 /* ========================================================================
-   13. ACCOUNTS — create an account, sign in, sign out, forgot password
+   15. ACCOUNTS — create an account, sign in, sign out, forgot password
    - Create an account: email → 6-digit code by email → password → About you.
    - Sign in: email + password, then a code by email on a new device or after 60 days.
      "Keep me signed in" keeps a device signed in for 60 days; otherwise 1 day.
@@ -4116,7 +4121,7 @@ function deleteAccount(u) {
 }
 
 /* ========================================================================
-   18. ALWAYS-ON PROTECTION
+   16. ALWAYS-ON PROTECTION
    The server checks each person's email every hour, even when the app is closed:
    new emails are scored with the same rules as the app (plus the AI for risky ones),
    clear scams are moved to Spam (when the person turned that on), the person gets an email
@@ -5144,7 +5149,7 @@ function startAutoScan() {
 }
 
 /* ========================================================================
-   20. SHIELD: ScamOwl's own security firewall
+   17. SHIELD: ScamOwl's own security firewall
    Every request to this server goes through shieldGate() first. Shield watches for attacks
    (floods, guessing passwords and codes, one device trying many accounts, forged or old sign-ins,
    attack text, tricks aimed at the AI, failed Owner access), blocks the device or pauses the account,
@@ -5875,7 +5880,7 @@ function shieldWeekLine() {
   }
 }
 
-/* ========== The weekly self-attack test (our own Pentera) ==========
+/* ========== 18. The weekly self-attack test (our own Pentera) ==========
    Runs real attacks through doPost() against a sandbox: made-up test devices and a made-up test
    account (never a customer). No emails or alerts go out while it runs, and everything it
    blocks or creates is removed afterwards. If any attack gets through, the owner is alerted. */
@@ -6441,7 +6446,7 @@ function startShieldTest() {
 }
 
 /* ========================================================================
-   20b. SHIELD, PART 2: traps, Family Shield, "Not me", scam campaigns, sealed log, health check
+   19. SHIELD, PART 2: traps, Family Shield, "Not me", scam campaigns, sealed log, health check
    ======================================================================== */
 
 /* ----- Traps (decoys). Nothing real ever uses these, so anyone who touches one is an attacker. -----
@@ -6820,7 +6825,7 @@ function shieldHealth() {
 }
 
 /* ========================================================================
-   20c. SHIELD, PART 3: where attacks come from (our own front door on Google App Engine)
+   20. SHIELD, PART 3: where attacks come from (our own front door on Google App Engine)
    The apps send requests to the front door (mahi-server/../door). Google tells the door each visitor's
    country, region, city and map position; the door turns the IP into a private code, signs it all with
    DOOR_SECRET (Script Properties) and passes the request here. Shield only trusts a correct signature
@@ -7396,7 +7401,7 @@ function shieldLiveData(owner) {
 }
 
 /* ========================================================================
-   22. PHONE APPS: the scam-call list
+   21. PHONE APPS: the scam-call list
    The ScamOwl phone apps block or label scam calls from a list kept here (iPhone: Call Directory,
    Android: Call Screening). People report numbers from the app; a number goes on the list once 2 different
    people reported it (so one person can't get an innocent number blocked), or when the owner marks it
@@ -7527,7 +7532,7 @@ function scamNumbers() {
 }
 
 /* ========================================================================
-   21. SCAM RADAR and SCAM WEATHER
+   22. SCAM RADAR and SCAM WEATHER
    Every scam ScamOwl catches (automatic protection, app scans, and "Check something" for emails,
    texts, calls and links) adds one line to the "Scam Radar" tab: the time, the person's state and
    country (from "About you"), the channel, the kind of scam, and a scrambled person code (to count
@@ -7904,7 +7909,7 @@ function radarPublic() {
 }
 
 /* ========================================================================
-   20d. SHIELD, PART 4: Lockdown, Incidents, Shield Score
+   23. SHIELD, PART 4: Lockdown, Incidents, Shield Score
    Lockdown: an emergency switch in the Owner app (and automatic when many serious attacks come at
      once). While it's on: no new accounts or password resets, every risky change needs an email code,
      no new Owner-app devices for team members, and Shield is twice as strict. Signed-in people keep
@@ -8266,7 +8271,7 @@ function doorHidden() {
 }
 
 /* ========================================================================
-   20e. SHIELD, PART 5: Evidence for the police (serious attacks only)
+   24. SHIELD, PART 5: Evidence for the police (serious attacks only)
    A city is the most an IP address tells anyone. The street address behind it is known only to the
    internet company, and they give it only to the police with a legal order. So for SERIOUS attacks
    (red "high" events from a visitor), Shield writes down the connection's IP address and exact time in
@@ -8355,7 +8360,7 @@ function shieldEvidenceList() {
   }
 }
 
-/* ===== 19. SCAM RULES (generated by mahi-server/sync-rules.py from js/02-scam-rules.js; don't edit here) ===== */
+/* ===== 25. SCAM RULES (generated by mahi-server/sync-rules.py from js/02-scam-rules.js; don't edit here) ===== */
 const ScamRules = (function () {
   const tr = a => a;
   const S = { get: (k, d) => (k === "ownsender" ? ownSender() : d) };
@@ -9236,7 +9241,7 @@ function finalLevel(item) {
 /* ===== end of scam rules ===== */
 
 /* ========================================================================
-   23. FTC SCAM CALLS: the US government's public Do Not Call complaints (api.ftc.gov)
+   26. FTC SCAM CALLS: the US government's public Do Not Call complaints (api.ftc.gov)
    Every hour ScamOwl reads the newest complaints Americans filed about unwanted calls. From them:
      - Scam Radar (Owner app) shows scam calls across the whole US, by state and kind, from day one,
      - numbers that many people complained about join everyone's scam number list (phone apps).
