@@ -3547,11 +3547,11 @@ details.fold > summary .gl span {
    the check box right on Home, and a floating tab bar.
    ===================================================================== */
 :root {
-  --hero: radial-gradient(120% 95% at 88% 0%, #2e4675 0%, #14213d 48%, #0b1120 100%);
+  --hero: radial-gradient(120% 95% at 85% -5%, #223049 0%, #141b28 46%, #0b0e14 100%);
   --hero-ink: #ffffff;
-  --hero-muted: #b9c3d8;
-  --hero-line: rgba(255, 255, 255, 0.16);
-  --hero-glass: rgba(255, 255, 255, 0.09);
+  --hero-muted: #aeb8c9;
+  --hero-line: rgba(255, 255, 255, 0.14);
+  --hero-glass: rgba(255, 255, 255, 0.08);
   --nav-bg: #14213d;
   --nav-ink: #9aa4b8;
   --nav-on-bg: rgba(255, 255, 255, 0.13);
@@ -3560,7 +3560,7 @@ details.fold > summary .gl span {
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --hero: radial-gradient(120% 95% at 88% 0%, #263a63 0%, #141f38 50%, #0b1120 100%);
+    --hero: radial-gradient(120% 95% at 85% -5%, #1e2a40 0%, #121825 50%, #0a0d13 100%);
     --nav-bg: #1d2843;
     --ask-shadow: 0 8px 0 #2b3a5c;
   }
@@ -3599,7 +3599,7 @@ details.fold > summary .gl span {
   width: 260px;
   height: 260px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(224, 169, 59, 0.22), transparent 65%);
+  background: radial-gradient(circle, rgba(48, 213, 155, 0.2), transparent 65%);
   pointer-events: none;
 }
 :root[data-theme="dark"] .nw-hero::after {
