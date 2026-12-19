@@ -41,7 +41,7 @@ function renderMonthly() {
   ]
     .filter(id => !(st[id] && st[id].correct))
     .slice(0, 3);
-  view.innerHTML = `${pageHead(tr("Your monthly report", "Su reporte mensual"), tr("The last 30 days on this device.", "Los últimos 30 días en este dispositivo."), "today")}
+  view.innerHTML = `${pageHead(tr("Your monthly report", "Su reporte mensual"), tr("The last 30 days on this device.", "Los últimos 30 días en este dispositivo."), "learn")}
   <div class="stats">
     <button class="stat" data-st="emails"><b>${m.checked}</b><span>${tr("emails scanned", "correos revisados")}</span>${ic("chev", "chev")}</button>
     <button class="stat" data-st="scams"><b>${m.caught}</b><span>${tr("scams caught", "estafas detectadas")}</span>${ic("chev", "chev")}</button>

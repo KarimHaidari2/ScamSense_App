@@ -154,7 +154,7 @@ function renderCheck() {
   const canListen = canListenHere();
   const kinds = CHECK_KINDS();
   const k = kinds.find(x => x.at(0) === checkKind);
-  view.innerHTML = `${pageHead(tr("Check something", "Revisar algo"), tr("Paste or type anything: a text, an email, a phone number, a website, or a wallet address. You can also tell us what a caller said.", "Pegue o escriba cualquier cosa: un texto, un correo, un número, un sitio web o una billetera. También puede contar qué dijo quien llamó."), "today")}
+  view.innerHTML = `${pageHead(tr("Check something", "Revisar algo"), tr("Paste or type anything: a text, an email, a phone number, a website, or a wallet address. You can also tell us what a caller said.", "Pegue o escriba cualquier cosa: un texto, un correo, un número, un sitio web o una billetera. También puede contar qué dijo quien llamó."))}
   <div class="kindrow" role="group" aria-label="${esc(tr("What do you want to check?", "¿Qué quiere revisar?"))}">${kinds
     .map(
       ([id, icn, cls, label]) =>

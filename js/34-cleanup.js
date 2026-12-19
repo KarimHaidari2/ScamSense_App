@@ -326,7 +326,7 @@ function renderCleanup() {
       "Type your email or phone number to see if it was leaked. Or paste a text or email you got to check it for scams.",
       "Escriba su correo o teléfono para ver si se filtró. O pegue un texto o correo que recibió para revisarlo."
     ),
-    ""
+    "settings"
   )}
   <section class="askcard ci-check">
     <p class="ask-h">${ic("shield")}<b>${tr("Check my info", "Revisar mis datos")}</b></p>

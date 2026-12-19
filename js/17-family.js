@@ -26,7 +26,7 @@ const famPrefs = () =>
 function renderFamily() {
   const helpers = S.get("helpers", []);
   const p = famPrefs();
-  view.innerHTML = `${heroHead(tr("Family & trusted people", "Familia y personas de confianza"), tr("Pick people you trust. They can help you decide before you pay or reply. They see alerts, never your messages.", "Elija personas de confianza. Pueden ayudarle antes de pagar o responder. Ven alertas, nunca sus mensajes."))}
+  view.innerHTML = `${pageHead(tr("Family & trusted people", "Familia y personas de confianza"), tr("Pick people you trust. They can help you decide before you pay or reply. They see alerts, never your messages.", "Elija personas de confianza. Pueden ayudarle antes de pagar o responder. Ven alertas, nunca sus mensajes."), "settings")}
   <section class="sect"><div class="sect-row"><h2 class="sect-h">${tr("Your trusted people", "Sus personas de confianza")}</h2><button class="btn sm primary" id="addp">${ic("plus")}<span>${tr("Add", "Agregar")}</span></button></div>
     <div id="addform" hidden></div>
     ${
@@ -77,6 +77,7 @@ function renderFamily() {
       <div class="fnotif n-scam"><img src="icon-192.png" alt=""><div><p class="n-top"><b>ScamOwl</b><span>${t("fam_t1")}</span></p><p class="n-title">${tr("Scam stopped", "Estafa detenida")}</p><p>${tr("Your mom got a fake PayPal email. ScamOwl marked it as a scam. She didn't click it.", "Su mamá recibió un correo falso de PayPal. ScamOwl lo marcó como estafa. No hizo clic.")}</p></div></div>
       <div class="fnotif n-warn"><img src="icon-192.png" alt=""><div><p class="n-top"><b>ScamOwl</b><span>${t("fam_t2")}</span></p><p class="n-title">${tr("Payment paused. Give her a call", "Pago pausado. Llámela")}</p><p>${tr("Your mom paused a $500 gift card payment. ScamOwl explained it was a tech support scam. Give her a call.", "Su mamá pausó un pago de $500 en tarjetas de regalo. ScamOwl explicó que era una estafa de soporte técnico. Llámela.")}</p></div></div>
     </div><p class="footnote">${tr("Sample alerts.", "Alertas de ejemplo.")}</p></section>`;
+  bindBack();
   document.getElementById("addp").onclick = showAddForm;
   view.querySelectorAll("[data-rm]").forEach(
     b =>
