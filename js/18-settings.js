@@ -98,7 +98,7 @@ function renderSettings() {
     <button class="grow linkrow" data-go="preview">${lead("phone", "l-green")}<span class="gl"><b>${tr("Automatic blocking", "Bloqueo automático")}</b><span>${tr("Coming with the iPhone app.", "Llega con la app de iPhone.")}</span></span>${ic("chev", "chev")}</button></div></section>
 
   <section class="sect"><h2 class="sect-h">${tr("Look", "Apariencia")}</h2><div class="group">
-    <div class="grow">${lead("sun", "l-amber")}<label for="theme" class="gl"><b>${tr("Light or dark", "Claro u oscuro")}</b><span>${tr("Automatic follows your phone: light, or dark navy at night.", "Automático sigue su teléfono: claro, o azul oscuro de noche.")}</span></label><select id="theme" class="inline">${[
+    <div class="grow">${lead("sun", "l-amber")}<label for="theme" class="gl"><b>${tr("Light or dark", "Claro u oscuro")}</b><span>${tr("Automatic follows your phone: light by day, dark at night.", "Automático sigue su teléfono: claro de día, oscuro de noche.")}</span></label><select id="theme" class="inline">${[
       ["auto", tr("Automatic", "Automático")],
       ["light", tr("Light", "Claro")],
       ["dark", tr("Dark (black)", "Oscuro (negro)")]
@@ -218,6 +218,7 @@ function renderSettings() {
   document.getElementById("theme").onchange = () => {
     save();
     applyTheme();
+    if (typeof paintThemeBtn === "function") paintThemeBtn();
   };
   view.querySelectorAll("[data-go]").forEach(b => (b.onclick = () => go(b.dataset.go)));
   document.getElementById("test").onclick = async () => {

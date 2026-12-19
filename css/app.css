@@ -2022,6 +2022,34 @@ header h1 {
   font-size: 0.75rem;
   padding: 5px 9px;
 }
+.themetop {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  flex: none;
+}
+.themetop:active {
+  transform: scale(0.94);
+}
+.themetop:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.themetop .ic,
+header .themetop svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
 .card {
   border: 0;
   box-shadow:
