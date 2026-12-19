@@ -86,6 +86,10 @@ function renderSettings() {
 
   <section class="sect"><div class="group">${newsRowHTML()}${serverOn() ? `<button class="grow linkrow" data-go="support"><span class="lead-ic l-green">${ic("user")}</span><span class="gl"><b>${tr("Talk to the ScamOwl team", "Hable con el equipo de ScamOwl")}</b><span>${tr("A real person answers, with words and photos", "Una persona real responde, con palabras y fotos")}</span></span>${ic("chev", "chev")}</button>` : ""}</div></section>
 
+  <section class="sect"><h2 class="sect-h">${tr("You", "Usted")}</h2><div class="group">
+    <button class="grow linkrow" data-go="cleanup">${lead("user", "l-teal")}<span class="gl"><b>${tr("My info", "Mis datos")}</b><span>${tr("Your name, account, and what ScamOwl keeps.", "Su nombre, su cuenta y lo que ScamOwl guarda.")}</span></span>${ic("chev", "chev")}</button>
+    <button class="grow linkrow" data-go="family">${lead("user", "l-green")}<span class="gl"><b>${tr("Family and trusted people", "Familia y personas de confianza")}</b><span>${tr("People who can help you stay safe.", "Personas que pueden ayudarle a mantenerse seguro.")}</span></span>${ic("chev", "chev")}</button></div></section>
+
   <section class="sect"><h2 class="sect-h">${tr("Email", "Correo")}</h2><div class="group">
     ${emailAccountsHTML()}
     <details class="grow col fold" id="blockedfold"><summary>${lead("shield", "l-red")}<span class="gl"><b>${tr("Blocked senders", "Remitentes bloqueados")} (${S.get("blockedSenders", []).length})</b><span>${tr("Emails from these addresses skip your inbox.", "Los correos de estas direcciones no llegan a su bandeja.")}</span></span>${ic("chev", "chev")}</summary><div class="fold-body">${blockedSendersHTML()}</div></details></div></section>

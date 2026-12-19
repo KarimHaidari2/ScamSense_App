@@ -8,6 +8,7 @@ const STR = {
   en: {
     tab_today: "Home",
     tab_check: "Check",
+    tab_learn: "Learn",
     tab_help: "Help",
     tab_cleanup: "My info",
     tab_family: "Family",
@@ -294,6 +295,7 @@ const STR = {
   es: {
     tab_today: "Inicio",
     tab_check: "Revisar",
+    tab_learn: "Aprender",
     tab_help: "Ayuda",
     tab_cleanup: "Mis datos",
     tab_family: "Familia",
