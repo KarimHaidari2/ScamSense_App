@@ -205,7 +205,7 @@ function homeHTML(rep) {
   return `<div class="home">
   <section class="nw-hero home-hero sen-hero">
     <p class="nw-greet">${esc(greeting() + (cfg().name ? ", " + cfg().name : ""))}</p>
-    ${rep ? `<div class="sen-emblem">${SEN_SHIELD}</div>` : `<div class="nw-owl">${OWL_LIGHT}</div>`}
+    <div class="sen-emblem">${SEN_SHIELD}</div>
     <h1>${esc(homeHeadline(rep))}</h1>
     ${homeStatus(rep)}
     ${metricsStripHTML(rep, m)}
