@@ -3858,70 +3858,57 @@ body.tophero .langpick select {
   padding: 18px 16px;
   border-radius: 24px;
   cursor: pointer;
-  background: var(--tile-bg);
-  color: var(--tile-deep);
-  border: 1.5px solid transparent;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(10, 14, 22, 0.04);
+  transition: border-color 0.12s ease;
 }
 .htile:focus-visible {
-  outline: 3px solid var(--amber);
+  outline: 3px solid var(--tile-ink);
   outline-offset: 2px;
 }
 .htile:active {
   transform: scale(0.985);
 }
 .htile > .ic {
-  width: 34px;
-  height: 34px;
-  stroke-width: 2;
+  width: 26px;
+  height: 26px;
+  stroke-width: 2.1;
   color: var(--tile-ink);
   margin-bottom: auto;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--tile-chip);
+  box-sizing: content-box;
 }
 .htile b {
   margin-top: 18px;
   font-family: var(--display);
-  font-weight: 800;
-  font-size: 1.3rem;
+  font-weight: 700;
+  font-size: 1.28rem;
   line-height: 1.15;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+  color: var(--ink);
 }
 .htile span {
-  margin-top: 4px;
+  margin-top: 5px;
   font-size: 0.95rem;
-  opacity: 0.85;
+  color: var(--muted);
 }
 .h-pay {
-  --tile-bg: #fff3dc;
-  --tile-ink: #b26b00;
-  --tile-deep: #5a3a00;
+  --tile-ink: var(--warn);
+  --tile-chip: var(--warn-bg);
+}
+.h-pay:hover {
+  border-color: var(--warn);
 }
 .h-sos {
-  --tile-bg: #fdecea;
-  --tile-ink: #c0352a;
-  --tile-deep: #7a1a12;
+  --tile-ink: var(--scam);
+  --tile-chip: var(--scam-bg);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .h-pay {
-    --tile-bg: #33270f;
-    --tile-ink: #f5b95a;
-    --tile-deep: #ffe2ad;
-  }
-  :root:not([data-theme="light"]) .h-sos {
-    --tile-bg: #3d1714;
-    --tile-ink: #ff8a7e;
-    --tile-deep: #ffd2cc;
-  }
-}
-:root[data-theme="dark"] .h-pay {
-  --tile-ink: #f5b95a;
-  --tile-deep: #ffe2ad;
-}
-:root[data-theme="dark"] .h-sos {
-  --tile-ink: #ff8a7e;
-  --tile-deep: #ffd2cc;
-}
-:root[data-theme="dark"] .htile {
-  background: #000;
-  border-color: var(--tile-ink);
+.h-sos:hover {
+  border-color: var(--scam);
 }
 .ask-h {
   display: flex;
