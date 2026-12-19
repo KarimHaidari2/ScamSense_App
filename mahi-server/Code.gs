@@ -7652,7 +7652,6 @@ function radarRows() {
   return rows;
 }
 const isUSA = c => /^(united states|usa|us|u\.s\.a?\.?)$/i.test(String(c || "").trim()) || !c;
-const statePeople = (rows, st) => new Set(rows.filter(r => r.st === st).map(r => r.p)).size;
 /* People protected per state (anyone who has a radar line, plus everyone in that state with an account). */
 function radarStateUsers() {
   return radarPeople().states;
