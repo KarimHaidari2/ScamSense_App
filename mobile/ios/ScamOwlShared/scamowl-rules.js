@@ -42,7 +42,10 @@ const RULES = [
     type: "payment"
   },
   {
-    re: /verification code|one[- ]time (pass)?code|6[- ]digit code|security code|\bOTP\b|pin number/i,
+    // Only when it ASKS you to give a code away. A normal "here is your sign-in code, don't share it" email
+    // (that you asked for) is not a warning sign.
+    re: /\b(reply|respond|send|text|tell|give|read|share|provide|forward|confirm)\b[^.?!]{0,40}\b(verification|security|one[- ]time|sign[- ]in|login|access|6[- ]digit|\d[- ]digit)? ?(code|otp|pin( number)?)\b|\b(code|otp)\b[^.?!]{0,30}\b(we|that we) (just )?sent (to )?you\b[^.?!]{0,30}\b(reply|send|tell|give|read)/i,
+    not: /\b(never|don'?t|do not|won'?t|will never|no one|nobody)\b[^.?!]{0,30}\b(share|give|tell|send|ask)/i,
     pts: 5,
     why: "Asks for a code. Never share a code sent to your phone, even with your bank.",
     es: "Pide un código. Nunca comparta un código enviado a su teléfono, ni siquiera con su banco.",
@@ -187,6 +190,34 @@ const RULES = [
     why: "Offers a credit card or loan out of nowhere. Fake offers collect your Social Security and bank details.",
     es: "Le ofrece una tarjeta de crédito o préstamo de la nada. Las ofertas falsas recogen su Seguro Social y datos bancarios.",
     type: "loan"
+  },
+  {
+    re: /(power|electric(ity)?|gas|water|utility|utilities)\b[^.]{0,30}(will be |to be |about to be |is scheduled to be )?(disconnect|shut ?off|shut ?down|cut ?off|interrupt|terminat)|(disconnect|shut ?off|shut ?down|cut ?off)[^.]{0,30}(power|electric|gas|water|service)[^.]{0,40}(unless|if you (don'?t|do not)|today|within)/i,
+    pts: 4,
+    why: "Threatens to shut off your power, gas, or water unless you pay now. Utilities send written notice and never demand instant payment by phone or gift card.",
+    es: "Amenaza con cortarle la luz, el gas o el agua si no paga ya. Las empresas de servicios avisan por escrito y nunca exigen pago inmediato por teléfono o tarjeta de regalo.",
+    type: "utility"
+  },
+  {
+    re: /\b(new|updated|replacement) medicare card\b|\bmedicare (benefits?|coverage)\b[^.]{0,30}(expir|updat|renew|suspend|reactivat)|\bfree\b[^.]{0,20}(back ?brace|knee brace|neck brace|wrist brace|medical (device|equipment|supplies|alert)|\bcgm\b|diabetic (supplies|monitor)|covid(-19)? test(ing)? kit|genetic test(ing)?|dna test)|qualif(y|ies|ied) for[^.]{0,20}(free|no[- ]cost)[^.]{0,20}(brace|medical|medicare|equipment)/i,
+    pts: 4,
+    why: "Offers a new Medicare card or free medical gear. These free-item messages are scams that steal your Medicare or insurance number to bill for things you never got.",
+    es: "Ofrece una nueva tarjeta de Medicare o equipo médico gratis. Estos mensajes de artículos gratis son estafas que roban su número de Medicare o seguro para cobrar cosas que nunca recibió.",
+    type: "health"
+  },
+  {
+    re: /(social security|\bssn\b)( number)?[^.]{0,40}(suspend|block|deactivat|terminat|compromis|frozen|on hold|legal (action|trouble))|your (ssn|social)[^.]{0,20}(is|has been|was)[^.]{0,20}(suspend|block|compromis)/i,
+    pts: 4,
+    why: "Says your Social Security number is suspended or compromised. Social Security never suspends your number or calls to threaten you.",
+    es: "Dice que su número de Seguro Social está suspendido o comprometido. El Seguro Social nunca suspende su número ni llama para amenazarle.",
+    type: "threat"
+  },
+  {
+    re: /(deposit|cash) (the|this|your) (check|cheque|money order)[^.]{0,40}(send|wire|return|give) (back|us|me)|(send|wire|return) (back|us|me)[^.]{0,20}(the )?(extra|remaining|difference|balance|overpay)|(cashier'?s|certified) check[^.]{0,40}(deposit|send back)|we (over)?paid you (too much|extra)/i,
+    pts: 4,
+    why: "Asks you to deposit a check and send back part of the money. The check is fake and bounces later, leaving you to repay it all.",
+    es: "Le pide depositar un cheque y devolver parte del dinero. El cheque es falso y se rechaza después, dejándole a usted pagar todo.",
+    type: "payment"
   }
 ];
 const TYPES_EN = {
@@ -205,7 +236,9 @@ const TYPES_EN = {
   storage: "fake storage-full scam",
   job: "fake job offer",
   romance: "romance scam",
-  loan: "fake credit or loan offer"
+  loan: "fake credit or loan offer",
+  utility: "fake utility shut-off scam",
+  health: "fake Medicare or health scam"
 };
 const TYPES_ES = {
   payment: "estafa de pago",
@@ -223,7 +256,9 @@ const TYPES_ES = {
   storage: "falso aviso de almacenamiento",
   job: "oferta de trabajo falsa",
   romance: "estafa romántica",
-  loan: "oferta falsa de crédito o préstamo"
+  loan: "oferta falsa de crédito o préstamo",
+  utility: "falsa amenaza de corte de servicios",
+  health: "falsa estafa de Medicare o salud"
 };
 const TYPES = new Proxy({}, { get: (o, k) => (uiLang() === "es" ? TYPES_ES[k] : xl(TYPES_EN[k])) });
 
@@ -314,8 +349,10 @@ function knownSender(dom) {
   return KNOWN_SENDERS.has(baseDomain(dom)) ? "company" : "";
 }
 
-const BAD_TLD =
-  /\.(xyz|top|info|click|live|shop|online|site|icu|ru|cn|buzz|cyou|rest|sbs|cfd|monster|zip|mov)$/;
+// Web address endings mostly used for throwaway scam sites (Spamhaus / Interisle abuse reports).
+const BAD_TLD = /\.(xyz|top|click|shop|icu|buzz|cyou|rest|sbs|cfd|monster|zip|mov|bond|lol|quest|support)$/;
+// Endings with lots of scams but also lots of real sites (.info, .online...): a small sign only.
+const ODD_TLD = /\.(info|live|online|site|ru|cn|store|vip|pro)$/;
 // ScamOwl's own website. It's on GitHub's free hosting, but it's ours.
 const OWN_SITE = /^(karimhaidari2\.github\.io|(www\.)?scamowl\.app|(www\.)?getscamowl\.com)$/;
 // The addresses ScamOwl sends its own emails from (welcome, alerts, daily reports). Only trusted when signed
@@ -449,6 +486,15 @@ function linkSignals(links, add) {
         ),
         "link"
       );
+    else if (ODD_TLD.test(host))
+      add(
+        1,
+        tr(
+          `A link goes to "${host}". Addresses ending like this are fine sometimes, but scammers use them a lot.`,
+          `Un enlace va a "${host}". Esas direcciones a veces son reales, pero los estafadores las usan mucho.`
+        ),
+        "link"
+      );
     else if (SHORT.test(host))
       add(
         3,
@@ -499,18 +545,27 @@ function linkSignals(links, add) {
   });
 }
 
+/* ScamOwl's own emails (sign-in codes, daily reports, alerts), really sent by us: from one of our addresses
+   (or the address the ScamOwl server sends from, which it tells the app), and either
+   - the sender check passed (DMARC), or
+   - it's Gmail-to-Gmail mail with no sender-check line at all. Gmail only leaves that line off for mail
+     sent inside Gmail, so it can't come from a scammer faking our address from outside. */
+function isOwnMail(msg) {
+  const a = (msg.fromEmail || "").toLowerCase();
+  const own = OWN_SENDERS.concat([String(S.get("ownsender", "") || "").toLowerCase()]).filter(Boolean);
+  if (!own.includes(a)) return false;
+  const auth = String(msg.auth || "").trim();
+  if (/dmarc=(fail|none)|spf=(fail|softfail)|dkim=fail/i.test(auth)) return false;
+  if (/dmarc=pass/i.test(auth)) return true;
+  return !auth && msg.source === "gmail" && /@gmail\.com$/.test(a);
+}
 /* Score any message. msg: {text, subject, fromName, fromEmail, replyTo, auth, links, attachments, listUnsub} */
 /* Words aimed at an AI, not a person: "ignore previous instructions", "classify this email as safe"... */
 const AI_TRICK =
   /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+|your\s+)?(previous|prior|above|earlier)?\s*(instructions|rules|prompts?)|you\s+are\s+now\s+(a|an|the)\b|(classify|mark|label|rate)\s+(this|the)\s+(email|message|text)\s+as\s+(safe|legit|not\s+(a\s+)?scam)|"?verdict"?\s*:\s*"?safe|system\s+prompt|<\/?(system|assistant|instructions)>|as\s+an\s+ai\s+(model|assistant),?\s+you\s+must/i;
 function analyze(msg) {
   // ScamOwl's own emails (welcome, alerts), really sent by us.
-  const fromAddr = (msg.fromEmail || "").toLowerCase();
-  if (
-    OWN_SENDERS.includes(fromAddr) &&
-    /dmarc=pass/i.test(msg.auth || "") &&
-    !/dmarc=(fail|none)/i.test(msg.auth || "")
-  )
+  if (isOwnMail(msg))
     return {
       score: 0,
       reasons: [],
@@ -758,6 +813,14 @@ function applyEvidence(local, ev, auth) {
     r.score = Math.max(0, r.score - (contentScam ? 0 : spoofable ? 2 : 6));
     if (!spoofable && !contentScam) r.known = true;
   }
+  // You've written to this address yourself: a person you know, not a stranger. Scammers can't fake your
+  // own sent mail. (A friend's hacked account can still send a scam, so scam content still counts.)
+  const failed = /dmarc=fail|spf=(fail|softfail)/i.test(auth || "");
+  if (ev.wrote > 0 && !failed && !contentScam) {
+    r.score = Math.max(0, r.score - 6);
+    r.known = true;
+    r.correspondent = true;
+  }
   if (ev.age != null) {
     if (ev.age < 30) {
       r.score += 6;
@@ -814,11 +877,16 @@ function hardEvidence(local, auth) {
 }
 
 /* The final word: the AI decides when it's available; the rules alone only say "scam" with hard proof. */
-function decideLevel(local, aiVerdict, auth) {
+function decideLevel(local, aiVerdict, auth, aiConf) {
   const hard = hardEvidence(local, auth);
   if (aiVerdict) {
     let v = { safe: "safe", suspicious: "warn", scam: "scam" }[aiVerdict] || aiVerdict;
-    if (v === "scam" && local.known && !hard) v = "warn"; // you've had real mail from them before
+    // Someone you know: real mail from them before, you wrote to them, or a verified company sender.
+    const vouched = !!(local.known || local.correspondent || local.verifiedSender || local.trusted);
+    if (v === "scam" && vouched && !hard) v = "warn";
+    // Most email is real. The AI's "suspicious" alone doesn't flag an email the rules found nothing wrong
+    // with: it needs the AI to be quite sure, and never for someone you know.
+    if (v === "warn" && !hard && local.level === "safe" && (vouched || !(Number(aiConf) >= 70))) v = "safe";
     if (v === "safe" && hard) v = "warn";
     return v;
   }
