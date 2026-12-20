@@ -894,13 +894,29 @@ function decideLevel(local, aiVerdict, auth, aiConf) {
   return local.level;
 }
 
-  return { analyze: analyze };
+/* For the iPhone text filter only: once a text is NOT a scam, which Messages tab should it go in?
+   Conservative on purpose — only clear cases are sorted, so a real personal text is never moved.
+   "transaction" = codes, deliveries, appointments, money/receipts; "promotion" = ads and sales; "" = leave it. */
+function msgCategory(text) {
+  const t = String(text || "");
+  const TRANSACTION =
+    /\b(\d{4,8})\b[^.]{0,20}\b(is your|verification|security|one[- ]time|login|sign[- ]in|access) (code|otp|pin)|\byour (code|otp|verification code|one[- ]time code) is\b|\b(out for delivery|has been delivered|was delivered|arriving (today|tomorrow)|on its way|shipped|tracking number|order (confirmed|shipped|#))\b|\b(appointment|reminder|confirmed for|see you (on|at)|rx|prescription (is )?ready|refill (is )?ready)\b|\b(payment (received|posted)|deposit(ed)? (of )?\$|statement (is )?ready|balance|receipt|invoice paid|autopay)\b/i;
+  const PROMOTION =
+    /\b\d{1,3}% off\b|\b(sale|clearance|coupon|promo ?code|discount|deal of the|limited[- ]time|flash sale|save \$?\d|buy one get|bogo|ends (tonight|today|soon)|shop now|new arrivals|members? only (sale|deal))\b/i;
+  if (TRANSACTION.test(t)) return "transaction";
+  if (PROMOTION.test(t)) return "promotion";
+  return "";
+}
+
+  return { analyze: analyze, category: msgCategory };
 })();
 /* Called by the iPhone extensions: returns {"level":"scam"|"suspicious"|"safe","score":n,"reasons":[...]} as text. */
 function scamowlCheck(sender, text) {
   try {
-    var r = ScamOwlRules.analyze({ from: String(sender || ""), fromEmail: "", subject: "", text: String(text || "").slice(0, 5000) });
-    return JSON.stringify({ level: r.level, score: r.score, reasons: (r.reasons || []).slice(0, 4) });
+    var body = String(text || "").slice(0, 5000);
+    var r = ScamOwlRules.analyze({ from: String(sender || ""), fromEmail: "", subject: "", text: body });
+    var cat = r.level === "scam" ? "" : ScamOwlRules.category(body);
+    return JSON.stringify({ level: r.level, score: r.score, category: cat, reasons: (r.reasons || []).slice(0, 4) });
   } catch (e) {
     return JSON.stringify({ level: "safe", score: 0, reasons: [], error: String(e) });
   }

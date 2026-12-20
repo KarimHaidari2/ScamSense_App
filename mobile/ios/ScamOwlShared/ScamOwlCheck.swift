@@ -10,6 +10,7 @@ enum ScamOwlCheck {
         let level: String       // "scam", "warn" or "safe"
         let score: Int
         let reasons: [String]
+        let category: String    // for non-scam texts: "transaction", "promotion", or "" (leave it)
         /// Goes to the Junk folder: clear scams, and strong warning signs (score 7+).
         var isJunk: Bool { level == "scam" || score >= 7 }
     }
@@ -28,11 +29,12 @@ enum ScamOwlCheck {
               let json = fn.call(withArguments: [sender, text])?.toString(),
               let data = json.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else { return Result(level: "safe", score: 0, reasons: []) }
+        else { return Result(level: "safe", score: 0, reasons: [], category: "") }
         return Result(
             level: obj["level"] as? String ?? "safe",
             score: obj["score"] as? Int ?? 0,
-            reasons: obj["reasons"] as? [String] ?? []
+            reasons: obj["reasons"] as? [String] ?? [],
+            category: obj["category"] as? String ?? ""
         )
     }
 }

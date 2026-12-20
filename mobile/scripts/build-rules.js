@@ -18,13 +18,15 @@ var ScamOwlRules = (function () {
     this.hostname = m[1];
   };
 ${rules}
-  return { analyze: analyze };
+  return { analyze: analyze, category: msgCategory };
 })();
 /* Called by the iPhone extensions: returns {"level":"scam"|"suspicious"|"safe","score":n,"reasons":[...]} as text. */
 function scamowlCheck(sender, text) {
   try {
-    var r = ScamOwlRules.analyze({ from: String(sender || ""), fromEmail: "", subject: "", text: String(text || "").slice(0, 5000) });
-    return JSON.stringify({ level: r.level, score: r.score, reasons: (r.reasons || []).slice(0, 4) });
+    var body = String(text || "").slice(0, 5000);
+    var r = ScamOwlRules.analyze({ from: String(sender || ""), fromEmail: "", subject: "", text: body });
+    var cat = r.level === "scam" ? "" : ScamOwlRules.category(body);
+    return JSON.stringify({ level: r.level, score: r.score, category: cat, reasons: (r.reasons || []).slice(0, 4) });
   } catch (e) {
     return JSON.stringify({ level: "safe", score: 0, reasons: [], error: String(e) });
   }

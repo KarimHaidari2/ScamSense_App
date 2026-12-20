@@ -881,3 +881,17 @@ function decideLevel(local, aiVerdict, auth, aiConf) {
   if (local.level === "scam" && !hard) return "warn";
   return local.level;
 }
+
+/* For the iPhone text filter only: once a text is NOT a scam, which Messages tab should it go in?
+   Conservative on purpose — only clear cases are sorted, so a real personal text is never moved.
+   "transaction" = codes, deliveries, appointments, money/receipts; "promotion" = ads and sales; "" = leave it. */
+function msgCategory(text) {
+  const t = String(text || "");
+  const TRANSACTION =
+    /\b(\d{4,8})\b[^.]{0,20}\b(is your|verification|security|one[- ]time|login|sign[- ]in|access) (code|otp|pin)|\byour (code|otp|verification code|one[- ]time code) is\b|\b(out for delivery|has been delivered|was delivered|arriving (today|tomorrow)|on its way|shipped|tracking number|order (confirmed|shipped|#))\b|\b(appointment|reminder|confirmed for|see you (on|at)|rx|prescription (is )?ready|refill (is )?ready)\b|\b(payment (received|posted)|deposit(ed)? (of )?\$|statement (is )?ready|balance|receipt|invoice paid|autopay)\b/i;
+  const PROMOTION =
+    /\b\d{1,3}% off\b|\b(sale|clearance|coupon|promo ?code|discount|deal of the|limited[- ]time|flash sale|save \$?\d|buy one get|bogo|ends (tonight|today|soon)|shop now|new arrivals|members? only (sale|deal))\b/i;
+  if (TRANSACTION.test(t)) return "transaction";
+  if (PROMOTION.test(t)) return "promotion";
+  return "";
+}
