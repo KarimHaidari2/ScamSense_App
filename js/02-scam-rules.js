@@ -178,6 +178,34 @@ const RULES = [
     why: "Offers a credit card or loan out of nowhere. Fake offers collect your Social Security and bank details.",
     es: "Le ofrece una tarjeta de crédito o préstamo de la nada. Las ofertas falsas recogen su Seguro Social y datos bancarios.",
     type: "loan"
+  },
+  {
+    re: /(power|electric(ity)?|gas|water|utility|utilities)\b[^.]{0,30}(will be |to be |about to be |is scheduled to be )?(disconnect|shut ?off|shut ?down|cut ?off|interrupt|terminat)|(disconnect|shut ?off|shut ?down|cut ?off)[^.]{0,30}(power|electric|gas|water|service)[^.]{0,40}(unless|if you (don'?t|do not)|today|within)/i,
+    pts: 4,
+    why: "Threatens to shut off your power, gas, or water unless you pay now. Utilities send written notice and never demand instant payment by phone or gift card.",
+    es: "Amenaza con cortarle la luz, el gas o el agua si no paga ya. Las empresas de servicios avisan por escrito y nunca exigen pago inmediato por teléfono o tarjeta de regalo.",
+    type: "utility"
+  },
+  {
+    re: /\b(new|updated|replacement) medicare card\b|\bmedicare (benefits?|coverage)\b[^.]{0,30}(expir|updat|renew|suspend|reactivat)|\bfree\b[^.]{0,20}(back ?brace|knee brace|neck brace|wrist brace|medical (device|equipment|supplies|alert)|\bcgm\b|diabetic (supplies|monitor)|covid(-19)? test(ing)? kit|genetic test(ing)?|dna test)|qualif(y|ies|ied) for[^.]{0,20}(free|no[- ]cost)[^.]{0,20}(brace|medical|medicare|equipment)/i,
+    pts: 4,
+    why: "Offers a new Medicare card or free medical gear. These free-item messages are scams that steal your Medicare or insurance number to bill for things you never got.",
+    es: "Ofrece una nueva tarjeta de Medicare o equipo médico gratis. Estos mensajes de artículos gratis son estafas que roban su número de Medicare o seguro para cobrar cosas que nunca recibió.",
+    type: "health"
+  },
+  {
+    re: /(social security|\bssn\b)( number)?[^.]{0,40}(suspend|block|deactivat|terminat|compromis|frozen|on hold|legal (action|trouble))|your (ssn|social)[^.]{0,20}(is|has been|was)[^.]{0,20}(suspend|block|compromis)/i,
+    pts: 4,
+    why: "Says your Social Security number is suspended or compromised. Social Security never suspends your number or calls to threaten you.",
+    es: "Dice que su número de Seguro Social está suspendido o comprometido. El Seguro Social nunca suspende su número ni llama para amenazarle.",
+    type: "threat"
+  },
+  {
+    re: /(deposit|cash) (the|this|your) (check|cheque|money order)[^.]{0,40}(send|wire|return|give) (back|us|me)|(send|wire|return) (back|us|me)[^.]{0,20}(the )?(extra|remaining|difference|balance|overpay)|(cashier'?s|certified) check[^.]{0,40}(deposit|send back)|we (over)?paid you (too much|extra)/i,
+    pts: 4,
+    why: "Asks you to deposit a check and send back part of the money. The check is fake and bounces later, leaving you to repay it all.",
+    es: "Le pide depositar un cheque y devolver parte del dinero. El cheque es falso y se rechaza después, dejándole a usted pagar todo.",
+    type: "payment"
   }
 ];
 const TYPES_EN = {
@@ -196,7 +224,9 @@ const TYPES_EN = {
   storage: "fake storage-full scam",
   job: "fake job offer",
   romance: "romance scam",
-  loan: "fake credit or loan offer"
+  loan: "fake credit or loan offer",
+  utility: "fake utility shut-off scam",
+  health: "fake Medicare or health scam"
 };
 const TYPES_ES = {
   payment: "estafa de pago",
@@ -214,7 +244,9 @@ const TYPES_ES = {
   storage: "falso aviso de almacenamiento",
   job: "oferta de trabajo falsa",
   romance: "estafa romántica",
-  loan: "oferta falsa de crédito o préstamo"
+  loan: "oferta falsa de crédito o préstamo",
+  utility: "falsa amenaza de corte de servicios",
+  health: "falsa estafa de Medicare o salud"
 };
 const TYPES = new Proxy({}, { get: (o, k) => (uiLang() === "es" ? TYPES_ES[k] : xl(TYPES_EN[k])) });
 
