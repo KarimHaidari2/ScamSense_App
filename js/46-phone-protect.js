@@ -38,12 +38,18 @@ async function refreshPhoneProtect() {
 function phoneProtectHTML() {
   if (!protectPlugin()) return "";
   const on = protectState && protectState.calls;
+  const count = +(protectState && protectState.listCount) || 0;
+  const onLabel =
+    count > 0
+      ? tr(
+          "Watching " + count.toLocaleString() + " known scam numbers",
+          "Vigilando " + count.toLocaleString() + " números de estafa"
+        )
+      : tr("Scam calls are being watched", "Se vigilan las llamadas de estafa");
   return `<button class="scamwx ${on ? "wx-clear" : "wx-watch"}" id="phoneprot">
     <span class="wx-ic" aria-hidden="true">${on ? "📱" : "📵"}</span>
     <span class="wx-tx"><small>${esc(tr("Phone protection", "Protección del teléfono"))}</small><b>${esc(
-      on
-        ? tr("Scam calls are being watched", "Se vigilan las llamadas de estafa")
-        : tr("Turn on scam-call protection", "Active la protección contra llamadas de estafa")
+      on ? onLabel : tr("Turn on scam-call protection", "Active la protección contra llamadas de estafa")
     )}</b></span>${ic("chev", "chev")}
   </button>`;
 }
@@ -128,8 +134,8 @@ function showPhoneProtect() {
       ${
         ios
           ? `<p>${tr(
-              "Scam texts from people not in your contacts go to the Junk folder. They are checked on your phone and never sent anywhere.",
-              "Los mensajes de estafa de personas que no están en sus contactos van a la carpeta de basura. Se revisan en su teléfono y nunca se envían a ningún lado."
+              "Scam texts from people not in your contacts go to the Junk folder. They are checked on your phone and never sent anywhere. ScamOwl also checks the sender against its known scam-number list, and sorts codes and receipts into Transactions and ads into Promotions.",
+              "Los mensajes de estafa de personas que no están en sus contactos van a la carpeta de basura. Se revisan en su teléfono y nunca se envían a ningún lado. ScamOwl también compara el remitente con su lista de números de estafa, y ordena los códigos y recibos en Transacciones y los anuncios en Promociones."
             )}</p>
             <p class="pp-label">${tr("Turn it on", "Activarlo")}</p>
             <p class="pp-steps">${tr(

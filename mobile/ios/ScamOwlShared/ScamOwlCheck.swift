@@ -23,7 +23,36 @@ enum ScamOwlCheck {
         return ctx
     }()
 
+    /// ScamOwl's known scam-number list (shared with the Call Directory), loaded once per process.
+    /// Lets the text filter catch a text from a number we already know is a scammer, not just by words.
+    private static let scamNumbers: Set<Int64> = {
+        guard let url = ScamOwlShared.listFile, let data = try? Data(contentsOf: url),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = obj["numbers"] as? [Any] else { return [] }
+        var s = Set<Int64>()
+        for v in list {
+            if let n = v as? NSNumber { s.insert(n.int64Value) }
+            else if let str = v as? String {
+                let digits = str.filter { $0.isNumber }
+                if let n = Int64(digits) { s.insert(n) }
+            }
+        }
+        return s
+    }()
+
+    /// Is this sender a number already on ScamOwl's scam list? (Shortcodes/names with no digits: no.)
+    static func senderIsKnownScam(_ sender: String) -> Bool {
+        let digits = sender.filter { $0.isNumber }
+        guard digits.count >= 7, let n = Int64(digits) else { return false }
+        return scamNumbers.contains(n)
+    }
+
     static func check(sender: String, text: String) -> Result {
+        // A text from a number we already know is a scammer is a scam, whatever the words say.
+        if senderIsKnownScam(sender) {
+            return Result(level: "scam", score: 10,
+                          reasons: ["This number is on ScamOwl's scam list."], category: "")
+        }
         guard let ctx = context,
               let fn = ctx.objectForKeyedSubscript("scamowlCheck"),
               let json = fn.call(withArguments: [sender, text])?.toString(),
